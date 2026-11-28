@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  DRIVER
+  MERCHANT
+}
+
+enum OrderStatus {
+  CONFIRMED
+  PREPARING
+  ASSIGNED
+  ON_THE_WAY
+  DELIVERED
+  CANCELLED
+}
+
+enum DriverStatus {
+  AVAILABLE
+  ON_DELIVERY
+  IDLE
+  OFFLINE
+}
+
+model City {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  brand     String
+  live      Boolean    @default(false)
+  lat       Float
+  lon       Float
+  zones     Zone[]
+  merchants Merchant[]
+  drivers   Driver[]
+}
+
+model Zone {
+  id          Int        @id @default(autoincrement())
+  cityId      Int
+  city        City       @relation(fields: [cityId], references: [id])
+  name        String
+  maxRadiusKm Float      @default(6)
+  baseFee     Int        @default(25)
+  merchants   Merchant[]
+  drivers     Driver[]
+  orders      Order[]
+
+  @@unique([cityId, name])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  phone        String   @unique
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  orders       Order[]
+  driver       Driver?
+  addresses    SavedAddress[]
+  pushSubs     PushSub[]
+  shop         Merchant?
+  createdAt    DateTime @default(now())
+}
+
+model Merchant {
+  id            Int        @id @default(autoincrement())
+  cityId        Int
+  city          City       @relation(fields: [cityId], references: [id])
+  zoneId        Int
+  zone          Zone       @relation(fields: [zoneId], references: [id])
+  name          String
+  vertical      String
+  lat           Float
+  lon           Float
+  commissionPct Int        @default(8)
+  active        Boolean    @default(true)
+  approved      Boolean    @default(true)
+  address       String?
+  ownerId       Int?       @unique
+  owner         User?      @relation(fields: [ownerId], references: [id])
+  items         MenuItem[]
+  orders        Order[]
+}
+
+model MenuItem {
+  id         Int      @id @default(autoincrement())
+  merchantId Int
+  merchant   Merchant @relation(fields: [merchantId], references: [id])
+  name       String
+  priceEtb   Int
+  available  Boolean  @default(true)
+  approved   Boolean  @default(true)
+  pendingName  String?
+  pendingPrice Int?
+}
+
+model Driver {
+  id      Int          @id @default(autoincrement())
+  cityId  Int
+  city    City         @relation(fields: [cityId], references: [id])
+  zoneId  Int
+  zone    Zone         @relation(fields: [zoneId], references: [id])
+  name    String
+  vehicle String
+  status  DriverStatus @default(AVAILABLE)
+  lat     Float
+  lon     Float
+  lastSeen DateTime?
+  userId  Int?         @unique
+  user    User?        @relation(fields: [userId], references: [id])
+  orders  Order[]
+}
+
+model Order {
+  id          Int         @id @default(autoincrement())
+  userId      Int
+  user        User        @relation(fields: [userId], references: [id])
+  merchantId  Int
+  merchant    Merchant    @relation(fields: [merchantId], references: [id])
+  zoneId      Int
+  zone        Zone        @relation(fields: [zoneId], references: [id])
+  driverId    Int?
+  driver      Driver?     @relation(fields: [driverId], references: [id])
+  status      OrderStatus @default(CONFIRMED)
+  subtotal    Int
+  deliveryFee Int
+  tip         Int         @default(0)
+  total       Int
+  custLat     Float
+  custLon     Float
+  refunded    Boolean     @default(false)
+  deliveryNote String?
+  deliveredAt DateTime?
+  deliveryPin  String?
+  cancelReason String?
+  cancelledBy  String?
+  platformCut  Int         @default(0)
+  refundReason String?
+  refundedAt   DateTime?
+  review       Review?
+  createdAt   DateTime    @default(now())
+  items       OrderItem[]
+
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id      Int    @id @default(autoincrement())
+  orderId Int
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name    String
+  qty     Int
+  price   Int
+}
+
+model Setting {
+  key   String @id
+  value Int
+}
+
+model SavedAddress {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  note      String?
+  lat       Float
+  lon       Float
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PushSub {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  lang      String   @default("en")
+  createdAt DateTime @default(now())
+}
+
+model OtpRequest {
+  id            Int       @id @default(autoincrement())
+  phone         String
+  purpose       String
+  linkToken     String    @unique
+  codeHash      String?
+  codeExpiresAt DateTime?
+  chatId        String?
+  attempts      Int       @default(0)
+  usedAt        DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+}
+
+model TelegramLink {
+  phone     String   @id
+  chatId    String
+  createdAt DateTime @default(now())
+}
+
+// A record of money handed over: a driver giving cash to the owner (HANDIN) or the owner paying a restaurant (SHOP_PAYOUT).
+model Payout {
+  id         Int      @id @default(autoincrement())
+  kind       String
+  driverId   Int?
+  merchantId Int?
+  amount     Int
+  note       String?
+  createdBy  Int?
+  createdAt  DateTime @default(now())
+
+  @@index([kind, driverId])
+  @@index([kind, merchantId])
+}
+
+// One rating per delivered order: stars for the restaurant, optional stars for the rider.
+model Review {
+  id          Int      @id @default(autoincrement())
+  orderId     Int      @unique
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId      Int
+  merchantId  Int
+  driverId    Int?
+  shopStars   Int
+  driverStars Int?
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  @@index([merchantId])
+}
+
+// The in-app notification centre (the same messages that are sent as push).
+model Notice {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  en        String
+  am        String
+  orderId   Int?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

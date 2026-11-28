@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { adminCanMove, feeFor, gpsFresh, pickDriver, makePin, pinOk, FailCounter, haversineKm, splitOrder, cutOf, avgStars } from './rules'
+
+test('admin can move forward or cancel, never backwards or out of a finished order', () => {
+  assert.equal(adminCanMove('CONFIRMED', 'PREPARING'), true)
+  assert.equal(adminCanMove('CONFIRMED', 'DELIVERED'), true)
+  assert.equal(adminCanMove('PREPARING', 'CONFIRMED'), false)
+  assert.equal(adminCanMove('ON_THE_WAY', 'ASSIGNED'), false)
+  assert.equal(adminCanMove('ASSIGNED', 'CANCELLED'), true)
+  assert.equal(adminCanMove('DELIVERED', 'CANCELLED'), false)
+  assert.equal(adminCanMove('CANCELLED', 'PREPARING'), false)
+  assert.equal(adminCanMove('PREPARING', 'PREPARING'), false)
+})
+
+test('delivery fee: base fee plus each started extra km', () => {
+  const f = { feeBase: 25, feeBaseKm: 1, feePerKm: 10 }
+  assert.equal(feeFor(0.5, f), 25)
+  assert.equal(feeFor(1, f), 25)
+  assert.equal(feeFor(1.2, f), 35)
+  assert.equal(feeFor(3, f), 45)
+})
+
+test('distance helper is about right', () => {
+  assert.ok(Math.abs(haversineKm(7.236, 37.902, 7.236, 37.912) - 1.1) < 0.1)
+})
+
+test('GPS freshness', () => {
+  const now = Date.now()
+  assert.equal(gpsFresh(null, now), false)
+  assert.equal(gpsFresh(new Date(now - 60000), now), true)
+  assert.equal(gpsFresh(new Date(now - 6 * 60000), now), false)
+})
+
+test('dispatch picks the nearest fresh driver and ignores stale or far ones', () => {
+  const now = Date.now()
+  const shop = { lat: 7.236, lon: 37.902, zoneId: 1 }
+  const fresh = new Date(now - 30000), old = new Date(now - 3600000)
+  const drivers = [
+    { id: 1, zoneId: 1, lat: 7.236, lon: 37.903, lastSeen: old },
+    { id: 2, zoneId: 1, lat: 7.240, lon: 37.906, lastSeen: fresh },
+    { id: 3, zoneId: 1, lat: 7.237, lon: 37.903, lastSeen: fresh },
+    { id: 4, zoneId: 2, lat: 7.2361, lon: 37.9021, lastSeen: fresh },
+    { id: 5, zoneId: 1, lat: 9.0, lon: 38.7, lastSeen: fresh },
+  ]
+  assert.equal(pickDriver(drivers, shop, now)?.id, 3) // same zone and nearest fresh
+  assert.equal(pickDriver([drivers[0], drivers[4]], shop, now), null) // stale and far
+  assert.equal(pickDriver([drivers[3]], shop, now)?.id, 4) // other zone is allowed when nobody is in the zone
+})
+
+test('delivery PIN', () => {
+  assert.match(makePin(), /^\d{4}$/)
+  assert.equal(makePin(() => 1234), '1234')
+  assert.equal(pinOk('1234', '1234'), true)
+  assert.equal(pinOk('1234', '1235'), false)
+  assert.equal(pinOk('1234', undefined), false)
+  assert.equal(pinOk('1234', '123'), false)
+  assert.equal(pinOk(null, undefined), true)
+})
+
+test('fail counter blocks after too many failures and resets', () => {
+  const c = new FailCounter(3, 1000)
+  const t = 1000
+  assert.equal(c.blocked('a', t), false)
+  c.fail('a', t); c.fail('a', t); c.fail('a', t)
+  assert.equal(c.blocked('a', t + 10), true)
+  assert.equal(c.blocked('a', t + 2000), false) // window passed
+  c.fail('b', t); c.fail('b', t); c.fail('b', t)
+  c.reset('b')
+  assert.equal(c.blocked('b', t), false)
+})
+
+test('money split: the tip is the driver\'s, the rest adds up exactly', () => {
+  const s = splitOrder({ subtotal: 400, deliveryFee: 35, tip: 20, platformCut: 10 }, 10)
+  assert.equal(s.collected, 455)
+  assert.equal(s.commission, 40)
+  assert.equal(s.cut, 10)
+  assert.equal(s.driverKeeps, 45) // 35 - 10 + 20
+  assert.equal(s.handIn, 410) // 400 + 10
+  assert.equal(s.shopOwed, 360) // 400 - 40
+  assert.equal(s.ownerKeeps, 50) // 40 + 10
+  assert.equal(s.driverKeeps + s.handIn, s.collected)
+  assert.equal(s.shopOwed + s.ownerKeeps, s.handIn)
+})
+
+test('money split: the owner cut never goes above the delivery fee and old orders have no cut', () => {
+  assert.equal(cutOf({ subtotal: 100, deliveryFee: 5, tip: 0, platformCut: 10 }), 5)
+  assert.equal(cutOf({ subtotal: 100, deliveryFee: 25, tip: 0, platformCut: null }), 0)
+  assert.equal(cutOf({ subtotal: 100, deliveryFee: 25, tip: 0 }), 0)
+  assert.equal(cutOf({ subtotal: 100, deliveryFee: 25, tip: 0, platformCut: -4 }), 0)
+  const s = splitOrder({ subtotal: 100, deliveryFee: 5, tip: 15, platformCut: 10 }, 5)
+  assert.equal(s.driverKeeps, 15) // 5 - 5 + 15: the tip is untouched
+  assert.equal(s.driverKeeps + s.handIn, s.collected)
+})
+
+test('average stars: one decimal, nothing when nobody rated', () => {
+  assert.equal(avgStars(null), null)
+  assert.equal(avgStars(undefined), null)
+  assert.equal(avgStars(4.666), 4.7)
+  assert.equal(avgStars(5), 5)
+})

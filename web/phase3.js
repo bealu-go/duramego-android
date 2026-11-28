@@ -1,0 +1,236 @@
+/* phase3.js v1.17 - Phase 2 step 2 and Phase 3 step 1:
+   customer receipts, ratings and reviews, notification centre, refund reasons, downloadable money statement.
+   Loaded AFTER phase2.js. Works with server 1.7.0. */
+Object.assign(TXT,{ALREADY_REVIEWED:'You already rated this order.'});
+(function(){const add={
+ 'Notifications':'ማሳወቂያዎች','No notifications yet':'እስካሁን ማሳወቂያ የለም','Order updates will appear here.':'የትዕዛዝ ሁኔታ ዝመናዎች እዚህ ይታያሉ።',
+ 'Receipt':'ደረሰኝ','Rate':'ደረጃ ስጥ','You rated':'ደረጃ ሰጥተዋል','Rate your order':'ትዕዛዝዎን ደረጃ ይስጡ',
+ 'How was the restaurant?':'ምግብ ቤቱ እንዴት ነበር?','How was the rider?':'ሹፌሩ እንዴት ነበር?','Comment (optional)':'አስተያየት (አማራጭ)','Send':'ላክ',
+ 'Please choose stars for the restaurant.':'እባክዎ ለምግብ ቤቱ ኮከብ ይምረጡ።','Thank you for your feedback':'ስለ አስተያየትዎ እናመሰግናለን',
+ 'You already rated this order.':'ይህን ትዕዛዝ አስቀድመው ደረጃ ሰጥተዋል።','Receipt no.':'የደረሰኝ ቁጥር','Date':'ቀን','Subtotal':'ንዑስ ድምር',
+ 'Delivery fee':'የማድረሻ ክፍያ','Tip':'ጉርሻ','Total':'ጠቅላላ','Paid in cash on delivery':'በማድረሻ ጊዜ በጥሬ ገንዘብ ተከፍሏል','Refunded':'ተመላሽ ተደርጓል',
+ 'Share':'አጋራ','Close':'ዝጋ','Receipt copied':'ደረሰኙ ተቀድቷል','Could not share. Take a screenshot instead.':'ማጋራት አልተቻለም። በምትኩ ስክሪን ሾት ያንሱ።',
+ 'Loading\u2026':'በመጫን ላይ…','Receipt not found.':'ደረሰኙ አልተገኘም።'};
+ for(const k in add)if(!AM[k])AM[k]=add[k]})();
+
+const stars=n=>'\u2605'.repeat(n)+'\u2606'.repeat(5-n);
+const ratingTag=m=>m&&m.rating&&m.rating.count?`<span class="mut"> \u2605 ${Number(m.rating.avg).toFixed(1)} (${m.rating.count})</span>`:'';
+
+/* ---- load the notification count with the other data (customers only) and the ratings for restaurant owners ---- */
+const _p3load=load;
+load=async function(){
+ const r=await _p3load.apply(this,arguments);
+ if(S.user){
+  try{const n=await api('/notifications'),old=S.nunread;S.nlist=n.items;S.nunread=n.unread;if(old!==n.unread&&!editing())draw()}catch(e){}
+ }
+ return r;
+};
+const _p3lm=loadMerchant;
+loadMerchant=async function(){
+ try{S.mrev=await api('/merchant/reviews')}catch(e){}
+ return _p3lm.apply(this,arguments);
+};
+
+/* ---- the bell in the top bar ---- */
+const _p3draw=draw;
+draw=function(){
+ _p3draw();
+ try{const cb=document.getElementById('callb');if(cb)cb.style.display=(S.gate=='ok'&&S.user&&S.user.role!='CUSTOMER')?'none':''}catch(e){}
+ try{if(S.gate=='ok'&&S.user){const e=$('#lg');if(e)e.innerHTML=`<button class="alt" onclick="openNotes()" aria-label="${L('Notifications')}" style="position:relative">\u{1F514}${S.nunread?'<span class="dot" style="top:-2px;right:-2px"></span>':''}</button> `+e.innerHTML}}catch(e){}
+};
+
+/* ---- one place to close every page this file adds ---- */
+function closeP3(){S.rv=null;S.rc=null;S.notesOpen=false}
+const _p3gt=goTab;
+goTab=function(t){closeP3();return _p3gt.apply(this,arguments)};
+const _p3lo=logout;
+logout=function(){closeP3();S.nlist=null;S.nunread=0;return _p3lo.apply(this,arguments)};
+const _p3cm=custMain;
+custMain=function(){
+ if(S.rv)return reviewPage();
+ if(S.rc)return receiptPage();
+ if(S.notesOpen)return notesPage();
+ return _p3cm();
+};
+/* Android back button: close our pages (and the rider map) instead of leaving the app */
+(function(){
+ const ob=onBack;
+ removeEventListener('popstate',ob);
+ addEventListener('popstate',function(){
+  if(document.getElementById('dlg3')||document.getElementById('dlg2'))return ob();
+  if(S.gate=='ok'&&(S.rv||S.rc||S.notesOpen)){closeP3();draw();scrollTo(0,0);history.pushState({go:1},'');return}
+  if(S.gate=='ok'&&S.trackOpen!=null){closeTrack();history.pushState({go:1},'');return}
+  return ob();
+ });
+})();
+
+/* ---- notification centre ---- */
+async function openNotes(){
+ S.notesOpen=true;draw();scrollTo(0,0);
+ try{
+  const n=await api('/notifications');S.nlist=n.items;S.nunread=n.unread;if(S.notesOpen)draw();
+  if(n.unread){await api('/notifications/read',{m:'POST'});S.nunread=0;if(S.notesOpen)draw()}
+ }catch(e){}
+}
+function closeNotes(){S.notesOpen=false;draw();scrollTo(0,0)}
+function notesPage(){
+ const l=S.nlist||[],am=S.lang=='am';
+ const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' \u00b7 '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
+ return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeNotes()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Notifications')}</h2></div>`+
+ (l.length?l.map(n=>`<div class="card" style="margin-top:10px${n.read?'':';border-color:#2589FF'}"${n.orderId&&S.user.role=='CUSTOMER'?` onclick="S.notesOpen=false;goTab('orders')"`:''}><div>${esc(am?n.am:n.en)}</div><div class="mut" style="margin-top:4px">${when(n.at)}${n.orderId?' \u00b7 #'+n.orderId:''}</div></div>`).join('')
+  :`<div class="card" style="text-align:center;margin-top:12px"><div style="font-size:44px">\u{1F514}</div><b>${L('No notifications yet')}</b><p class="mut">${L('Order updates will appear here.')}</p></div>`)+
+ `</div>`;
+}
+const _p3nb=navBar;
+navBar=function(){return _p3nb().replace(/(\u{1F464}<\/span>[^<]*)<\/button>/u,(m,a)=>a+(S.nunread?'<span class="dot"></span>':'')+'</button>')};
+
+/* ---- receipts ---- */
+async function openReceipt(id){
+ const rc=S.rc={id,d:null,err:false};draw();scrollTo(0,0);
+ try{rc.d=await api(`/orders/${id}/receipt`)}catch(e){rc.err=true}
+ if(S.rc===rc)draw();
+}
+function closeReceipt(){S.rc=null;draw();scrollTo(0,0)}
+function receiptText(d){
+ const lines=['GO DELIVERY','Receipt '+d.receiptNo,new Date(d.at).toLocaleString(),d.shop,''];
+ d.items.forEach(i=>lines.push(i.qty+' x '+i.name+'  '+etb(i.price*i.qty)));
+ lines.push('','Subtotal '+etb(d.subtotal),'Delivery fee '+etb(d.deliveryFee),'Tip '+etb(d.tip),'Total '+etb(d.total),'Paid in cash on delivery');
+ if(d.refunded)lines.push('REFUNDED');
+ return lines.join('\n');
+}
+async function shareReceipt(){
+ const d=S.rc&&S.rc.d;if(!d)return;
+ const t=receiptText(d);
+ try{if(navigator.share){await navigator.share({title:'GO DELIVERY '+d.receiptNo,text:t});return}}catch(e){if(e&&e.name=='AbortError')return}
+ try{await navigator.clipboard.writeText(t);toast(L('Receipt copied'))}catch(e){toast(L('Could not share. Take a screenshot instead.'))}
+}
+function receiptPage(){
+ const r=S.rc,back=`<div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeReceipt()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Receipt')}</h2></div>`;
+ if(r.err)return `<div class="view">${back}<div class="card" style="margin-top:12px">${L('Receipt not found.')}</div></div>`;
+ const d=r.d;
+ if(!d)return `<div class="view">${back}<p class="mut">${L('Loading\u2026')}</p></div>`;
+ const ln=(a,b,bold)=>`<div class="row" style="margin:6px 0${bold?';font-weight:800;font-size:18px':''}"><span>${a}</span><span>${b}</span></div>`;
+ return `<div class="view">${back}<div class="card" style="margin-top:12px"><div style="text-align:center"><b style="font-size:20px">GO DELIVERY</b><div class="mut">${L('Receipt no.')} ${esc(d.receiptNo)}</div><div class="mut">${new Date(d.at).toLocaleString()}</div></div>
+ <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>${esc(d.shop)}</b>${d.shopAddress?`<div class="mut">${esc(d.shopAddress)}</div>`:''}
+ <div style="margin-top:8px">${d.items.map(i=>ln(i.qty+'\u00d7 '+esc(i.name),br(i.price*i.qty))).join('')}</div>
+ <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">${ln(L('Subtotal'),br(d.subtotal))}${ln(L('Delivery fee'),br(d.deliveryFee))}${d.tip?ln(L('Tip'),br(d.tip)):''}${ln(L('Total'),br(d.total),1)}
+ <p class="mut" style="text-align:center;margin:10px 0 0">${L('Paid in cash on delivery')}</p>${d.refunded?`<p style="text-align:center;margin:8px 0 0"><span class="pill w">${L('Refunded')}</span></p>`:''}</div>
+ <button style="width:100%;margin-top:12px" onclick="shareReceipt()">${L('Share')}</button><button class="alt" style="width:100%;margin-top:8px" onclick="closeReceipt()">${L('Close')}</button></div>`;
+}
+
+/* ---- ratings ---- */
+function openReview(id){
+ const o=S.orders.find(x=>x.id==id);if(!o)return;
+ S.rv={id,shop:0,drv:0,comment:'',hasDriver:!!o.driver,name:o.merchant.name};draw();scrollTo(0,0);
+}
+function closeReview(){S.rv=null;draw();scrollTo(0,0)}
+function setStars(k,n){if(!S.rv)return;S.rv[k]=n;draw()}
+function reviewPage(){
+ const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:2px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="font-size:34px;padding:2px 6px;background:none;border:0;color:${n<=val?'#F5B942':'#5B6B86'}">\u2605</button>`).join('')}</div>`;
+ return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeReview()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Rate your order')}</h2></div>
+ <div class="card" style="margin-top:12px;text-align:center"><b>${L('How was the restaurant?')}</b><div class="mut">${esc(v.name)}</div>${row('shop',v.shop)}</div>
+ ${v.hasDriver?`<div class="card" style="text-align:center"><b>${L('How was the rider?')}</b>${row('drv',v.drv)}</div>`:''}
+ <div class="card"><label>${L('Comment (optional)')}<br><textarea id="rvc" rows="3" maxlength="300" style="width:100%" oninput="S.rv.comment=this.value">${esc(v.comment)}</textarea></label></div>
+ <button style="width:100%" onclick="submitReview()">${L('Send')}</button></div>`;
+}
+function submitReview(){
+ const v=S.rv;if(!v)return;
+ if(!v.shop)return toast(L('Please choose stars for the restaurant.'));
+ const b={shopStars:v.shop};if(v.hasDriver&&v.drv)b.driverStars=v.drv;if(v.comment.trim())b.comment=v.comment.trim();
+ act(async()=>{await api(`/orders/${v.id}/review`,{m:'POST',b});closeP3();return L('Thank you for your feedback')});
+}
+
+/* ---- order history: Receipt and Rate buttons; stars on restaurant cards and pages ---- */
+const _p3pc=pastCard;
+pastCard=function(o){
+ const h=_p3pc(o);
+ if(o.status!='DELIVERED')return h;
+ const rate=o.review?`<span class="mut">${L('You rated')} <b style="color:#F5B942">${stars(o.review.shopStars)}</b></span>`:`<button onclick="openReview(${o.id})">\u2605 ${L('Rate')}</button>`;
+ return `<div>${h}<div class="row" style="justify-content:flex-start;gap:8px;margin:-4px 0 12px"><button class="alt" onclick="openReceipt(${o.id})">\u{1F9FE} ${L('Receipt')}</button>${rate}</div></div>`;
+};
+const _p3rc=rcard;
+rcard=function(m,h){const x=_p3rc(m,h),t=ratingTag(m);if(!t)return x;const k='<b>'+esc(m.name)+'</b>';return x.replace(k,()=>k+t)};
+const _p3sp=shopPage;
+shopPage=function(){
+ const x=_p3sp(),m=S.merchants.find(z=>z.id==S.mer),t=ratingTag(m);if(!t)return x;
+ const k='<h2 style="margin:0;font-size:26px">'+esc(m.name)+'</h2>';return x.replace(k,()=>k+'<div>'+t+'</div>');
+};
+
+/* ---- restaurant owner: what customers say ---- */
+const _p3mv=merchantView;
+merchantView=function(){
+ const h=_p3mv(),r=S.mrev;if(!r||!S.ms)return h;
+ return h+`<h3 style="margin:18px 0 8px">Customer ratings</h3><div class="card">${r.count?`<div style="font-size:26px;font-weight:800">\u2605 ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} rating${r.count==1?'':'s'}</div>`:'<p class="mut" style="margin:0">No ratings yet.</p>'}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:#F5B942">${stars(x.shopStars)}</b><div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
+};
+
+/* ---- admin: refund with a reason, refund records, downloadable statement ---- */
+const _p3ao=adminOrders;
+adminOrders=function(){return _p3ao().replace(/onclick="refund\((\d+)\)"/g,'onclick="refundWhy($1)"')};
+async function refundWhy(id){
+ const why=await askInput('Refund order #'+id,'Short reason for your records, for example: wrong food. You can leave it empty.','Reason','Next','Back',{max:120});
+ if(why===null)return;
+ if(!await ask('Refund order #'+id+'?','This cannot be undone. The order is removed from the money numbers.','Yes, refund','Back',true))return;
+ act(()=>api(`/admin/orders/${id}/refund`,{m:'POST',b:why?{reason:why}:{}}).then(()=>'Refund recorded'));
+}
+const _p3mp=moneyPanel;
+moneyPanel=function(){
+ const h=_p3mp(),m=S.money;if(!m)return h;
+ const rf=(m.refunds||[]).map(x=>`<tr><td data-l="When">${x.at?new Date(x.at).toLocaleString():'-'}<td data-l="Order">#${x.id}<td data-l="Restaurant">${esc(x.shop)}<td data-l="Amount"><b>${etb(x.total)}</b><td data-l="Reason">${esc(x.reason||'')}</tr>`).join('')||'<tr><td colspan="5">No refunds recorded.</td></tr>';
+ return h+`<h3 style="margin:14px 0 8px">Refunds</h3><p class="mut" style="margin:0 0 8px">Refunded orders are removed from the numbers above. If you already paid the restaurant or collected the cash for a refunded order, settle it by hand and write that in a note.</p><div class="card tw"><table><tr class="hd"><th>When<th>Order<th>Restaurant<th>Amount<th>Reason</tr>${rf}</table></div>
+<h3 style="margin:14px 0 8px">Statement</h3><div class="card"><p class="mut" style="margin:0 0 8px">Download the money numbers and every record as a spreadsheet file (CSV). It opens in Excel or Google Sheets.</p><button style="width:100%" onclick="downloadStatement()">Download money statement</button></div>`;
+};
+async function downloadStatement(){
+ try{
+  const s=await api('/admin/statement');
+  const q=v=>{v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const row=a=>a.map(q).join(','),o=[],t=s.totals;
+  o.push(row(['GO DELIVERY money statement',s.at]),'',row(['SUMMARY','Birr']),
+   row(['You keep (commission + delivery share)',t.ownerKeeps]),row(['Commission',t.commission]),row(['Delivery share',t.platformCut]),
+   row(['Cash drivers still hold for you',t.cashWithDrivers]),row(['You still owe restaurants',t.owedToShops]),'',
+   row(['DRIVERS','Deliveries','Cash collected','Driver keeps','Must hand in','Handed in','Still to hand in']));
+  s.drivers.forEach(d=>o.push(row([d.name,d.deliveries,d.collected,d.driverKeeps,d.mustHandIn,d.handedIn,d.toHandIn])));
+  o.push('',row(['RESTAURANTS','Orders','Sales','Our commission','Should get','Paid','Still owed']));
+  s.shops.forEach(x=>o.push(row([x.name,x.orders,x.sales,x.commission,x.owed,x.paidOut,x.stillOwed])));
+  o.push('',row(['RECORDS','Date','Type','Who','Amount','Note']));
+  s.records.forEach(p=>o.push(row([p.id,new Date(p.at).toISOString().slice(0,16).replace('T',' '),p.kind=='HANDIN'?'Hand-in':'Paid restaurant',p.who,p.amount,p.note||''])));
+  o.push('',row(['REFUNDS','Date','Order','Restaurant','Amount','Reason']));
+  s.refunds.forEach(x=>o.push(row(['',x.at?new Date(x.at).toISOString().slice(0,16).replace('T',' '):'','#'+x.id,x.shop,x.total,x.reason||''])));
+  const b=new Blob(['\ufeff'+o.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='go-delivery-statement-'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Statement downloaded');
+ }catch(e){toast('Statement failed. Try again.')}
+}
+
+/* The very first load after the app opens runs before this file is loaded, so fetch these once now. */
+if(S.tok&&S.user)api('/notifications').then(n=>{S.nlist=n.items;S.nunread=n.unread;if(!editing())draw()}).catch(()=>{});
+if(S.tok&&S.user&&S.user.role=='MERCHANT')api('/merchant/reviews').then(r=>{S.mrev=r;if(!editing())draw()}).catch(()=>{});
+
+/* ---- v1.18: loading animation on login, notifications switch on by themselves ---- */
+Object.assign(AM,{'Turn on notifications?':'ማሳወቂያዎችን ያብሩ?','Not now':'አሁን አይደለም'});
+let _spT=null;
+function spinOn(){if(document.getElementById('ldp'))return;const e=document.createElement('div');e.id='ldp';e.className='wkp';e.setAttribute('role','status');e.setAttribute('aria-label','Loading');e.innerHTML='<div class="wkc"><div class="ring"></div></div>';document.body.append(e)}
+function spinOff(){clearTimeout(_spT);_spT=null;const e=document.getElementById('ldp');if(e)e.remove()}
+const _p4api=api;
+api=async function(p){const slow=typeof p=='string'&&/^\/auth\/(login|signup|reset|otp)/.test(p);if(slow){clearTimeout(_spT);_spT=setTimeout(spinOn,120)}try{return await _p4api.apply(this,arguments)}finally{if(slow)spinOff()}};
+async function autoPush(){
+ try{
+  if(!S.tok||S.gate!='ok'||!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return;
+  if(Notification.permission=='granted'){
+   const k=await api('/push/key');if(!k.key)return;
+   const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.key)});
+   const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}});S.pushOn=true;
+  }else if(Notification.permission=='default'){
+   let asked=null;try{asked=localStorage.getItem('go_askpush')}catch(e){}
+   if(asked)return;try{localStorage.setItem('go_askpush','1')}catch(e){}
+   if(await ask(L('Turn on notifications?'),L('Get a message when your order changes status.'),L('Turn on'),L('Not now')))enablePush();
+  }
+ }catch(e){}
+}
+const _p4load=load;
+load=async function(){const r=await _p4load.apply(this,arguments);if(S.tok&&S.gate=='ok'&&!S._ap){S._ap=1;setTimeout(autoPush,1500)}return r};
+const _p4lo=logout;
+logout=function(){S._ap=0;return _p4lo.apply(this,arguments)};
+
+/* v1.19: tiny tap feedback on supported phones */
+document.addEventListener('click',e=>{try{if(navigator.vibrate&&e.target.closest&&e.target.closest('button:not(:disabled)'))navigator.vibrate(8)}catch(x){}},{passive:true});
