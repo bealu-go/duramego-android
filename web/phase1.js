@@ -65,7 +65,7 @@ const _tc=trackCard;
 trackCard=function(o){
  let h=_tc(o),extra='';
  const on=o.status=='ASSIGNED'||o.status=='ON_THE_WAY';
- if(on&&o.deliveryPin)extra+=`<div class="card" style="margin:10px 0 0;text-align:center;background:rgba(37,137,255,.12)"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:30px;letter-spacing:8px;font-weight:800">${esc(o.deliveryPin)}</div><div class="mut">${L('Give this PIN to your rider when your order arrives.')}</div></div>`;
+ if(on&&o.deliveryPin)extra+=`<div class="card" style="margin:10px 0 0;text-align:center;background:var(--tint-bg,rgba(37,137,255,.12))"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:30px;letter-spacing:8px;font-weight:800">${esc(o.deliveryPin)}</div><div class="mut">${L('Give this PIN to your rider when your order arrives.')}</div></div>`;
  if(on&&o.driver)extra+=`<p><button onclick="openTrack(${o.id})">\u{1F4CD} ${L('Track rider')}</button></p>`;
  return h.replace(/<\/div>\s*$/,extra+'</div>');
 };

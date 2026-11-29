@@ -126,7 +126,7 @@ function openReview(id){
 function closeReview(){S.rv=null;draw();scrollTo(0,0)}
 function setStars(k,n){if(!S.rv)return;S.rv[k]=n;draw()}
 function reviewPage(){
- const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:2px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="font-size:34px;padding:2px 6px;background:none;border:0;color:${n<=val?'#F5B942':'#5B6B86'}">\u2605</button>`).join('')}</div>`;
+ const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:2px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="font-size:34px;padding:2px 6px;background:none;border:0;color:${n<=val?'#F5B942':'var(--star-off,#5B6B86)'}">\u2605</button>`).join('')}</div>`;
  return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeReview()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Rate your order')}</h2></div>
  <div class="card" style="margin-top:12px;text-align:center"><b>${L('How was the restaurant?')}</b><div class="mut">${esc(v.name)}</div>${row('shop',v.shop)}</div>
  ${v.hasDriver?`<div class="card" style="text-align:center"><b>${L('How was the rider?')}</b>${row('drv',v.drv)}</div>`:''}
@@ -159,7 +159,7 @@ shopPage=function(){
 /* ---- restaurant owner: what customers say ---- */
 const _p3mv=merchantView;
 merchantView=function(){
- const h=_p3mv(),r=S.mrev;if(!r||!S.ms)return h;
+ const h=_p3mv(),r=S.mrev;if(!r||!S.ms||S.mtab=='set')return h;
  return h+`<h3 style="margin:18px 0 8px">Customer ratings</h3><div class="card">${r.count?`<div style="font-size:26px;font-weight:800">\u2605 ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} rating${r.count==1?'':'s'}</div>`:'<p class="mut" style="margin:0">No ratings yet.</p>'}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:#F5B942">${stars(x.shopStars)}</b><div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
 };
 

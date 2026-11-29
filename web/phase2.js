@@ -84,7 +84,7 @@ earnView=function(){
  const h=_eV2().replace('You earn the delivery fee plus the tip on every delivered order.','You earn your part of the delivery fee plus the tip on every delivered order. Tips are always yours.'),e=S.dearn;
  if(!e||!e.cash)return h;
  const c=e.cash;
- return `<div class="card" style="background:rgba(37,137,255,.12)"><span class="mut">Cash to hand in to the owner</span><div class="disp" style="font-size:30px;font-weight:800">${etb(c.toHandIn)}</div><div class="mut">Collected for the owner: ${etb(c.mustHandIn)} \u00b7 Already handed in: ${etb(c.handedIn)}</div></div>`+h+(e.tips?`<p class="mut">Tips so far: ${etb(e.tips)}</p>`:'');
+ return `<div class="card" style="background:var(--tint-bg,rgba(37,137,255,.12))"><span class="mut">Cash to hand in to the owner</span><div class="disp" style="font-size:30px;font-weight:800">${etb(c.toHandIn)}</div><div class="mut">Collected for the owner: ${etb(c.mustHandIn)} \u00b7 Already handed in: ${etb(c.handedIn)}</div></div>`+h+(e.tips?`<p class="mut">Tips so far: ${etb(e.tips)}</p>`:'');
 };
 const _dov2=driverOrdersView;
 driverOrdersView=function(){
