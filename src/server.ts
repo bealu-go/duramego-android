@@ -486,13 +486,41 @@ app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
 }))
 
 app.get('/admin/drivers', admin, wrap(async (_req, res) => res.json(await db.driver.findMany({ include: { zone: true, user: { select: { phone: true } } }, orderBy: { id: 'asc' } }))))
+app.post('/admin/drivers', admin, wrap(async (req, res) => {
+  const b = z.object({
+    name: z.string().trim().min(2).max(60),
+    vehicle: z.string().trim().min(2).max(40),
+    zoneId: z.number().int().positive(),
+    phone: phone.optional(),
+    password: z.string().min(6).max(100).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  if ((b.data.phone && !b.data.password) || (!b.data.phone && b.data.password)) return res.status(400).json({ error: 'INVALID' })
+  const zone = await db.zone.findUnique({ where: { id: b.data.zoneId } })
+  if (!zone) return res.status(404).json({ error: 'NOT_FOUND' })
+  const city = await db.city.findUnique({ where: { id: zone.cityId } })
+  if (!city) return res.status(404).json({ error: 'NOT_FOUND' })
+  if (b.data.phone && (await db.user.findUnique({ where: { phone: b.data.phone } }))) return res.status(409).json({ error: 'PHONE_TAKEN' })
+  const created = await db.$transaction(async (tx) => {
+    let userId: number | null = null
+    if (b.data.phone && b.data.password) {
+      const u = await tx.user.create({ data: { name: b.data.name, phone: b.data.phone, passwordHash: await bcrypt.hash(b.data.password, 10), role: 'DRIVER' } })
+      userId = u.id
+    }
+    return tx.driver.create({
+      data: { cityId: city.id, zoneId: zone.id, name: b.data.name, vehicle: b.data.vehicle, status: 'OFFLINE', lat: city.lat, lon: city.lon, userId },
+      include: { zone: true, user: { select: { phone: true } } },
+    })
+  })
+  res.status(201).json(created)
+}))
 app.patch('/admin/drivers/:id', admin, wrap(async (req, res) => {
   const b = z.object({ status: z.nativeEnum(DriverStatus) }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   res.json(await db.driver.update({ where: { id: pid(req) }, data: { status: b.data.status } }))
 }))
 app.patch('/admin/merchants/:id', admin, wrap(async (req, res) => {
-  const b = z.object({ active: z.boolean().optional(), commissionPct: z.number().int().min(5).max(10).optional() }).safeParse(req.body)
+  const b = z.object({ active: z.boolean().optional(), commissionPct: z.number().int().min(5).max(10).optional(), zoneId: z.number().int().positive().optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   res.json(await db.merchant.update({ where: { id: pid(req) }, data: b.data }))
 }))
@@ -686,6 +714,20 @@ app.get('/merchant/orders', merchantOnly, wrap(async (req, res) => {
     where: { merchantId: m.id, status: { in: ['CONFIRMED', 'PREPARING', 'ASSIGNED', 'ON_THE_WAY'] } }, orderBy: { createdAt: 'asc' },
     include: { items: true, user: { select: { name: true } }, driver: { select: { name: true } } },
   })).map(noPin))
+}))
+app.get('/merchant/orders/history', merchantOnly, wrap(async (req, res) => {
+  const m = await myShop(req)
+  const rows = (await db.order.findMany({
+    where: { merchantId: m.id, status: { in: ['DELIVERED', 'CANCELLED'] } }, orderBy: { id: 'desc' }, take: 30,
+    include: { items: true, driver: { select: { name: true } } },
+  })).map(noPin)
+  const t0 = todayStartEAT()
+  const doneToday = rows.filter((o: any) => o.status === 'DELIVERED' && !o.refunded && new Date(o.deliveredAt ?? o.createdAt).getTime() >= t0)
+  res.json({
+    todayCount: doneToday.length,
+    todaySales: doneToday.reduce((s: number, o: any) => s + o.subtotal, 0),
+    orders: rows,
+  })
 }))
 app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => {
   const b = z.object({ status: z.enum(['PREPARING', 'CANCELLED']) }).safeParse(req.body)
@@ -1136,7 +1178,7 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 })
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', { err: String(e) }))
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', { err: String(e) }))
-const port = Number(process.env.PORT) || 3000
+const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
 const server = app.listen(port, '0.0.0.0', () => console.log(`DURAMEGO API on :${port}`))
 const stop = async () => { server.close(); await db.$disconnect(); process.exit(0) }
 process.on('SIGINT', stop)

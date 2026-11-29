@@ -84,21 +84,22 @@ Object.assign(AM,{
 function gPerm(){
  try{if(localStorage.getItem('dmPerm'))return}catch{}
  if(document.getElementById('permov'))return;
- const hasN='Notification' in window;
+ const hasN='Notification' in window&&Notification.permission==='default';
  const o=document.createElement('div');o.id='permov';
- o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto';
- o.innerHTML='<div class="card box" style="margin:0"><div style="font-size:44px">\u{1F44B}</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
+ o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .2s ease';
+ o.innerHTML='<div class="card box view" style="margin:0"><div style="font-size:44px">\u{1F44B}</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
  +'<div class="card" style="text-align:left;margin:10px 0"><b>\u{1F4CD} '+L('Location')+'</b><div class="mut" style="margin-bottom:8px">'+L('So we can check that we deliver where you are.')+'</div><button id="permL">'+L('Allow')+'</button></div>'
  +(hasN?'<div class="card" style="text-align:left;margin:10px 0"><b>\u{1F514} '+L('Notifications')+'</b><div class="mut" style="margin-bottom:8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>':'')
  +'<button class="alt" id="permC">'+L('Continue')+'</button></div>';
  document.body.appendChild(o);
  const mark=(id,ok)=>{const b=document.getElementById(id);if(b){b.textContent=ok?'\u2714 '+L('Allowed'):L('Blocked. You can allow it later in your phone settings.');b.disabled=true;b.className='alt'}};
  document.getElementById('permL').onclick=()=>{
-  if(!navigator.geolocation)return mark('permL',false);
-  navigator.geolocation.getCurrentPosition(()=>mark('permL',true),()=>mark('permL',false),{timeout:10000,maximumAge:600000})};
+  const b=document.getElementById('permL');if(!navigator.geolocation)return mark('permL',false);
+  if(b){b.disabled=true;b.textContent=L('Loading…')}
+  navigator.geolocation.getCurrentPosition(p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};mark('permL',true)},()=>mark('permL',false),{timeout:4000,maximumAge:600000})};
  if(hasN)document.getElementById('permN').onclick=async()=>{
   try{const r=await Notification.requestPermission();mark('permN',r=='granted')}catch{mark('permN',false)}};
- document.getElementById('permC').onclick=()=>{try{localStorage.setItem('dmPerm','1')}catch{}o.remove()};
+ document.getElementById('permC').onclick=()=>{try{localStorage.setItem('dmPerm','1')}catch{}o.style.opacity='0';o.style.pointerEvents='none';setTimeout(()=>o.remove(),200)};
 }
 /* ---- quietly turn on push after login when permission is granted and the server has keys ---- */
 async function gAutoPush(){
@@ -114,7 +115,7 @@ load=async function(){const r=await _gLoad.apply(this,arguments);gAutoPush();ret
 const _gDraw=draw;
 draw=function(){_gDraw();
  const g=S.gate=='guest'&&S.gc?S.gc.brand:S.city?S.city.brand:'Go Delivery';
- const b=$('#brand');if(b&&S.gate=='guest'&&S.gc)b.innerHTML='<img src="icon-192.png" alt="" width="30" height="30">'+esc(g);
+ const b=$('#brand');if(b&&S.gate=='guest'&&S.gc)b.innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(g);
  document.title=g;
  gMotto();gSoft();gOff();
 };

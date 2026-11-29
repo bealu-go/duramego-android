@@ -104,32 +104,71 @@ export function createMockPrisma() {
       { id: 10, merchantId: 3, name: 'Teff Flour (5kg)', priceEtb: 650, available: true, approved: true, pendingName: null, pendingPrice: null },
       { id: 11, merchantId: 4, name: 'Paracetamol 500mg', priceEtb: 45, available: true, approved: true, pendingName: null, pendingPrice: null },
       { id: 12, merchantId: 4, name: 'Vitamin C Pack', priceEtb: 140, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 13, merchantId: 1, name: 'Tibs Firfir', priceEtb: 380, available: true, approved: false, pendingName: null, pendingPrice: null },
     ] as Row[],
     driver: [
       { id: 1, cityId: 1, zoneId: 1, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: now, userId: 4 },
       { id: 2, cityId: 1, zoneId: 1, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: now, userId: null },
     ] as Row[],
-    order: [] as Row[],
-    orderItem: [] as Row[],
+    order: [
+      {
+        id: 1, userId: 2, merchantId: 1, zoneId: 1, driverId: 1, status: 'DELIVERED',
+        subtotal: 630, deliveryFee: 25, tip: 20, total: 675, custLat: 7.236, custLon: 37.902,
+        refunded: false, deliveryNote: 'Blue gate near Main Square',
+        deliveredAt: new Date(now.getTime() - 2 * 3600000), deliveryPin: '4821',
+        cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        createdAt: new Date(now.getTime() - 3 * 3600000),
+      },
+      {
+        id: 2, userId: 2, merchantId: 1, zoneId: 1, driverId: null, status: 'CONFIRMED',
+        subtotal: 420, deliveryFee: 25, tip: 10, total: 455, custLat: 7.236, custLon: 37.902,
+        refunded: false, deliveryNote: 'Call on arrival',
+        deliveredAt: null, deliveryPin: '7394',
+        cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        createdAt: new Date(now.getTime() - 8 * 60000),
+      },
+      {
+        id: 3, userId: 2, merchantId: 2, zoneId: 1, driverId: null, status: 'PREPARING',
+        subtotal: 430, deliveryFee: 25, tip: 10, total: 465, custLat: 7.236, custLon: 37.902,
+        refunded: false, deliveryNote: null,
+        deliveredAt: null, deliveryPin: '5190',
+        cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        createdAt: new Date(now.getTime() - 4 * 60000),
+      },
+    ] as Row[],
+    orderItem: [
+      { id: 1, orderId: 1, name: 'Special Kitfo', qty: 1, price: 450 },
+      { id: 2, orderId: 1, name: 'Shiro Tegamino', qty: 1, price: 180 },
+      { id: 3, orderId: 2, name: 'Doro Wot', qty: 1, price: 420 },
+      { id: 4, orderId: 3, name: 'Classic Beef Burger', qty: 1, price: 320 },
+      { id: 5, orderId: 3, name: 'Fresh Mango Juice', qty: 1, price: 110 },
+    ] as Row[],
     setting: [
       { key: 'feeBase', value: 25 },
       { key: 'feeBaseKm', value: 1 },
       { key: 'feePerKm', value: 10 },
-      { key: 'platformCut', value: 0 },
+      { key: 'platformCut', value: 5 },
     ] as Row[],
-    savedAddress: [] as Row[],
+    savedAddress: [
+      { id: 1, userId: 2, label: 'Home', note: 'Blue gate near Main Square', lat: 7.236, lon: 37.902, createdAt: now },
+    ] as Row[],
     pushSub: [] as Row[],
     otpRequest: [] as Row[],
     telegramLink: [] as Row[],
     payout: [] as Row[],
-    review: [] as Row[],
-    notice: [] as Row[],
+    review: [
+      { id: 1, orderId: 1, userId: 2, merchantId: 1, driverId: 1, shopStars: 5, driverStars: 5, comment: 'Hot food and fast delivery!', createdAt: new Date(now.getTime() - 90 * 60000) },
+    ] as Row[],
+    notice: [
+      { id: 1, userId: 2, en: 'Delivered! Enjoy 🎉', am: 'ደርሷል! መልካም ምግብ 🎉', orderId: 1, read: true, createdAt: new Date(now.getTime() - 2 * 3600000) },
+      { id: 2, userId: 2, en: 'The restaurant is preparing your order 👨‍🍳', am: 'ምግብ ቤቱ ትዕዛዝዎን እያዘጋጀ ነው 👨‍🍳', orderId: 3, read: false, createdAt: new Date(now.getTime() - 3 * 60000) },
+    ] as Row[],
   }
 
   const nextId: Record<string, number> = {
-    city: 2, zone: 3, user: 5, merchant: 5, menuItem: 13, driver: 3,
-    order: 1, orderItem: 1, savedAddress: 1, pushSub: 1, otpRequest: 1,
-    payout: 1, review: 1, notice: 1,
+    city: 2, zone: 3, user: 5, merchant: 5, menuItem: 14, driver: 3,
+    order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
+    payout: 1, review: 2, notice: 3,
   }
 
   function applySelect(obj: Row, select?: Row): Row {
@@ -150,8 +189,14 @@ export function createMockPrisma() {
       if (!spec) return undefined
       const subArgs = typeof spec === 'object' ? spec : {}
       if (model === 'merchant') {
-        if (relName === 'zone') return hydrate('zone', store.zone.find((z) => z.id === row.zoneId)!, subArgs)
-        if (relName === 'city') return hydrate('city', store.city.find((c) => c.id === row.cityId)!, subArgs)
+        if (relName === 'zone') {
+          const z = store.zone.find((z) => z.id === row.zoneId)
+          return z ? hydrate('zone', z, subArgs) : null
+        }
+        if (relName === 'city') {
+          const c = store.city.find((c) => c.id === row.cityId)
+          return c ? hydrate('city', c, subArgs) : null
+        }
         if (relName === 'owner') {
           const u = row.ownerId ? store.user.find((x) => x.id === row.ownerId) : null
           return u ? hydrate('user', u, subArgs) : null
@@ -167,7 +212,10 @@ export function createMockPrisma() {
         return m ? hydrate('merchant', m, subArgs) : null
       }
       if (model === 'driver') {
-        if (relName === 'zone') return hydrate('zone', store.zone.find((z) => z.id === row.zoneId)!, subArgs)
+        if (relName === 'zone') {
+          const z = store.zone.find((z) => z.id === row.zoneId)
+          return z ? hydrate('zone', z, subArgs) : null
+        }
         if (relName === 'user') {
           const u = row.userId ? store.user.find((x) => x.id === row.userId) : null
           return u ? hydrate('user', u, subArgs) : null

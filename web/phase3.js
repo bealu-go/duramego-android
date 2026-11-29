@@ -36,7 +36,7 @@ const _p3draw=draw;
 draw=function(){
  _p3draw();
  try{const cb=document.getElementById('callb');if(cb)cb.style.display=(S.gate=='ok'&&S.user&&S.user.role!='CUSTOMER')?'none':''}catch(e){}
- try{if(S.gate=='ok'&&S.user){const e=$('#lg');if(e)e.innerHTML=`<button class="alt" onclick="openNotes()" aria-label="${L('Notifications')}" style="position:relative">\u{1F514}${S.nunread?'<span class="dot" style="top:-2px;right:-2px"></span>':''}</button> `+e.innerHTML}}catch(e){}
+ try{if(S.gate=='ok'&&S.user){const e=$('#lg');if(e)e.innerHTML=`<button class="alt iconbtn" onclick="openNotes()" aria-label="${L('Notifications')}" title="${L('Notifications')}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>${S.nunread?'<span class="dot"></span>':''}</button>`+e.innerHTML}}catch(e){}
 };
 
 /* ---- one place to close every page this file adds ---- */
@@ -77,7 +77,7 @@ function notesPage(){
  const l=S.nlist||[],am=S.lang=='am';
  const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' \u00b7 '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
  return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeNotes()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Notifications')}</h2></div>`+
- (l.length?l.map(n=>`<div class="card" style="margin-top:10px${n.read?'':';border-color:#2589FF'}"${n.orderId&&S.user.role=='CUSTOMER'?` onclick="S.notesOpen=false;goTab('orders')"`:''}><div>${esc(am?n.am:n.en)}</div><div class="mut" style="margin-top:4px">${when(n.at)}${n.orderId?' \u00b7 #'+n.orderId:''}</div></div>`).join('')
+ (l.length?l.map(n=>`<div class="card" style="margin-top:10px${n.read?'':';border-color:#2589FF'}${n.orderId&&S.user.role=='CUSTOMER'?';cursor:pointer':''}"${n.orderId&&S.user.role=='CUSTOMER'?` onclick="S.notesOpen=false;goTab('orders')"`:''}><div>${esc(am?n.am:n.en)}</div><div class="mut" style="margin-top:4px">${when(n.at)}${n.orderId?' \u00b7 #'+n.orderId:''}</div></div>`).join('')
   :`<div class="card" style="text-align:center;margin-top:12px"><div style="font-size:44px">\u{1F514}</div><b>${L('No notifications yet')}</b><p class="mut">${L('Order updates will appear here.')}</p></div>`)+
  `</div>`;
 }
