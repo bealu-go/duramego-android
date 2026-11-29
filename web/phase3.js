@@ -13,8 +13,9 @@ Object.assign(TXT,{ALREADY_REVIEWED:'You already rated this order.'});
  'Loading\u2026':'በመጫን ላይ…','Receipt not found.':'ደረሰኙ አልተገኘም።'};
  for(const k in add)if(!AM[k])AM[k]=add[k]})();
 
-const stars=n=>'\u2605'.repeat(n)+'\u2606'.repeat(5-n);
-const ratingTag=m=>m&&m.rating&&m.rating.count?`<span class="mut"> \u2605 ${Number(m.rating.avg).toFixed(1)} (${m.rating.count})</span>`:'';
+const starSvg=(on,sz)=>`<svg class="ico" viewBox="0 0 24 24" width="${sz||14}" height="${sz||14}" fill="${on?'#F5B942':'none'}" stroke="${on?'#F5B942':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`;
+const stars=n=>`<span style="display:inline-flex;align-items:center;gap:2px;vertical-align:-.15em">${[1,2,3,4,5].map(i=>starSvg(i<=n,14)).join('')}</span>`;
+const ratingTag=m=>m&&m.rating&&m.rating.count?`<span class="mut" style="display:inline-flex;align-items:center;gap:3px;margin-left:6px"> ${starSvg(1,13)} ${Number(m.rating.avg).toFixed(1)} (${m.rating.count})</span>`:'';
 
 /* ---- load the notification count with the other data (customers only) and the ratings for restaurant owners ---- */
 const _p3load=load;
@@ -76,13 +77,13 @@ function closeNotes(){S.notesOpen=false;draw();scrollTo(0,0)}
 function notesPage(){
  const l=S.nlist||[],am=S.lang=='am';
  const when=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' \u00b7 '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
- return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeNotes()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Notifications')}</h2></div>`+
+ return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" onclick="closeNotes()" aria-label="${L('Back')}">${ico('arrowLeft',18)}</button><h2 style="margin:0;font-size:24px">${L('Notifications')}</h2></div>`+
  (l.length?l.map(n=>`<div class="card" style="margin-top:10px${n.read?'':';border-color:#2589FF'}${n.orderId&&S.user.role=='CUSTOMER'?';cursor:pointer':''}"${n.orderId&&S.user.role=='CUSTOMER'?` onclick="S.notesOpen=false;goTab('orders')"`:''}><div>${esc(am?n.am:n.en)}</div><div class="mut" style="margin-top:4px">${when(n.at)}${n.orderId?' \u00b7 #'+n.orderId:''}</div></div>`).join('')
-  :`<div class="card" style="text-align:center;margin-top:12px"><div style="font-size:44px">\u{1F514}</div><b>${L('No notifications yet')}</b><p class="mut">${L('Order updates will appear here.')}</p></div>`)+
+  :`<div class="card" style="text-align:center;margin-top:12px"><div class="empty-ico">${ico('bell',34)}</div><b>${L('No notifications yet')}</b><p class="mut">${L('Order updates will appear here.')}</p></div>`)+
  `</div>`;
 }
 const _p3nb=navBar;
-navBar=function(){return _p3nb().replace(/(\u{1F464}<\/span>[^<]*)<\/button>/u,(m,a)=>a+(S.nunread?'<span class="dot"></span>':'')+'</button>')};
+navBar=function(){return _p3nb().replace(/(onclick="goTab\('me'\)"[^>]*>[\s\S]*?)<\/button>/,(m,a)=>a+(S.nunread?'<span class="dot"></span>':'')+'</button>')};
 
 /* ---- receipts ---- */
 async function openReceipt(id){
@@ -105,7 +106,7 @@ async function shareReceipt(){
  try{await navigator.clipboard.writeText(t);toast(L('Receipt copied'))}catch(e){toast(L('Could not share. Take a screenshot instead.'))}
 }
 function receiptPage(){
- const r=S.rc,back=`<div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeReceipt()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Receipt')}</h2></div>`;
+ const r=S.rc,back=`<div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" onclick="closeReceipt()" aria-label="${L('Back')}">${ico('arrowLeft',18)}</button><h2 style="margin:0;font-size:24px">${L('Receipt')}</h2></div>`;
  if(r.err)return `<div class="view">${back}<div class="card" style="margin-top:12px">${L('Receipt not found.')}</div></div>`;
  const d=r.d;
  if(!d)return `<div class="view">${back}<p class="mut">${L('Loading\u2026')}</p></div>`;
@@ -126,8 +127,8 @@ function openReview(id){
 function closeReview(){S.rv=null;draw();scrollTo(0,0)}
 function setStars(k,n){if(!S.rv)return;S.rv[k]=n;draw()}
 function reviewPage(){
- const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:2px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="font-size:34px;padding:2px 6px;background:none;border:0;color:${n<=val?'#F5B942':'var(--star-off,#5B6B86)'}">\u2605</button>`).join('')}</div>`;
- return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" onclick="closeReview()" aria-label="${L('Back')}">\u2190</button><h2 style="margin:0;font-size:24px">${L('Rate your order')}</h2></div>
+ const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:4px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="padding:4px 6px;background:none;border:0;color:${n<=val?'#F5B942':'var(--star-off,#5B6B86)'}">${starSvg(n<=val,30)}</button>`).join('')}</div>`;
+ return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" onclick="closeReview()" aria-label="${L('Back')}">${ico('arrowLeft',18)}</button><h2 style="margin:0;font-size:24px">${L('Rate your order')}</h2></div>
  <div class="card" style="margin-top:12px;text-align:center"><b>${L('How was the restaurant?')}</b><div class="mut">${esc(v.name)}</div>${row('shop',v.shop)}</div>
  ${v.hasDriver?`<div class="card" style="text-align:center"><b>${L('How was the rider?')}</b>${row('drv',v.drv)}</div>`:''}
  <div class="card"><label>${L('Comment (optional)')}<br><textarea id="rvc" rows="3" maxlength="300" style="width:100%" oninput="S.rv.comment=this.value">${esc(v.comment)}</textarea></label></div>
@@ -145,8 +146,8 @@ const _p3pc=pastCard;
 pastCard=function(o){
  const h=_p3pc(o);
  if(o.status!='DELIVERED')return h;
- const rate=o.review?`<span class="mut">${L('You rated')} <b style="color:#F5B942">${stars(o.review.shopStars)}</b></span>`:`<button onclick="openReview(${o.id})">\u2605 ${L('Rate')}</button>`;
- return `<div>${h}<div class="row" style="justify-content:flex-start;gap:8px;margin:-4px 0 12px"><button class="alt" onclick="openReceipt(${o.id})">\u{1F9FE} ${L('Receipt')}</button>${rate}</div></div>`;
+ const rate=o.review?`<span class="mut">${L('You rated')} ${stars(o.review.shopStars)}</span>`:`<button class="ibtn" onclick="openReview(${o.id})">${starSvg(1,15)} ${L('Rate')}</button>`;
+ return `<div>${h}<div class="row" style="justify-content:flex-start;gap:8px;margin:-4px 0 12px"><button class="alt ibtn" onclick="openReceipt(${o.id})">${ico('receipt',15)} ${L('Receipt')}</button>${rate}</div></div>`;
 };
 const _p3rc=rcard;
 rcard=function(m,h){const x=_p3rc(m,h),t=ratingTag(m);if(!t)return x;const k='<b>'+esc(m.name)+'</b>';return x.replace(k,()=>k+t)};
@@ -160,7 +161,7 @@ shopPage=function(){
 const _p3mv=merchantView;
 merchantView=function(){
  const h=_p3mv(),r=S.mrev;if(!r||!S.ms||S.mtab=='set')return h;
- return h+`<h3 style="margin:18px 0 8px">Customer ratings</h3><div class="card">${r.count?`<div style="font-size:26px;font-weight:800">\u2605 ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} rating${r.count==1?'':'s'}</div>`:'<p class="mut" style="margin:0">No ratings yet.</p>'}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="color:#F5B942">${stars(x.shopStars)}</b><div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
+ return h+`<h3 style="margin:18px 0 8px">Customer ratings</h3><div class="card">${r.count?`<div style="font-size:26px;font-weight:800;display:inline-flex;align-items:center;gap:6px">${starSvg(1,22)} ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} rating${r.count==1?'':'s'}</div>`:'<p class="mut" style="margin:0">No ratings yet.</p>'}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${stars(x.shopStars)}<div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
 };
 
 /* ---- admin: refund with a reason, refund records, downloadable statement ---- */

@@ -66,7 +66,7 @@ trackCard=function(o){
  let h=_tc(o),extra='';
  const on=o.status=='ASSIGNED'||o.status=='ON_THE_WAY';
  if(on&&o.deliveryPin)extra+=`<div class="card" style="margin:10px 0 0;text-align:center;background:var(--tint-bg,rgba(37,137,255,.12))"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:30px;letter-spacing:8px;font-weight:800">${esc(o.deliveryPin)}</div><div class="mut">${L('Give this PIN to your rider when your order arrives.')}</div></div>`;
- if(on&&o.driver)extra+=`<p><button onclick="openTrack(${o.id})">\u{1F4CD} ${L('Track rider')}</button></p>`;
+ if(on&&o.driver)extra+=`<p><button class="ibtn" onclick="openTrack(${o.id})">${ico('pin',16)} ${L('Track rider')}</button></p>`;
  return h.replace(/<\/div>\s*$/,extra+'</div>');
 };
 const _pc=pastCard;
@@ -81,9 +81,9 @@ custMain=function(){if(S.trackOpen!=null)return trackPage();return _cm()};
 function trackInfo(){const d=S.trackData;if(!d)return `<p class="mut">${L('Loading\u2026')}</p>`;
  const r=d.driver;if(!r)return `<p class="mut">${L('Waiting for the rider\u2019s location\u2026')}</p>`;
  const ago=r.lastSeen?Math.max(0,Math.round((Date.now()-new Date(r.lastSeen))/1000)):null,old=ago==null||ago>180;
- return `<div class="row"><b>\u{1F6F5} ${esc(r.name)}</b><span class="mut">${esc(r.vehicle)}</span></div>${old?`<p class="mut" style="margin:6px 0 0">${L('Rider location is out of date.')}</p>`:(ago!=null?`<p class="mut" style="margin:6px 0 0">${L('Updated')} ${ago} ${L('sec ago')}</p>`:'')}`
+ return `<div class="row"><b style="display:inline-flex;align-items:center;gap:6px">${ico('bike',16)} ${esc(r.name)}</b><span class="mut">${esc(r.vehicle)}</span></div>${old?`<p class="mut" style="margin:6px 0 0">${L('Rider location is out of date.')}</p>`:(ago!=null?`<p class="mut" style="margin:6px 0 0">${L('Updated')} ${ago} ${L('sec ago')}</p>`:'')}`
  +(d.pin?`<div style="text-align:center;margin-top:10px"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:28px;letter-spacing:8px;font-weight:800">${esc(d.pin)}</div></div>`:'')}
-function trackPage(){return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt" aria-label="${L('Back')}" onclick="closeTrack()">\u2190</button><h2 style="margin:0">${L('Track rider')}</h2></div><div id="tmap" style="height:52vh;border-radius:18px;overflow:hidden;background:var(--card);margin-top:12px"></div><p class="err" id="tmerr"></p><div class="card" id="tinfo">${trackInfo()}</div></div>`}
+function trackPage(){return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="closeTrack()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Track rider')}</h2></div><div id="tmap" style="height:52vh;border-radius:18px;overflow:hidden;background:var(--card);margin-top:12px"></div><p class="err" id="tmerr"></p><div class="card" id="tinfo">${trackInfo()}</div></div>`}
 async function loadTrack(){
  const id=S.trackOpen;if(id==null)return;
  try{const d=await api(`/orders/${id}/track`);if(S.trackOpen!=id)return;
@@ -94,11 +94,11 @@ async function loadTrack(){
   if(!tpoll)tpoll=setInterval(loadTrack,10000);
  }catch(e){const m=document.getElementById('tmerr');if(m)m.textContent=errTxt(e)}
 }
-function moveRider(lat,lon){if(!tmap)return;const Lf=window.L;if(tmkR)tmkR.setLatLng([lat,lon]);else tmkR=Lf.marker([lat,lon],{icon:tIcon('\u{1F6F5}')}).addTo(tmap)}
+function moveRider(lat,lon){if(!tmap)return;const Lf=window.L;if(tmkR)tmkR.setLatLng([lat,lon]);else tmkR=Lf.marker([lat,lon],{icon:tIcon('bike','#2589FF')}).addTo(tmap)}
 function trackMove(ev){if(S.trackOpen==null||ev.orderId!=S.trackOpen||!S.trackData)return;
  S.trackData.driver=Object.assign(S.trackData.driver||{name:'',vehicle:''},{lat:ev.lat,lon:ev.lon,lastSeen:new Date(ev.at).toISOString()});
  const i=document.getElementById('tinfo');if(i)i.innerHTML=trackInfo();moveRider(ev.lat,ev.lon)}
-const tIcon=e=>window.L.divIcon({html:`<div style="font-size:28px;line-height:28px">${e}</div>`,className:'',iconSize:[28,28],iconAnchor:[14,14]});
+const tIcon=(k,bg)=>window.L.divIcon({html:`<div style="width:34px;height:34px;border-radius:50%;background:${bg||'#2589FF'};color:#fff;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.32)">${ico(k,17)}</div>`,className:'',iconSize:[34,34],iconAnchor:[17,17]});
 async function initTrack(){
  const el=document.getElementById('tmap');if(!el)return;if(tmap&&tmap.getContainer()===el)return;
  if(tmap){try{tmap.remove()}catch{}tmap=null;tmkR=null}
@@ -107,9 +107,9 @@ async function initTrack(){
  const c=d.driver||{lat:d.cust.lat,lon:d.cust.lon};
  tmap=Lf.map(document.getElementById('tmap')).setView([c.lat,c.lon],15);
  Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'\u00a9 OpenStreetMap'}).addTo(tmap);
- Lf.marker([d.cust.lat,d.cust.lon],{icon:tIcon('\u{1F4CD}')}).addTo(tmap);
- Lf.marker([d.merchant.lat,d.merchant.lon],{icon:tIcon('\u{1F37D}\uFE0F')}).addTo(tmap);
- if(d.driver)tmkR=Lf.marker([d.driver.lat,d.driver.lon],{icon:tIcon('\u{1F6F5}')}).addTo(tmap);
+ Lf.marker([d.cust.lat,d.cust.lon],{icon:tIcon('pin','#22C55E')}).addTo(tmap);
+ Lf.marker([d.merchant.lat,d.merchant.lon],{icon:tIcon('utensils','#0F172A')}).addTo(tmap);
+ if(d.driver)tmkR=Lf.marker([d.driver.lat,d.driver.lon],{icon:tIcon('bike','#2589FF')}).addTo(tmap);
  const pts=[[d.cust.lat,d.cust.lon],[d.merchant.lat,d.merchant.lon]];if(d.driver)pts.push([d.driver.lat,d.driver.lon]);
  try{tmap.fitBounds(pts,{padding:[40,40],maxZoom:16})}catch{}
 }

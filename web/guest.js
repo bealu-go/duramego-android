@@ -45,8 +45,8 @@ function gView(){
  const c=S.gc||CITIES[0];
  const head=`<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button class="alt" onclick="S.gate='gpick';draw()">${L('Change city')}</button><span class="pill">${L('Guest')}</span><span class="mut">${esc(cn(c))}</span></div>`;
  const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="S.guest=false;S.gate='loc';draw()">${L('Want to order? Allow your location in Durame.')}</button></div>`;
- if(!c.live)return head+`<div class="card" style="text-align:center"><div style="font-size:44px">🔭</div><h3>${esc(cn(c))} ${L('is coming soon.')}</h3><p class="mut">${L('We launch in Durame first.')}</p></div>`+foot;
- return head+(S.gLoading?'<div class="sk"></div><div class="sk"></div>':S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All restaurants')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div style="font-size:44px">🔭</div><b>${L('No restaurants yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
+ if(!c.live)return head+`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><h3>${esc(cn(c))} ${L('is coming soon.')}</h3><p class="mut">${L('We launch in Durame first.')}</p></div>`+foot;
+ return head+(S.gLoading?'<div class="sk"></div><div class="sk"></div>':S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All restaurants')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${L('No restaurants yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
 }
 /* ---- new motto: replaces the old text anywhere on the screen ---- */
 function gMotto(){
@@ -87,12 +87,12 @@ function gPerm(){
  const hasN='Notification' in window&&Notification.permission==='default';
  const o=document.createElement('div');o.id='permov';
  o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .2s ease';
- o.innerHTML='<div class="card box view" style="margin:0"><div style="font-size:44px">\u{1F44B}</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
- +'<div class="card" style="text-align:left;margin:10px 0"><b>\u{1F4CD} '+L('Location')+'</b><div class="mut" style="margin-bottom:8px">'+L('So we can check that we deliver where you are.')+'</div><button id="permL">'+L('Allow')+'</button></div>'
- +(hasN?'<div class="card" style="text-align:left;margin:10px 0"><b>\u{1F514} '+L('Notifications')+'</b><div class="mut" style="margin-bottom:8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>':'')
+ o.innerHTML='<div class="card box view" style="margin:0"><div class="empty-ico">'+ico('compass',34)+'</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
+ +'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('pin',16)+' '+L('Location')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can check that we deliver where you are.')+'</div><button id="permL">'+L('Allow')+'</button></div>'
+ +(hasN?'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('bell',16)+' '+L('Notifications')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>':'')
  +'<button class="alt" id="permC">'+L('Continue')+'</button></div>';
  document.body.appendChild(o);
- const mark=(id,ok)=>{const b=document.getElementById(id);if(b){b.textContent=ok?'\u2714 '+L('Allowed'):L('Blocked. You can allow it later in your phone settings.');b.disabled=true;b.className='alt'}};
+ const mark=(id,ok)=>{const b=document.getElementById(id);if(b){b.innerHTML=ok?(ico('check',15,'si')+esc(L('Allowed'))):esc(L('Blocked. You can allow it later in your phone settings.'));b.disabled=true;b.className='alt ibtn'}};
  document.getElementById('permL').onclick=()=>{
   const b=document.getElementById('permL');if(!navigator.geolocation)return mark('permL',false);
   if(b){b.disabled=true;b.textContent=L('Loading…')}
