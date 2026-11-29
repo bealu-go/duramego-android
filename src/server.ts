@@ -502,7 +502,7 @@ app.post('/notifications/read', need(), wrap(async (req, res) => {
 
 /* ---------- admin ---------- */
 const admin = need('ADMIN')
-const include = { items: true, user: { select: { name: true } }, merchant: { select: { name: true } }, driver: { select: { name: true } }, zone: { select: { name: true } } }
+const include = { items: true, user: { select: { name: true } }, merchant: { select: { name: true, vertical: true } }, driver: { select: { name: true } }, zone: { select: { name: true } } }
 
 app.get('/admin/orders', admin, wrap(async (req, res) => {
   await expireOldOffers()
@@ -931,7 +931,7 @@ app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => 
 
 app.get('/admin/zones', admin, wrap(async (_req, res) => res.json(await db.zone.findMany({ orderBy: { id: 'asc' } }))))
 app.get('/admin/merchants', admin, wrap(async (_req, res) => {
-  res.json(await db.merchant.findMany({ include: { owner: { select: { phone: true } }, zone: { select: { name: true } } }, orderBy: [{ approved: 'asc' }, { id: 'desc' }] }))
+  res.json(await db.merchant.findMany({ include: { owner: { select: { phone: true } }, zone: { select: { name: true } }, items: { orderBy: { id: 'asc' } } }, orderBy: [{ approved: 'asc' }, { id: 'desc' }] }))
 }))
 app.post('/admin/merchants/:id/approve', admin, wrap(async (req, res) => {
   const b = z.object({ approved: z.boolean(), zoneId: z.number().int().optional() }).safeParse(req.body)
@@ -1057,7 +1057,7 @@ app.patch('/admin/settings', admin, wrap(async (req, res) => {
 app.get('/admin/menu-approvals', admin, wrap(async (_req, res) => {
   res.json(await db.menuItem.findMany({
     where: { OR: [{ approved: false }, { pendingName: { not: null } }, { pendingPrice: { not: null } }] },
-    include: { merchant: { select: { name: true } } }, orderBy: { id: 'asc' },
+    include: { merchant: { select: { name: true, vertical: true } } }, orderBy: { id: 'asc' },
   }))
 }))
 app.post('/admin/items/:id/decision', admin, wrap(async (req, res) => {
@@ -1370,8 +1370,65 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 })
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', { err: String(e) }))
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', { err: String(e) }))
+async function ensureExtraCatalog() {
+  try {
+    const city = await db.city.findFirst({ where: { name: 'Durame' } })
+    if (!city) return
+    const zones = await db.zone.findMany({ where: { cityId: city.id }, orderBy: { id: 'asc' } })
+    if (!zones.length) return
+    const z1 = zones[0].id
+    const z2 = zones[1]?.id ?? z1
+    const existing = await db.merchant.findMany({ where: { cityId: city.id } })
+    if (!existing.length || existing.some((m) => m.name === 'Buna & Bake Cafe')) return
+    if (existing.length > 6) return
+    const extraShops = [
+      {
+        name: 'Buna & Bake Cafe', vertical: 'Food', zoneId: z1, lat: 7.2363, lon: 37.9024, address: 'Unity Square, Durame',
+        items: [{ name: 'Macchiato', priceEtb: 75 }, { name: 'Ethiopian Buna (Pot)', priceEtb: 120 }, { name: 'Chocolate Croissant', priceEtb: 145 }, { name: 'Fresh Mango Smoothie', priceEtb: 135 }],
+      },
+      {
+        name: 'Durame Pizza House', vertical: 'Food', zoneId: z1, lat: 7.2342, lon: 37.9035, address: 'College Road, Durame',
+        items: [{ name: 'Margherita Pizza', priceEtb: 390 }, { name: 'Beef Special Pizza', priceEtb: 480 }, { name: 'Chicken Shawarma Wrap', priceEtb: 310 }, { name: 'Spaghetti Bolognese', priceEtb: 320 }],
+      },
+      {
+        name: 'Kambata Fresh Mart', vertical: 'Grocery', zoneId: z2, lat: 7.2389, lon: 37.9012, address: 'Bus Station Road, Durame',
+        items: [{ name: 'Sweet Bananas (1kg)', priceEtb: 95 }, { name: 'Sunflower Cooking Oil (1L)', priceEtb: 320 }, { name: 'Farm Fresh Eggs (12 pcs)', priceEtb: 180 }, { name: 'Mineral Water (6 Pack)', priceEtb: 150 }],
+      },
+      {
+        name: 'Abay Super Market', vertical: 'Grocery', zoneId: z1, lat: 7.2351, lon: 37.9041, address: 'Commercial Street, Durame',
+        items: [{ name: 'Whole Wheat Bread', priceEtb: 75 }, { name: 'Fresh Milk (1L)', priceEtb: 110 }, { name: 'Organic Honey (500g)', priceEtb: 550 }],
+      },
+      {
+        name: 'Tena Care Pharmacy', vertical: 'Pharmacy', zoneId: z1, lat: 7.2335, lon: 37.9005, address: 'Health Center Road, Durame',
+        items: [{ name: 'First Aid Kit', priceEtb: 420 }, { name: 'ORS Hydration Pack (5x)', priceEtb: 95 }, { name: 'Baby Diapers Pack', priceEtb: 580 }],
+      },
+      {
+        name: 'Durame Electronics & Gifts', vertical: 'Local Retail', zoneId: z1, lat: 7.2368, lon: 37.9009, address: 'Main Square, Durame',
+        items: [{ name: 'USB-C Fast Charger', priceEtb: 450 }, { name: 'Wireless Earbuds', priceEtb: 1200 }, { name: 'Power Bank 10000mAh', priceEtb: 1450 }, { name: 'Gift Box & Card Set', priceEtb: 650 }],
+      },
+      {
+        name: 'Zema Fashion & Home', vertical: 'Local Retail', zoneId: z2, lat: 7.2377, lon: 37.9039, address: 'Stadium Road, Durame',
+        items: [{ name: 'Handwoven Cotton Scarf (Netela)', priceEtb: 750 }, { name: 'Stainless Thermos Flask', priceEtb: 680 }, { name: 'Scented Soy Candle Gift', priceEtb: 340 }],
+      },
+    ]
+    for (const s of extraShops) {
+      const m = await db.merchant.create({
+        data: { cityId: city.id, zoneId: s.zoneId, name: s.name, vertical: s.vertical, lat: s.lat, lon: s.lon, address: s.address, commissionPct: 8, active: true, approved: true },
+      })
+      for (const it of s.items) {
+        await db.menuItem.create({ data: { merchantId: m.id, name: it.name, priceEtb: it.priceEtb, available: true, approved: true } })
+      }
+    }
+  } catch (e) {
+    log('warn', 'ensureExtraCatalog_failed', { err: String(e) })
+  }
+}
+
 const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
-const server = app.listen(port, '0.0.0.0', () => console.log(`DURAMEGO API on :${port}`))
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`DURAMEGO API on :${port}`)
+  void ensureExtraCatalog()
+})
 const stop = async () => { server.close(); await db.$disconnect(); process.exit(0) }
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)

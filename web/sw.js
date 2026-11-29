@@ -8,8 +8,19 @@ const ASSETS = [
   '/assets/images/durame_burger_cover_1795984282196.jpg',
   '/assets/images/green_grocer_cover_1795984282188.jpg',
   '/assets/images/selam_pharmacy_cover_1795984282830.jpg',
+  '/assets/images/buna_cafe_cover_1795987416023.jpg',
+  '/assets/images/durame_pizza_cover_1795987416907.jpg',
+  '/assets/images/retail_gift_cover_1795987418727.jpg',
   '/assets/images/dish_kitfo_platter_1795984282880.jpg',
-  '/assets/images/dish_beef_burger_1795984282971.jpg'
+  '/assets/images/dish_beef_burger_1795984282971.jpg',
+  '/assets/images/dish_pizza_slice_1795987417310.jpg',
+  '/assets/images/dish_coffee_pastry_1795987417974.jpg',
+  '/assets/images/dish_mango_juice_1795987419330.jpg',
+  '/assets/images/dish_shiro_platter_1795987435026.jpg',
+  '/assets/images/item_fresh_produce_1795987435449.jpg',
+  '/assets/images/item_pantry_staples_1795987435414.jpg',
+  '/assets/images/item_pharmacy_care_1795987436855.jpg',
+  '/assets/images/item_electronics_gift_1795987436683.jpg'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(
