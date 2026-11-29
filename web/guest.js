@@ -40,7 +40,7 @@ async function gPick(k){
  draw();scrollTo(0,0);
 }
 /* Guests see restaurants only. The cards are NOT clickable, so no menu is shown. */
-function gCard(m){return `<div class="rc" style="cursor:default"><div class="cover" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${m.address?' \u00b7 '+esc(m.address):''}</div></div></div>`}
+function gCard(m){const img=typeof shopImg=='function'?shopImg(m):'';return `<div class="rc" style="cursor:default"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${m.address?' \u00b7 '+esc(m.address):''}</div></div></div>`}
 function gView(){
  const c=S.gc||CITIES[0];
  const head=`<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button class="alt" onclick="S.gate='gpick';draw()">${L('Change city')}</button><span class="pill">${L('Guest')}</span><span class="mut">${esc(cn(c))}</span></div>`;
