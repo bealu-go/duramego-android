@@ -6,15 +6,17 @@ import jwt from 'jsonwebtoken'
 import { z } from 'zod'
 import crypto from 'crypto'
 import webpush from 'web-push'
-import { DriverStatus, OrderStatus, PrismaClient, Role } from '@prisma/client'
+import path from 'path'
+import { DriverStatus, OrderStatus, Role } from '@prisma/client'
+import { initDatabase } from './mock-db'
 import { adminCanMove, avgStars, cutOf, FailCounter, feeFor, gpsFresh, haversineKm, makePin, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
 
-const db = new PrismaClient()
+const db = initDatabase()
 const app = express()
-const JWT_SECRET = process.env.JWT_SECRET
-if (!JWT_SECRET) throw new Error('JWT_SECRET is required (set it in .env)')
+const JWT_SECRET = process.env.JWT_SECRET || 'duramego-dev-secret-change-in-production'
+if (!process.env.JWT_SECRET) console.warn('[AI Studio] JWT_SECRET not set — using dev fallback')
 
 app.set('trust proxy', 1)
 app.disable('x-powered-by')
@@ -1125,6 +1127,8 @@ app.get('/admin/backup', admin, wrap(async (req, res) => {
 app.get('/health', wrap(async (_req, res) => {
   try { await db.$queryRaw`SELECT 1`; res.json({ ok: true }) } catch { res.status(503).json({ ok: false, error: 'DATABASE_DOWN' }) }
 }))
+const webDir = path.resolve(__dirname, '../web')
+app.use(express.static(webDir))
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   log('error', 'unhandled', { method: req.method, path: req.path, err: String(err?.message || err), stack: String(err?.stack || '').split('\n').slice(0, 4).join(' | ') })
   if (err?.status && err.status < 500) return res.status(err.status).json({ error: err.message })
@@ -1132,8 +1136,8 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 })
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', { err: String(e) }))
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', { err: String(e) }))
-const port = Number(process.env.PORT) || 4000
-const server = app.listen(port, () => console.log(`DURAMEGO API on :${port}`))
+const port = Number(process.env.PORT) || 3000
+const server = app.listen(port, '0.0.0.0', () => console.log(`DURAMEGO API on :${port}`))
 const stop = async () => { server.close(); await db.$disconnect(); process.exit(0) }
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)

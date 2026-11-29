@@ -1,0 +1,417 @@
+import bcrypt from 'bcryptjs'
+import { PrismaClient } from '@prisma/client'
+
+type Row = Record<string, any>
+
+function matchWhere(row: Row, where: Row | undefined): boolean {
+  if (!where) return true
+  for (const [k, cond] of Object.entries(where)) {
+    if (k === 'OR' && Array.isArray(cond)) {
+      if (!cond.some((sub) => matchWhere(row, sub))) return false
+      continue
+    }
+    if (k === 'AND' && Array.isArray(cond)) {
+      if (!cond.every((sub) => matchWhere(row, sub))) return false
+      continue
+    }
+    const val = row[k]
+    if (cond !== null && typeof cond === 'object' && !Array.isArray(cond) && !(cond instanceof Date)) {
+      if ('in' in cond) {
+        if (!Array.isArray(cond.in) || !cond.in.includes(val)) return false
+      }
+      if ('not' in cond) {
+        if (cond.not === null ? val === null || val === undefined : val === cond.not) return false
+      }
+      if ('gt' in cond) {
+        const t = cond.gt instanceof Date ? cond.gt.getTime() : cond.gt
+        const v = val instanceof Date ? val.getTime() : val
+        if (!(v > t)) return false
+      }
+      if ('gte' in cond) {
+        const t = cond.gte instanceof Date ? cond.gte.getTime() : cond.gte
+        const v = val instanceof Date ? val.getTime() : val
+        if (!(v >= t)) return false
+      }
+      if ('lt' in cond) {
+        const t = cond.lt instanceof Date ? cond.lt.getTime() : cond.lt
+        const v = val instanceof Date ? val.getTime() : val
+        if (!(v < t)) return false
+      }
+      if ('lte' in cond) {
+        const t = cond.lte instanceof Date ? cond.lte.getTime() : cond.lte
+        const v = val instanceof Date ? val.getTime() : val
+        if (!(v <= t)) return false
+      }
+    } else {
+      if (val !== cond) return false
+    }
+  }
+  return true
+}
+
+function sortRows(rows: Row[], orderBy: any): Row[] {
+  if (!orderBy) return rows
+  const specs = Array.isArray(orderBy) ? orderBy : [orderBy]
+  return [...rows].sort((a, b) => {
+    for (const s of specs) {
+      for (const [k, dir] of Object.entries(s)) {
+        const av = a[k] instanceof Date ? a[k].getTime() : a[k]
+        const bv = b[k] instanceof Date ? b[k].getTime() : b[k]
+        if (av === bv) continue
+        if (av === null || av === undefined) return dir === 'asc' ? -1 : 1
+        if (bv === null || bv === undefined) return dir === 'asc' ? 1 : -1
+        return (av < bv ? -1 : 1) * (dir === 'desc' ? -1 : 1)
+      }
+    }
+    return 0
+  })
+}
+
+export function createMockPrisma() {
+  const demoHash = bcrypt.hashSync('demo1234', 10)
+  const now = new Date()
+
+  const store = {
+    city: [
+      { id: 1, name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
+    ] as Row[],
+    zone: [
+      { id: 1, cityId: 1, name: 'Durame Central', maxRadiusKm: 6, baseFee: 25 },
+      { id: 2, cityId: 1, name: 'Durame North', maxRadiusKm: 7, baseFee: 30 },
+    ] as Row[],
+    user: [
+      { id: 1, name: 'Durame Admin', phone: '0911000001', passwordHash: demoHash, role: 'ADMIN', createdAt: now },
+      { id: 2, name: 'Selamawit K.', phone: '0911000002', passwordHash: demoHash, role: 'CUSTOMER', createdAt: now },
+      { id: 3, name: 'Kambata Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', createdAt: now },
+      { id: 4, name: 'Abebe T.', phone: '0911000004', passwordHash: demoHash, role: 'DRIVER', createdAt: now },
+    ] as Row[],
+    merchant: [
+      { id: 1, cityId: 1, zoneId: 1, name: 'Kambata Kitchen', vertical: 'Food', lat: 7.2355, lon: 37.9015, commissionPct: 8, active: true, approved: true, address: 'Main Square, Durame', ownerId: 3 },
+      { id: 2, cityId: 1, zoneId: 1, name: 'Durame Burger & Grill', vertical: 'Food', lat: 7.237, lon: 37.903, commissionPct: 8, active: true, approved: true, address: 'Stadium Road, Durame', ownerId: null },
+      { id: 3, cityId: 1, zoneId: 1, name: 'Green Valley Grocer', vertical: 'Grocery', lat: 7.2348, lon: 37.9008, commissionPct: 8, active: true, approved: true, address: 'Market Street, Durame', ownerId: null },
+      { id: 4, cityId: 1, zoneId: 2, name: 'Selam Pharmacy', vertical: 'Pharmacy', lat: 7.2382, lon: 37.9045, commissionPct: 8, active: true, approved: true, address: 'Hospital Road, Durame', ownerId: null },
+    ] as Row[],
+    menuItem: [
+      { id: 1, merchantId: 1, name: 'Special Kitfo', priceEtb: 450, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 2, merchantId: 1, name: 'Doro Wot', priceEtb: 420, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 3, merchantId: 1, name: 'Shiro Tegamino', priceEtb: 180, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 4, merchantId: 1, name: 'Beyaynetu', priceEtb: 200, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 5, merchantId: 2, name: 'Classic Beef Burger', priceEtb: 320, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 6, merchantId: 2, name: 'Cheese Burger', priceEtb: 360, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 7, merchantId: 2, name: 'Fresh Mango Juice', priceEtb: 110, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 8, merchantId: 3, name: 'Fresh Tomatoes (1kg)', priceEtb: 90, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 9, merchantId: 3, name: 'Red Onions (1kg)', priceEtb: 110, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 10, merchantId: 3, name: 'Teff Flour (5kg)', priceEtb: 650, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 11, merchantId: 4, name: 'Paracetamol 500mg', priceEtb: 45, available: true, approved: true, pendingName: null, pendingPrice: null },
+      { id: 12, merchantId: 4, name: 'Vitamin C Pack', priceEtb: 140, available: true, approved: true, pendingName: null, pendingPrice: null },
+    ] as Row[],
+    driver: [
+      { id: 1, cityId: 1, zoneId: 1, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: now, userId: 4 },
+      { id: 2, cityId: 1, zoneId: 1, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: now, userId: null },
+    ] as Row[],
+    order: [] as Row[],
+    orderItem: [] as Row[],
+    setting: [
+      { key: 'feeBase', value: 25 },
+      { key: 'feeBaseKm', value: 1 },
+      { key: 'feePerKm', value: 10 },
+      { key: 'platformCut', value: 0 },
+    ] as Row[],
+    savedAddress: [] as Row[],
+    pushSub: [] as Row[],
+    otpRequest: [] as Row[],
+    telegramLink: [] as Row[],
+    payout: [] as Row[],
+    review: [] as Row[],
+    notice: [] as Row[],
+  }
+
+  const nextId: Record<string, number> = {
+    city: 2, zone: 3, user: 5, merchant: 5, menuItem: 13, driver: 3,
+    order: 1, orderItem: 1, savedAddress: 1, pushSub: 1, otpRequest: 1,
+    payout: 1, review: 1, notice: 1,
+  }
+
+  function applySelect(obj: Row, select?: Row): Row {
+    if (!select) return { ...obj }
+    const out: Row = {}
+    for (const [k, v] of Object.entries(select)) {
+      if (v) out[k] = obj[k]
+    }
+    return out
+  }
+
+  function hydrate(model: keyof typeof store, row: Row, args?: any): Row {
+    const inc = args?.include
+    const sel = args?.select
+    let base: Row = sel ? {} : { ...row }
+
+    const resolveRel = (relName: string, spec: any): any => {
+      if (!spec) return undefined
+      const subArgs = typeof spec === 'object' ? spec : {}
+      if (model === 'merchant') {
+        if (relName === 'zone') return hydrate('zone', store.zone.find((z) => z.id === row.zoneId)!, subArgs)
+        if (relName === 'city') return hydrate('city', store.city.find((c) => c.id === row.cityId)!, subArgs)
+        if (relName === 'owner') {
+          const u = row.ownerId ? store.user.find((x) => x.id === row.ownerId) : null
+          return u ? hydrate('user', u, subArgs) : null
+        }
+        if (relName === 'items') {
+          let list = store.menuItem.filter((i) => i.merchantId === row.id && matchWhere(i, subArgs.where))
+          list = sortRows(list, subArgs.orderBy)
+          return list.map((i) => hydrate('menuItem', i, subArgs))
+        }
+      }
+      if (model === 'menuItem' && relName === 'merchant') {
+        const m = store.merchant.find((x) => x.id === row.merchantId)
+        return m ? hydrate('merchant', m, subArgs) : null
+      }
+      if (model === 'driver') {
+        if (relName === 'zone') return hydrate('zone', store.zone.find((z) => z.id === row.zoneId)!, subArgs)
+        if (relName === 'user') {
+          const u = row.userId ? store.user.find((x) => x.id === row.userId) : null
+          return u ? hydrate('user', u, subArgs) : null
+        }
+      }
+      if (model === 'order') {
+        if (relName === 'items') return store.orderItem.filter((i) => i.orderId === row.id).map((i) => applySelect(i, subArgs.select))
+        if (relName === 'user') {
+          const u = store.user.find((x) => x.id === row.userId)
+          return u ? hydrate('user', u, subArgs) : null
+        }
+        if (relName === 'merchant') {
+          const m = store.merchant.find((x) => x.id === row.merchantId)
+          return m ? hydrate('merchant', m, subArgs) : null
+        }
+        if (relName === 'zone') {
+          const z = store.zone.find((x) => x.id === row.zoneId)
+          return z ? hydrate('zone', z, subArgs) : null
+        }
+        if (relName === 'driver') {
+          const d = row.driverId ? store.driver.find((x) => x.id === row.driverId) : null
+          return d ? hydrate('driver', d, subArgs) : null
+        }
+        if (relName === 'review') {
+          const r = store.review.find((x) => x.orderId === row.id)
+          return r ? hydrate('review', r, subArgs) : null
+        }
+      }
+      return null
+    }
+
+    if (sel) {
+      for (const [k, v] of Object.entries(sel)) {
+        if (!v) continue
+        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review'].includes(k) && !(k in row)) {
+          base[k] = resolveRel(k, v)
+        } else {
+          base[k] = row[k]
+        }
+      }
+    }
+    if (inc) {
+      for (const [k, v] of Object.entries(inc)) {
+        if (v) base[k] = resolveRel(k, v)
+      }
+    }
+    return base
+  }
+
+  function makeRepo(model: keyof typeof store, uniqueKeys: string[] = ['id']) {
+    const rows = () => store[model]
+    const findRow = (where: Row) => rows().find((r) => matchWhere(r, where)) || null
+
+    return {
+      async findMany(args: any = {}) {
+        let list = rows().filter((r) => matchWhere(r, args.where))
+        list = sortRows(list, args.orderBy)
+        if (args.take != null) list = list.slice(0, args.take)
+        return list.map((r) => hydrate(model, r, args))
+      },
+      async findFirst(args: any = {}) {
+        let list = rows().filter((r) => matchWhere(r, args.where))
+        list = sortRows(list, args.orderBy)
+        return list[0] ? hydrate(model, list[0], args) : null
+      },
+      async findUnique(args: any) {
+        const r = findRow(args.where)
+        return r ? hydrate(model, r, args) : null
+      },
+      async findUniqueOrThrow(args: any) {
+        const r = findRow(args.where)
+        if (!r) throw Object.assign(new Error('NOT_FOUND'), { status: 404 })
+        return hydrate(model, r, args)
+      },
+      async create(args: any) {
+        const d = { ...args.data }
+        if (model !== 'setting' && model !== 'telegramLink' && d.id === undefined) {
+          d.id = nextId[model]++
+        }
+        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice'].includes(model)) {
+          d.createdAt = new Date()
+        }
+        // defaults
+        if (model === 'user' && !d.role) d.role = 'CUSTOMER'
+        if (model === 'order') {
+          d.status = d.status ?? 'CONFIRMED'
+          d.refunded = d.refunded ?? false
+          d.tip = d.tip ?? 0
+          d.platformCut = d.platformCut ?? 0
+          if (d.items?.create) {
+            for (const item of d.items.create) {
+              store.orderItem.push({ id: nextId.orderItem++, orderId: d.id, name: item.name, qty: item.qty, price: item.price })
+            }
+            delete d.items
+          }
+        }
+        if (model === 'merchant') {
+          d.commissionPct = d.commissionPct ?? 8
+          d.active = d.active ?? true
+          d.approved = d.approved ?? true
+        }
+        if (model === 'menuItem') {
+          d.available = d.available ?? true
+          d.approved = d.approved ?? true
+          d.pendingName = d.pendingName ?? null
+          d.pendingPrice = d.pendingPrice ?? null
+        }
+        if (model === 'otpRequest') d.attempts = d.attempts ?? 0
+        if (model === 'notice') d.read = d.read ?? false
+        if (model === 'review') {
+          if (store.review.some((x) => x.orderId === d.orderId)) {
+            throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+          }
+        }
+        rows().push(d)
+        return hydrate(model, d, args)
+      },
+      async update(args: any) {
+        const r = findRow(args.where)
+        if (!r) throw Object.assign(new Error('NOT_FOUND'), { status: 404 })
+        for (const [k, v] of Object.entries(args.data)) {
+          if (v && typeof v === 'object' && !(v instanceof Date) && 'increment' in v) {
+            r[k] = (r[k] ?? 0) + (v as any).increment
+          } else {
+            r[k] = v
+          }
+        }
+        return hydrate(model, r, args)
+      },
+      async updateMany(args: any) {
+        const list = rows().filter((r) => matchWhere(r, args.where))
+        for (const r of list) Object.assign(r, args.data)
+        return { count: list.length }
+      },
+      async upsert(args: any) {
+        const r = findRow(args.where)
+        if (r) {
+          Object.assign(r, args.update)
+          return hydrate(model, r, args)
+        }
+        return this.create({ data: args.create, ...args })
+      },
+      async delete(args: any) {
+        const idx = rows().findIndex((r) => matchWhere(r, args.where))
+        if (idx < 0) throw Object.assign(new Error('NOT_FOUND'), { status: 404 })
+        const [removed] = rows().splice(idx, 1)
+        return removed
+      },
+      async deleteMany(args: any = {}) {
+        const before = rows().length
+        store[model] = rows().filter((r) => !matchWhere(r, args.where)) as any
+        return { count: before - store[model].length }
+      },
+      async count(args: any = {}) {
+        return rows().filter((r) => matchWhere(r, args.where)).length
+      },
+      async aggregate(args: any = {}) {
+        const list = rows().filter((r) => matchWhere(r, args.where))
+        const out: any = {}
+        if (args._count) out._count = typeof args._count === 'object' ? { _all: list.length } : list.length
+        if (args._sum) {
+          out._sum = {}
+          for (const k of Object.keys(args._sum)) {
+            out._sum[k] = list.length ? list.reduce((s, r) => s + (Number(r[k]) || 0), 0) : null
+          }
+        }
+        if (args._avg) {
+          out._avg = {}
+          for (const k of Object.keys(args._avg)) {
+            const vals = list.map((r) => r[k]).filter((v) => typeof v === 'number')
+            out._avg[k] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+          }
+        }
+        return out
+      },
+      async groupBy(args: any) {
+        const list = rows().filter((r) => matchWhere(r, args.where))
+        const groups = new Map<string, Row[]>()
+        for (const r of list) {
+          const key = JSON.stringify(args.by.map((f: string) => r[f]))
+          const arr = groups.get(key) || []
+          arr.push(r)
+          groups.set(key, arr)
+        }
+        const res: any[] = []
+        for (const arr of groups.values()) {
+          const g: any = {}
+          for (const f of args.by) g[f] = arr[0][f]
+          if (args._count) g._count = { _all: arr.length }
+          if (args._sum) {
+            g._sum = {}
+            for (const k of Object.keys(args._sum)) g._sum[k] = arr.reduce((s, r) => s + (Number(r[k]) || 0), 0)
+          }
+          if (args._avg) {
+            g._avg = {}
+            for (const k of Object.keys(args._avg)) {
+              const vals = arr.map((r) => r[k]).filter((v) => typeof v === 'number')
+              g._avg[k] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+            }
+          }
+          res.push(g)
+        }
+        return res
+      },
+    }
+  }
+
+  const client: any = {
+    city: makeRepo('city'),
+    zone: makeRepo('zone'),
+    user: makeRepo('user'),
+    merchant: makeRepo('merchant'),
+    menuItem: makeRepo('menuItem'),
+    driver: makeRepo('driver'),
+    order: makeRepo('order'),
+    orderItem: makeRepo('orderItem'),
+    setting: makeRepo('setting', ['key']),
+    savedAddress: makeRepo('savedAddress'),
+    pushSub: makeRepo('pushSub'),
+    otpRequest: makeRepo('otpRequest'),
+    telegramLink: makeRepo('telegramLink', ['phone']),
+    payout: makeRepo('payout'),
+    review: makeRepo('review'),
+    notice: makeRepo('notice'),
+    async $transaction(fn: (tx: any) => Promise<any>) {
+      return fn(client)
+    },
+    async $queryRaw() {
+      return [1]
+    },
+    async $disconnect() {},
+  }
+  return client as unknown as PrismaClient
+}
+
+export function initDatabase(): PrismaClient {
+  if (!process.env.DATABASE_URL) {
+    console.warn('[AI Studio] DATABASE_URL not set — using in-memory mock database seeded for Durame')
+    return createMockPrisma()
+  }
+  try {
+    return new PrismaClient()
+  } catch (err) {
+    console.warn('[AI Studio] PrismaClient failed to initialize — using in-memory mock database', err)
+    return createMockPrisma()
+  }
+}
