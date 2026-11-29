@@ -52,8 +52,22 @@ h1,h2,h3,.disp{letter-spacing:-.01em;color:var(--r);font-weight:800}
 .shophead{height:170px;border-radius:0 0 28px 28px;margin:-16px -16px 0;position:relative;display:grid;place-items:center}.shophead .big{font-size:76px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25))}.back{position:absolute;top:14px;left:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.95);color:var(--ink);display:grid;place-items:center;padding:0;font-size:18px}
 .item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}.item .tile{width:58px;height:58px;border-radius:16px;background:#16253F;display:grid;place-items:center;font-size:30px;flex:0 0 auto}.item .tx{flex:1;min-width:0}.item .pr{font-weight:800;color:var(--g)}
 .add{width:38px;height:38px;border-radius:50%;background:var(--l);color:#14213D;font-size:22px;padding:0;line-height:1}.step{display:inline-flex;align-items:center;gap:10px;background:var(--g);color:#fff;border-radius:99px;padding:4px 6px}.step button{background:rgba(255,255,255,.18);width:30px;height:30px;border-radius:50%;padding:0;font-size:18px}
-.track{position:relative;height:8px;border-radius:9px;background:var(--line);margin:24px 4px 12px}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--g),#8CC8FF);transition:width .6s}.rider{position:absolute;top:-18px;transform:translateX(-50%);font-size:24px;transition:left .6s}.rider.live{animation:ride 1.1s ease-in-out infinite alternate}@keyframes ride{to{transform:translateX(-50%) translateY(-4px)}}
-.steps5{display:flex;justify-content:space-between;font-size:11px;text-align:center}.steps5 div{flex:1;opacity:.4}.steps5 div.d{opacity:1;font-weight:700}.steps5 .e{font-size:18px;display:block}
+.ocard{transition:border-color .5s ease,box-shadow .5s ease}.ocard.ocard-bump{animation:cardPulse 1.4s ease-out}
+@keyframes cardPulse{0%{border-color:var(--g);box-shadow:0 0 0 3px rgba(37,137,255,.35)}100%{border-color:var(--line);box-shadow:none}}
+.track{position:relative;height:8px;border-radius:9px;background:var(--line);margin:24px 4px 12px;overflow:visible}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--g),#8CC8FF);transition:width .75s cubic-bezier(.22,1,.36,1);overflow:hidden}
+.track .fill.anim::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sheen .75s ease-out}
+@keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.rider{position:absolute;top:-19px;transform:translateX(-50%);font-size:24px;transition:left .75s cubic-bezier(.22,1,.36,1)}.rider.live{animation:ride 1.1s ease-in-out infinite alternate}.rider.zoom{animation:rideZoom .75s cubic-bezier(.22,1,.36,1)}
+@keyframes ride{to{transform:translateX(-50%) translateY(-4px)}}
+@keyframes rideZoom{0%{transform:translateX(-50%) scale(1) rotate(0deg)}35%{transform:translateX(-50%) translateY(-5px) scale(1.18) rotate(-8deg)}100%{transform:translateX(-50%) scale(1) rotate(0deg)}}
+.steps5{display:flex;justify-content:space-between;font-size:11px;text-align:center}.steps5 div{flex:1;opacity:.4;transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}.steps5 div.d{opacity:1;font-weight:700}.steps5 .e{font-size:18px;display:block;transition:transform .4s cubic-bezier(.22,1,.36,1),filter .4s ease}
+.steps5 div.cur .e{transform:scale(1.15);filter:drop-shadow(0 0 8px rgba(37,137,255,.55))}
+.steps5 div.step-pop .e{animation:stepPop .65s cubic-bezier(.22,1,.36,1)}
+@keyframes stepPop{0%{transform:scale(.6);opacity:.4}55%{transform:scale(1.32)}100%{transform:scale(1.15);opacity:1}}
+.ostatus{margin:12px 0 4px}.ostatus.ostatus-in{animation:statusSlide .45s cubic-bezier(.22,1,.36,1)}
+@keyframes statusSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.item.item-delivered{animation:deliveredPop .9s cubic-bezier(.22,1,.36,1);border-color:var(--ok)}
+@keyframes deliveredPop{0%{transform:scale(.97);box-shadow:0 0 0 3px rgba(34,197,94,.4)}100%{transform:none;box-shadow:none}}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}.confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall 1.9s ease-in forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 .avatar{width:72px;height:72px;border-radius:50%;background:var(--g);color:var(--l);display:grid;place-items:center;font:800 30px system-ui,sans-serif;margin:0 auto 8px}
 .pills{display:flex;gap:8px;flex-wrap:wrap}.pill2{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:99px;font-weight:700}.pill2.on{background:var(--g);color:#fff;border-color:var(--g)}
@@ -138,7 +152,7 @@ const errTxt=e=>L(TXT[e.message]||e.message);
 const say=m=>{S.msg='';draw();if(m)pop(m)};
 const note=m=>{S.msg='';if(m)pop(m)};
 const fail=e=>{if(e.message=='LOGIN_REQUIRED'){logout();say(TXT.LOGIN_REQUIRED)}else say(errTxt(e))};
-let _vk='';
+let _vk='';const _ordSt={},_ordCel={};
 function viewKey(){
  if(S.gate!='ok')return 'g:'+S.gate+':'+(S.auth||'')+':'+(S.rs?S.rs.step:'');
  const r=S.user?S.user.role:'';
@@ -151,6 +165,26 @@ function viewKey(){
  if(S.mer!=null)return 'shop:'+S.mer;
  return 'c:'+S.tab;
 }
+function animateTrackCards(){
+ if(S.gate!='ok'||S.tab!='orders'||!S.user||S.user.role!='CUSTOMER'||S.mer!=null||S.cartOpen||S.addrOpen||S.pickOpen||S.trackOpen!=null||S.rv||S.rc||S.notesOpen)return;
+ const els=document.querySelectorAll('.track .fill[data-tw], .rider[data-tl]');
+ if(els.length){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   els.forEach(el=>{
+    if(el.dataset.tw!=null){el.style.width=el.dataset.tw;el.classList.add('anim');setTimeout(()=>el.classList.remove('anim'),800)}
+    if(el.dataset.tl!=null){el.style.left=el.dataset.tl;el.classList.add('zoom');setTimeout(()=>el.classList.remove('zoom'),800)}
+   });
+  }));
+ }
+ if(Array.isArray(S.orders)){
+  let cel=false;
+  S.orders.forEach(o=>{
+   if(_ordSt[o.id]&&_ordSt[o.id]!==o.status&&o.status=='DELIVERED'&&!_ordCel[o.id]){_ordCel[o.id]=1;cel=true}
+   _ordSt[o.id]=o.status;
+  });
+  if(cel)confetti();
+ }
+}
 function draw(){
  const vk=viewKey(),same=vk===_vk,sy=same?window.scrollY:0;_vk=vk;
  $('#brand').innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(S.city?S.city.brand:'GO DELIVERY');
@@ -160,6 +194,7 @@ function draw(){
  app.classList.toggle('noanim',same);
  app.innerHTML=`<p class="mut" id="wk"></p><p class="err" id="msg" role="alert"></p>`+(S.gate=='ok'?main():gate());
  if(same&&sy)window.scrollTo(0,sy);
+ animateTrackCards();
  if(S.msg){const m=S.msg;S.msg='';setTimeout(()=>pop(m),0)}
 }
 function demoLogin(phone){if(S.busy)return;S.auth='login';S.prefill=phone;draw();setTimeout(()=>{const p=$('#ap'),w=$('#aw');if(p&&w){p.value=phone;w.value='demo1234';auth('login')}},0)}
@@ -212,7 +247,7 @@ async function auth(kind){if(S.busy)return;S.busy=true;try{const b={phone:ph($('
  const r=await api('/auth/'+kind,{m:'POST',b});S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}
  catch(e){if(kind=='signup'&&e.message=='PHONE_TAKEN'){S.prefill=$('#ap').value;S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}else note(errTxt(e))}finally{S.busy=false}}
 function live(){}
-function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;try{localStorage.removeItem('dmLoc')}catch{}Object.assign(S,{tok:null,user:null,gate:'loc',city:null,cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:''});save();draw()}
+function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;for(const k in _ordSt)delete _ordSt[k];for(const k in _ordCel)delete _ordCel[k];try{localStorage.removeItem('dmLoc')}catch{}Object.assign(S,{tok:null,user:null,gate:'loc',city:null,cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:''});save();draw()}
 async function load(){if(S.user&&S.user.role=='DRIVER')return loadDriver();if(S.user&&S.user.role=='MERCHANT')return loadMerchant();S.loading=true;try{S.merchants=await api('/merchants?cityId='+S.city.id);S.orders=await api('/orders/mine');S.sum=await api('/orders/summary');await loadAddrs();await loadQuotes();
  if(S.user.role=='ADMIN'){S.adm=await api('/admin/orders');S.drv=await api('/admin/drivers');S.mers=await api('/admin/merchants');S.zones=await api('/admin/zones');S.stats=await api('/admin/stats');S.appr=await api('/admin/menu-approvals');S.set=await api('/admin/settings')}S.loading=false;if(!editing())draw()}catch(e){S.loading=false;fail(e)}}
 function main(){if(S.user.role=='DRIVER')return driverView();if(S.user.role=='MERCHANT')return merchantView();if(S.user.role=='ADMIN')return admin();return custMain()}
@@ -498,12 +533,12 @@ async function placeOrder(){const c=S.loc;if(S.busy||S.cartM==null||!S.cart.leng
   S.cart=[];S.cartM=null;S.mer=null;S.cartOpen=false;S.tab='orders';S.msg='';S.busy=false;S.dnote='';if(S.loc&&!S.loc.id)S.loc=null;await load();confetti();toast(L('Order placed!'));if(navigator.vibrate)navigator.vibrate([60,40,60])}
  catch(e){S.busy=false;if(e.message=='BAD_ITEM'){S.cart=[];S.cartM=null;S.cartOpen=false}
   if(e.message=='OUT_OF_ZONE')say(L('This restaurant is too far from you.')+' '+L('We deliver up to')+' '+e.j.maxKm+' '+L('km'));else fail(e)}}
-function trackCard(o){const i=ST.indexOf(o.status),pct=Math.round(i/4*100),q=(S.qs||{})[o.merchantId],el=Math.floor((Date.now()-new Date(o.createdAt))/60000),left=q?Math.max(3,q.etaMax-el):null;
+function trackCard(o){const i=ST.indexOf(o.status),pct=Math.round(i/4*100),prev=_ordSt[o.id],pi=prev?ST.indexOf(prev):-1,chg=pi>=0&&pi!==i,spct=chg?Math.round(pi/4*100):pct,q=(S.qs||{})[o.merchantId],el=Math.floor((Date.now()-new Date(o.createdAt))/60000),left=q?Math.max(3,q.etaMax-el):null;
  const Ls=[['✅','Confirmed'],['👨‍🍳','Preparing'],['🛵','Rider assigned'],['📍','On the way'],['🎉','Delivered']];
- return `<div class="card"><div class="row"><b>${esc(o.merchant.name)}</b><span class="pill">#${o.id}</span></div><div class="track"><div class="fill" style="width:${pct}%"></div><span class="rider live" style="left:${Math.max(4,pct)}%">🛵</span></div><div class="steps5">${Ls.map((x,k)=>`<div class="${k<=i?'d':''}"><span class="e">${x[0]}</span>${L(x[1])}</div>`).join('')}</div>
- <p style="margin:12px 0 4px"><b>${L(LBL[o.status])}</b>${left!=null?` · ${L('arriving in about')} ${left} ${L('min')}`:''}</p><div class="mut">${o.items.map(x=>x.qty+'× '+esc(x.name)).join(', ')}</div><div class="mut">${o.driver?L('Rider')+' '+esc(o.driver.name)+' · '+esc(o.driver.vehicle):L('Waiting for a rider to be assigned')} · ${br(o.total)}</div>${o.deliveryNote?`<div class="mut">📝 ${esc(o.deliveryNote)}</div>`:''}${o.status=='CONFIRMED'?`<p><button class="alt" onclick="cancel(${o.id})">${L('Cancel order')}</button></p>`:''}</div>`}
-function pastCard(o){const x=o.status=='CANCELLED',m=S.merchants.find(z=>z.id==o.merchantId),d=new Date(o.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'short'});
- return `<div class="item"><div class="tile">${m?shopEmoji(m):'🍽️'}</div><div class="tx"><b>${esc(o.merchant.name)}</b><div class="mut">${d} · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="pr">${br(o.total)}${x?' · '+L('Cancelled'):''}${o.refunded?' · '+L('Refunded'):''}</div></div><button class="alt" onclick="reorder(${o.id})">${L('Order again')}</button></div>`}
+ return `<div class="card ocard${chg?' ocard-bump':''}" data-oid="${o.id}"><div class="row"><b>${esc(o.merchant.name)}</b><span class="pill">#${o.id}</span></div><div class="track"><div class="fill" style="width:${spct}%"${chg?` data-tw="${pct}%"`:''}></div><span class="rider live" style="left:${Math.max(4,spct)}%"${chg?` data-tl="${Math.max(4,pct)}%"`:''}>🛵</span></div><div class="steps5">${Ls.map((x,k)=>`<div class="${k<=i?'d':''}${k===i?' cur':''}${chg&&k>pi&&k<=i?' step-pop':''}"><span class="e">${x[0]}</span>${L(x[1])}</div>`).join('')}</div>
+ <p class="ostatus${chg?' ostatus-in':''}"><b>${L(LBL[o.status])}</b>${left!=null?` · ${L('arriving in about')} ${left} ${L('min')}`:''}</p><div class="mut">${o.items.map(x=>x.qty+'× '+esc(x.name)).join(', ')}</div><div class="mut">${o.driver?L('Rider')+' '+esc(o.driver.name)+' · '+esc(o.driver.vehicle):L('Waiting for a rider to be assigned')} · ${br(o.total)}</div>${o.deliveryNote?`<div class="mut">📝 ${esc(o.deliveryNote)}</div>`:''}${o.status=='CONFIRMED'?`<p><button class="alt" onclick="cancel(${o.id})">${L('Cancel order')}</button></p>`:''}</div>`}
+function pastCard(o){const x=o.status=='CANCELLED',m=S.merchants.find(z=>z.id==o.merchantId),d=new Date(o.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'short'}),justDone=_ordSt[o.id]&&_ordSt[o.id]!==o.status&&o.status=='DELIVERED';
+ return `<div class="item${justDone?' item-delivered':''}"><div class="tile">${m?shopEmoji(m):'🍽️'}</div><div class="tx"><b>${esc(o.merchant.name)}</b><div class="mut">${d} · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="pr">${br(o.total)}${x?' · '+L('Cancelled'):''}${o.refunded?' · '+L('Refunded'):''}</div></div><button class="alt" onclick="reorder(${o.id})">${L('Order again')}</button></div>`}
 function reorder(id){const o=S.orders.find(x=>x.id==id);if(!o)return;const m=S.merchants.find(x=>x.id==o.merchantId);if(!m)return toast(L('This restaurant is not available right now.'));
  const cart=[];o.items.forEach(it=>{const mi=m.items.find(x=>x.name==it.name);if(mi)cart.push({id:mi.id,p:mi.priceEtb,name:mi.name,n:it.qty})});
  if(!cart.length)return toast(L('Those items are not on the menu anymore.'));S.cart=cart;S.cartM=m.id;S.mer=m.id;S.cartOpen=true;draw();scrollTo(0,0)}
