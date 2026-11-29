@@ -1360,7 +1360,7 @@ app.get('/health', wrap(async (_req, res) => {
   try { await db.$queryRaw`SELECT 1`; res.json({ ok: true }) } catch { res.status(503).json({ ok: false, error: 'DATABASE_DOWN' }) }
 }))
 const assetsDir = path.resolve(__dirname, 'assets')
-app.use('/assets', express.static(assetsDir, { maxAge: '7d' }))
+app.use('/assets', express.static(assetsDir, { maxAge: '365d', immutable: true }))
 const webDir = path.resolve(__dirname, '../web')
 app.use(express.static(webDir))
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
