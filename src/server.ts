@@ -61,7 +61,14 @@ const APP_VERSION = '1.8.0'
 const getFees = async () => {
   const rows = await db.setting.findMany()
   const m: Record<string, number> = Object.fromEntries(rows.map((r) => [r.key, r.value]))
-  return { feeBase: m.feeBase ?? 25, feeBaseKm: m.feeBaseKm ?? 1, feePerKm: m.feePerKm ?? 10, platformCut: m.platformCut ?? 0 }
+  return {
+    feeBase: m.feeBase ?? 25,
+    feeBaseKm: m.feeBaseKm ?? 1,
+    feePerKm: m.feePerKm ?? 10,
+    platformCut: m.platformCut ?? 0,
+    autoAccept: m.autoAccept ?? 1,
+    askDriverFirst: m.askDriverFirst ?? 1,
+  }
 }
 const etaOf = (km: number) => { const a = Math.round(12 + km * 4); return { etaMin: a, etaMax: a + 10 } }
 const todayStartEAT = () => { const off = 3 * 3600 * 1000; return Math.floor((Date.now() + off) / 86400000) * 86400000 - off }
@@ -121,8 +128,12 @@ const pushUser = async (userId: number, msg: { en: string; am: string }, orderId
 }
 const notifyOrder = (type: string, order: { id: number; userId: number }, extra: object) => {
   const e = extra as { status?: string; reason?: string; by?: string }
-  if (type === 'order.created') pushUser(order.userId, STATUS_MSG.CONFIRMED, order.id).catch(() => {})
-  else if (type === 'order.status' && e.status === 'CANCELLED') {
+  if (type === 'order.created') {
+    const msg = e.status === 'PREPARING'
+      ? { en: 'Order confirmed & preparing 👨‍🍳', am: 'ትዕዛዝዎ ተቀብሎ እየተዘጋጀ ነው 👨‍🍳' }
+      : STATUS_MSG.CONFIRMED
+    pushUser(order.userId, msg, order.id).catch(() => {})
+  } else if (type === 'order.status' && e.status === 'CANCELLED') {
     if (e.by === 'CUSTOMER') return // the customer did it themselves
     const why = e.reason ? `: ${e.reason}` : ''
     pushUser(order.userId, { en: STATUS_MSG.CANCELLED.en + why, am: STATUS_MSG.CANCELLED.am + why }, order.id).catch(() => {})
@@ -131,6 +142,7 @@ const notifyOrder = (type: string, order: { id: number; userId: number }, extra:
 const notifyUser = (userId: number, type: string) => {
   if (type === 'order.created') pushUser(userId, { en: 'New order received 🍽️', am: 'አዲስ ትዕዛዝ ደርሷል 🍽️' }).catch(() => {})
   else if (type === 'order.assigned') pushUser(userId, { en: 'New delivery assigned 🛵', am: 'አዲስ ማድረስ ተመድቧል 🛵' }).catch(() => {})
+  else if (type === 'driver.offer') pushUser(userId, { en: 'New delivery request — tap to accept 🛵', am: 'አዲስ የማድረስ ጥያቄ — ለመቀበል ይንኩ 🛵' }).catch(() => {})
   else if (type === 'order.cancelled') pushUser(userId, { en: 'An order was cancelled ❌', am: 'አንድ ትዕዛዝ ተሰርዟል ❌' }).catch(() => {})
 }
 const emit = (type: string, order: { id: number; userId: number }, extra: object = {}) => {
@@ -185,11 +197,22 @@ const noCut = <T extends { platformCut?: number }>(o: T) => { const { platformCu
 const loginFails = new FailCounter(8, 15 * 60 * 1000)
 const pinFails = new FailCounter(5, 30 * 60 * 1000)
 
+const OFFER_TTL_MS = 45000
 type CancelBy = 'CUSTOMER' | 'MERCHANT' | 'ADMIN'
+async function closePendingOffersForOrder(orderId: number, excludeDriverId?: number) {
+  const pending = await db.dispatchOffer.findMany({ where: { orderId, status: 'PENDING' }, include: { driver: { select: { userId: true } } } })
+  if (!pending.length) return
+  await db.dispatchOffer.updateMany({ where: { orderId, status: 'PENDING' }, data: { status: 'EXPIRED' } })
+  for (const p of pending) {
+    if (p.driverId !== excludeDriverId && p.driver?.userId) sseUser(p.driver.userId, 'driver.offer.closed', { orderId, offerId: p.id })
+  }
+}
 async function cancelOrder(id: number, by: CancelBy, reason: string | null, from: OrderStatus[], extraWhere: object = {}) {
+  const pending = await db.dispatchOffer.findMany({ where: { orderId: id, status: 'PENDING' }, include: { driver: { select: { userId: true } } } })
   const o = await db.$transaction(async (tx) => {
     const u = await tx.order.updateMany({ where: { id, status: { in: from }, ...extraWhere }, data: { status: 'CANCELLED', cancelledBy: by, cancelReason: reason } })
     if (u.count === 0) return null
+    await tx.dispatchOffer.updateMany({ where: { orderId: id, status: 'PENDING' }, data: { status: 'EXPIRED' } })
     const full = await tx.order.findUniqueOrThrow({ where: { id }, include: { merchant: { select: { ownerId: true } } } })
     if (full.driverId) await tx.driver.updateMany({ where: { id: full.driverId, status: 'ON_DELIVERY' }, data: { status: 'AVAILABLE' } })
     return full
@@ -197,49 +220,112 @@ async function cancelOrder(id: number, by: CancelBy, reason: string | null, from
   if (!o) return null
   emit('order.status', o, { status: 'CANCELLED', reason: reason || undefined, by })
   if (o.merchant.ownerId && by !== 'MERCHANT') emitUser(o.merchant.ownerId, 'order.cancelled', { orderId: id })
+  for (const p of pending) if (p.driver?.userId) sseUser(p.driver.userId, 'driver.offer.closed', { orderId: id, offerId: p.id })
   await driverNotify(o.driverId, 'order.cancelled', { orderId: id })
   log('info', 'order_cancelled', { order: id, by, reason })
   return o
 }
 
-/* ---------- automatic dispatch (only wakes the database while an order is waiting for a rider) ---------- */
+/* ---------- automatic dispatch (asks nearest driver first, then cascades if declined or timed out) ---------- */
+async function expireOldOffers() {
+  const now = new Date()
+  const stale = await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, include: { driver: { select: { userId: true } } } })
+  if (!stale.length) return false
+  await db.dispatchOffer.updateMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, data: { status: 'EXPIRED' } })
+  for (const s of stale) {
+    if (s.driver?.userId) sseUser(s.driver.userId, 'driver.offer.closed', { orderId: s.orderId, offerId: s.id })
+  }
+  return true
+}
 async function autoDispatch(statuses: OrderStatus[]) {
+  const expiredAny = await expireOldOffers()
+  const cfg = await getFees()
   const queue = await db.order.findMany({
     where: { driverId: null, status: { in: statuses } }, orderBy: { createdAt: 'asc' }, include: { merchant: true },
   })
   const assigned: { orderId: number; driverId: number }[] = []
+  const offered: { orderId: number; driverId: number; offerId: number }[] = []
   const skipped: { orderId: number; reason: string }[] = []
+  const now = new Date()
+  const activePending = cfg.askDriverFirst
+    ? await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { gt: now } } })
+    : []
+  const pendingOrderIds = new Set(activePending.map((p) => p.orderId))
+  const busyDriverIds = new Set(activePending.map((p) => p.driverId))
+
   for (const o of queue) {
-    const free = await db.driver.findMany({ where: { status: 'AVAILABLE', cityId: o.merchant.cityId } })
+    if (cfg.askDriverFirst && pendingOrderIds.has(o.id)) {
+      skipped.push({ orderId: o.id, reason: 'WAITING_DRIVER_RESPONSE' })
+      continue
+    }
+    const freeAll = await db.driver.findMany({ where: { status: 'AVAILABLE', cityId: o.merchant.cityId } })
+    const free = freeAll.filter((d) => !busyDriverIds.has(d.id))
     if (!free.length) { skipped.push({ orderId: o.id, reason: 'NO_FREE_DRIVER' }); continue }
-    const best = pickDriver(free, { lat: o.merchant.lat, lon: o.merchant.lon, zoneId: o.zoneId })
-    if (!best) { skipped.push({ orderId: o.id, reason: free.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' }); continue }
+
+    if (!cfg.askDriverFirst) {
+      const best = pickDriver(free, { lat: o.merchant.lat, lon: o.merchant.lon, zoneId: o.zoneId })
+      if (!best) { skipped.push({ orderId: o.id, reason: free.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' }); continue }
+      try {
+        const u = await assignDriver(o.id, best.id)
+        emit('order.status', u, { status: u.status, driverId: u.driverId })
+        await driverNotify(u.driverId, 'order.assigned', { orderId: u.id })
+        assigned.push({ orderId: o.id, driverId: best.id })
+        busyDriverIds.add(best.id)
+      } catch { skipped.push({ orderId: o.id, reason: 'ASSIGN_FAILED' }) }
+      continue
+    }
+
+    const prevOffers = await db.dispatchOffer.findMany({ where: { orderId: o.id } })
+    const declinedIds = new Set(prevOffers.filter((p) => p.status === 'DECLINED').map((p) => p.driverId))
+    const expiredRecentIds = new Set(
+      prevOffers
+        .filter((p) => p.status === 'EXPIRED' && now.getTime() - new Date(p.expiresAt).getTime() < 15000)
+        .map((p) => p.driverId),
+    )
+    const expiredAllIds = new Set(prevOffers.filter((p) => p.status === 'EXPIRED').map((p) => p.driverId))
+    const unaskedPool = free.filter((d) => !declinedIds.has(d.id) && !expiredAllIds.has(d.id))
+    const retryPool = free.filter((d) => !declinedIds.has(d.id) && !expiredRecentIds.has(d.id))
+    const pool = unaskedPool.length ? unaskedPool : retryPool
+    if (!pool.length) {
+      skipped.push({ orderId: o.id, reason: free.some((d) => declinedIds.has(d.id)) ? 'DRIVER_DECLINED' : 'NO_FREE_DRIVER' })
+      continue
+    }
+    const best = pickDriver(pool, { lat: o.merchant.lat, lon: o.merchant.lon, zoneId: o.zoneId })
+    if (!best) { skipped.push({ orderId: o.id, reason: pool.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' }); continue }
     try {
-      const u = await assignDriver(o.id, best.id)
-      emit('order.status', u, { status: u.status, driverId: u.driverId })
-      await driverNotify(u.driverId, 'order.assigned', { orderId: u.id })
-      assigned.push({ orderId: o.id, driverId: best.id })
-    } catch { skipped.push({ orderId: o.id, reason: 'ASSIGN_FAILED' }) }
+      const expiresAt = new Date(now.getTime() + OFFER_TTL_MS)
+      const offer = await db.dispatchOffer.create({ data: { orderId: o.id, driverId: best.id, status: 'PENDING', expiresAt } })
+      pendingOrderIds.add(o.id)
+      busyDriverIds.add(best.id)
+      offered.push({ orderId: o.id, driverId: best.id, offerId: offer.id })
+      await driverNotify(best.id, 'driver.offer', { offerId: offer.id, orderId: o.id, expiresAt })
+      adminEmit('order.status', { orderId: o.id })
+      sseUser(o.userId, 'order.status', { orderId: o.id })
+      log('info', 'driver_offer_sent', { order: o.id, driver: best.id, offer: offer.id })
+    } catch { skipped.push({ orderId: o.id, reason: 'OFFER_FAILED' }) }
   }
-  return { assigned, skipped, waiting: skipped.length }
+  if (expiredAny && !offered.length) adminEmit('order.status', {})
+  return { assigned, offered, skipped, waiting: skipped.length }
 }
 let dispatchTimer: NodeJS.Timeout | null = null
 let dispatchUntil = 0
 let dispatching = false
-// Called when an order needs a rider or a rider becomes free: tries now, then every 30 s for up to 10 minutes.
+// Called when an order needs a rider or a rider responds/becomes free: checks right away, then every 5 s for up to 10 minutes.
 const scheduleDispatch = () => {
   dispatchUntil = Date.now() + 10 * 60000
-  if (dispatchTimer) return
   const tick = async () => {
     if (dispatching) return
     dispatching = true
     try {
       const r = await autoDispatch(['PREPARING'])
-      if (!r.waiting || Date.now() > dispatchUntil) { if (dispatchTimer) clearInterval(dispatchTimer); dispatchTimer = null }
+      const activeOffers = await db.dispatchOffer.count({ where: { status: 'PENDING' } })
+      if ((!r.waiting && !r.offered.length && !activeOffers) || Date.now() > dispatchUntil) {
+        if (dispatchTimer) { clearInterval(dispatchTimer); dispatchTimer = null }
+      }
     } catch (e) { log('error', 'auto_dispatch', { err: String(e) }) } finally { dispatching = false }
   }
-  dispatchTimer = setInterval(tick, 30000)
-  setTimeout(tick, 1500)
+  if (!dispatchTimer) dispatchTimer = setInterval(tick, 5000)
+  setTimeout(tick, 300)
 }
 
 /* ---------- auth ---------- */
@@ -313,13 +399,15 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), need(), wr
   const deliveryFee = feeFor(distanceKm, fees)
   const platformCut = Math.min(fees.platformCut, deliveryFee) // the owner's fixed share, never more than the fee
   if ((await db.order.count({ where: { userId: me(req).id, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
+  const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
   const order = await db.order.create({
-    data: { deliveryPin: makePin(), platformCut, userId: me(req).id, merchantId: m.id, zoneId: m.zoneId, subtotal, deliveryFee, tip: b.data.tip,
+    data: { deliveryPin: makePin(), platformCut, status: initialStatus, userId: me(req).id, merchantId: m.id, zoneId: m.zoneId, subtotal, deliveryFee, tip: b.data.tip,
       total: subtotal + deliveryFee + b.data.tip, custLat: b.data.lat, custLon: b.data.lon, deliveryNote: b.data.deliveryNote || null, items: { create: lines } },
   })
   emit('order.created', order, { status: order.status })
   if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
-  tellAdmins({ en: `New order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
+  if (fees.autoAccept) scheduleDispatch()
+  else tellAdmins({ en: `New order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
   res.status(201).json(noCut(order))
 }))
 
@@ -330,18 +418,24 @@ const tellAdmins = async (msg: { en: string; am: string }, orderId?: number) => 
   } catch { /* never block an order because of a notification */ }
 }
 app.get('/orders/mine', need(), wrap(async (req, res) => {
-  res.json((await db.order.findMany({
+  await expireOldOffers()
+  const orders = await db.order.findMany({
     where: { userId: me(req).id }, orderBy: { createdAt: 'desc' }, take: 50,
     include: { items: true, driver: { select: { name: true, vehicle: true } }, merchant: { select: { name: true } }, review: { select: { shopStars: true, driverStars: true } } },
-  })).map(noCut))
+  })
+  const openIds = orders.filter((o) => !o.driverId && o.status === 'PREPARING').map((o) => o.id)
+  const pending = openIds.length
+    ? await db.dispatchOffer.findMany({ where: { orderId: { in: openIds }, status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
+    : []
+  const pMap = new Map(pending.map((p) => [p.orderId, { name: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
+  res.json(orders.map((o) => ({ ...noCut(o), pendingDriver: pMap.get(o.id) ?? null })))
 }))
 
-// A customer can cancel only while the order is still just confirmed.
+// A customer can cancel before a rider is assigned (confirmed, or auto-accepted preparing without a driver).
 app.post('/orders/:id/cancel', need(), wrap(async (req, res) => {
   const id = pid(req)
-  const o = await cancelOrder(id, 'CUSTOMER', null, ['CONFIRMED'], { userId: me(req).id })
+  const o = await cancelOrder(id, 'CUSTOMER', null, ['CONFIRMED', 'PREPARING'], { userId: me(req).id, driverId: null })
   if (!o) return res.status(409).json({ error: 'CANNOT_CANCEL' })
-  tellAdmins({ en: `Customer cancelled order #${id}`, am: `ደንበኛ ትዕዛዝ #${id} ሰርዟል` }, id)
   res.json(noCut(o))
 }))
 
@@ -411,9 +505,13 @@ const admin = need('ADMIN')
 const include = { items: true, user: { select: { name: true } }, merchant: { select: { name: true } }, driver: { select: { name: true } }, zone: { select: { name: true } } }
 
 app.get('/admin/orders', admin, wrap(async (req, res) => {
+  await expireOldOffers()
   const s = z.nativeEnum(OrderStatus).optional().safeParse(req.query.status)
   if (!s.success) return res.status(400).json({ error: 'INVALID' })
-  res.json((await db.order.findMany({ where: s.data ? { status: s.data } : {}, orderBy: { createdAt: 'desc' }, take: 200, include })).map(noPin))
+  const orders = await db.order.findMany({ where: s.data ? { status: s.data } : {}, orderBy: { createdAt: 'desc' }, take: 200, include })
+  const pending = await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
+  const pMap = new Map(pending.map((p) => [p.orderId, { driverId: p.driverId, driverName: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
+  res.json(orders.map((o) => ({ ...noPin(o), pendingOffer: pMap.get(o.id) ?? null })))
 }))
 
 app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
@@ -444,12 +542,12 @@ app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
   })
   if (!o) return res.status(409).json({ error: 'WRONG_STATE' })
   emit('order.status', o, { status: o.status })
-  if (o.status === 'DELIVERED') scheduleDispatch()
+  if (o.status === 'PREPARING' || o.status === 'DELIVERED') scheduleDispatch()
   res.json(noPin(o))
 }))
 
 async function assignDriver(orderId: number, driverId: number) {
-  return db.$transaction(async (tx) => {
+  const o = await db.$transaction(async (tx) => {
     const ord = await tx.order.updateMany({
       where: { id: orderId, driverId: null, status: { in: ['CONFIRMED', 'PREPARING'] } },
       data: { driverId, status: 'ASSIGNED' },
@@ -459,6 +557,8 @@ async function assignDriver(orderId: number, driverId: number) {
     if (d.count === 0) throw httpErr(409, 'DRIVER_UNAVAILABLE')
     return tx.order.findUniqueOrThrow({ where: { id: orderId } })
   })
+  await closePendingOffersForOrder(orderId, driverId)
+  return o
 }
 app.post('/admin/orders/:id/assign', admin, wrap(async (req, res) => {
   const b = z.object({ driverId: z.number().int() }).safeParse(req.body)
@@ -470,7 +570,11 @@ app.post('/admin/orders/:id/assign', admin, wrap(async (req, res) => {
   res.json(noPin(o))
 }))
 
-app.post('/admin/dispatch/auto', admin, wrap(async (_req, res) => res.json(await autoDispatch(['CONFIRMED', 'PREPARING']))))
+app.post('/admin/dispatch/auto', admin, wrap(async (_req, res) => {
+  const r = await autoDispatch(['CONFIRMED', 'PREPARING'])
+  if (r.waiting) scheduleDispatch()
+  res.json(r)
+}))
 
 app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
   const b = z.object({ reason: z.string().trim().max(120).optional() }).safeParse(req.body ?? {})
@@ -554,10 +658,82 @@ const myDriver = async (req: Request) => {
 app.get('/driver/me', driverOnly, wrap(async (req, res) => res.json(await myDriver(req))))
 app.get('/driver/orders', driverOnly, wrap(async (req, res) => {
   const d = await myDriver(req)
+  if (d.status === 'AVAILABLE') {
+    await expireOldOffers()
+    const mine = await db.dispatchOffer.count({ where: { driverId: d.id, status: 'PENDING', expiresAt: { gt: new Date() } } })
+    if (!mine) await autoDispatch(['PREPARING']).catch(() => {})
+  }
   res.json((await db.order.findMany({
     where: { driverId: d.id, status: { in: ['ASSIGNED', 'ON_THE_WAY'] } }, orderBy: { createdAt: 'asc' },
     include: { items: true, merchant: { select: { name: true, lat: true, lon: true } }, user: { select: { name: true, phone: true } } },
   })).map((o) => ({ ...noPin(o), youKeep: o.deliveryFee - cutOf(o) + o.tip }))) // what the driver keeps from this order (never the owner's cut itself)
+}))
+app.get('/driver/offers', driverOnly, wrap(async (req, res) => {
+  const d = await myDriver(req)
+  await expireOldOffers()
+  if (d.status !== 'AVAILABLE') return res.json([])
+  const offers = await db.dispatchOffer.findMany({
+    where: { driverId: d.id, status: 'PENDING', expiresAt: { gt: new Date() } },
+    orderBy: { id: 'desc' },
+    include: {
+      order: { include: { items: true, merchant: { select: { name: true, address: true, lat: true, lon: true } }, user: { select: { name: true } } } },
+    },
+  })
+  res.json(offers.filter((x) => x.order && !x.order.driverId && ['CONFIRMED', 'PREPARING'].includes(x.order.status)).map((x) => {
+    const o = x.order
+    return {
+      id: x.id,
+      orderId: x.orderId,
+      expiresAt: x.expiresAt,
+      youKeep: o.deliveryFee - cutOf(o) + o.tip,
+      distanceKm: haversineKm(o.merchant.lat, o.merchant.lon, o.custLat, o.custLon),
+      order: {
+        id: o.id, subtotal: o.subtotal, deliveryFee: o.deliveryFee, tip: o.tip, total: o.total,
+        deliveryNote: o.deliveryNote, custLat: o.custLat, custLon: o.custLon,
+        items: o.items, merchant: o.merchant, user: o.user,
+      },
+    }
+  }))
+}))
+app.post('/driver/offers/:id/accept', driverOnly, wrap(async (req, res) => {
+  const d = await myDriver(req)
+  if (d.status !== 'AVAILABLE') return res.status(409).json({ error: 'DRIVER_UNAVAILABLE' })
+  const offerId = pid(req)
+  const offer = await db.dispatchOffer.findFirst({ where: { id: offerId, driverId: d.id } })
+  if (!offer) return res.status(404).json({ error: 'NOT_FOUND' })
+  if (offer.status !== 'PENDING' || new Date(offer.expiresAt) <= new Date()) {
+    if (offer.status === 'PENDING') await db.dispatchOffer.update({ where: { id: offer.id }, data: { status: 'EXPIRED' } }).catch(() => {})
+    return res.status(409).json({ error: 'ORDER_NOT_ASSIGNABLE' })
+  }
+  const o = await db.$transaction(async (tx) => {
+    const accepted = await tx.dispatchOffer.updateMany({ where: { id: offer.id, status: 'PENDING' }, data: { status: 'ACCEPTED' } })
+    if (accepted.count === 0) throw httpErr(409, 'ORDER_NOT_ASSIGNABLE')
+    const ord = await tx.order.updateMany({
+      where: { id: offer.orderId, driverId: null, status: { in: ['CONFIRMED', 'PREPARING'] } },
+      data: { driverId: d.id, status: 'ASSIGNED' },
+    })
+    if (ord.count === 0) throw httpErr(409, 'ORDER_NOT_ASSIGNABLE')
+    const dr = await tx.driver.updateMany({ where: { id: d.id, status: 'AVAILABLE' }, data: { status: 'ON_DELIVERY' } })
+    if (dr.count === 0) throw httpErr(409, 'DRIVER_UNAVAILABLE')
+    return tx.order.findUniqueOrThrow({ where: { id: offer.orderId } })
+  })
+  await closePendingOffersForOrder(offer.orderId, d.id)
+  emit('order.status', o, { status: o.status, driverId: o.driverId })
+  log('info', 'driver_offer_accepted', { driver: d.id, order: o.id, offer: offer.id })
+  res.json(noPin(o))
+}))
+app.post('/driver/offers/:id/decline', driverOnly, wrap(async (req, res) => {
+  const d = await myDriver(req)
+  const offerId = pid(req)
+  const offer = await db.dispatchOffer.findFirst({ where: { id: offerId, driverId: d.id } })
+  if (!offer) return res.status(404).json({ error: 'NOT_FOUND' })
+  if (offer.status === 'PENDING') {
+    await db.dispatchOffer.update({ where: { id: offer.id }, data: { status: 'DECLINED' } })
+    adminEmit('order.status', { orderId: offer.orderId })
+    log('info', 'driver_offer_declined', { driver: d.id, order: offer.orderId, offer: offer.id })
+    scheduleDispatch()
+  }
+  res.json({ ok: true })
 }))
 app.post('/driver/status', driverOnly, wrap(async (req, res) => {
   const b = z.object({ status: z.enum(['AVAILABLE', 'OFFLINE']) }).safeParse(req.body)
@@ -565,7 +741,13 @@ app.post('/driver/status', driverOnly, wrap(async (req, res) => {
   const d = await myDriver(req)
   if (d.status === 'ON_DELIVERY') return res.status(409).json({ error: 'FINISH_DELIVERY_FIRST' })
   const upd = await db.driver.update({ where: { id: d.id }, data: { status: b.data.status } })
-  if (b.data.status === 'AVAILABLE') scheduleDispatch()
+  if (b.data.status === 'OFFLINE') {
+    await db.dispatchOffer.updateMany({ where: { driverId: d.id, status: 'PENDING' }, data: { status: 'DECLINED' } })
+    scheduleDispatch()
+  } else if (b.data.status === 'AVAILABLE') {
+    await db.dispatchOffer.deleteMany({ where: { driverId: d.id, status: 'EXPIRED' } })
+    scheduleDispatch()
+  }
   res.json(upd)
 }))
 app.post('/driver/location', driverOnly, wrap(async (req, res) => {
@@ -858,9 +1040,17 @@ app.get('/admin/stats', admin, wrap(async (_req, res) => {
 
 app.get('/admin/settings', admin, wrap(async (_req, res) => res.json(await getFees())))
 app.patch('/admin/settings', admin, wrap(async (req, res) => {
-  const b = z.object({ feeBase: z.number().int().min(0).max(1000).optional(), feeBaseKm: z.number().int().min(0).max(20).optional(), feePerKm: z.number().int().min(0).max(500).optional(), platformCut: z.number().int().min(0).max(500).optional() }).safeParse(req.body)
+  const b = z.object({
+    feeBase: z.number().int().min(0).max(1000).optional(),
+    feeBaseKm: z.number().int().min(0).max(20).optional(),
+    feePerKm: z.number().int().min(0).max(500).optional(),
+    platformCut: z.number().int().min(0).max(500).optional(),
+    autoAccept: z.number().int().min(0).max(1).optional(),
+    askDriverFirst: z.number().int().min(0).max(1).optional(),
+  }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   for (const [key, value] of Object.entries(b.data)) if (value !== undefined) await db.setting.upsert({ where: { key }, update: { value }, create: { key: key as string, value: value as number } })
+  if (b.data.askDriverFirst === 0) scheduleDispatch()
   res.json(await getFees())
 }))
 

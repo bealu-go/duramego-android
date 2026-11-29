@@ -20,7 +20,7 @@ Object.assign(AM,{
 let esT=0,esTry=0;
 live=function(){
  if(es){try{es.close()}catch{}es=null}clearTimeout(esT);
- const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.location','merchant.registered','menu.pending'];
+ const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.location','driver.offer','driver.offer.closed','merchant.registered','menu.pending'];
  const connect=async()=>{
   if(!S.tok)return;
   try{
@@ -28,7 +28,7 @@ live=function(){
    if(!S.tok)return;
    const e=new EventSource(API+'/events?ticket='+encodeURIComponent(t.ticket));es=e;
    types.forEach(k=>e.addEventListener(k,()=>{
-    if((k=='order.assigned'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
+    if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
     clearTimeout(tm);tm=setTimeout(load,250)}));
    e.addEventListener('driver.track',ev=>{try{trackMove(JSON.parse(ev.data))}catch{}});
    e.onopen=()=>{esTry=0};
@@ -124,8 +124,9 @@ async function setSt2(id,s){
  if(s=='CANCELLED'){reason=await askInput('Cancel order #'+id+'?','Tell the customer why (optional).','Reason','Cancel order','Back',{danger:1,max:120});if(reason===null){await load();return}}
  act(()=>api(`/admin/orders/${id}/status`,{m:'PATCH',b:Object.assign({status:s},reason?{reason}:{})}));
 }
-const autoD2=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST'});const g=r.skipped.filter(x=>x.reason=='GPS_OUT_OF_DATE').length;
- return `${r.assigned.length} assigned, ${r.skipped.length} still waiting`+(g?` (${g}: no rider has a recent location)`:'')});
+const autoD2=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST'});const g=(r.skipped||[]).filter(x=>x.reason=='GPS_OUT_OF_DATE').length,off=(r.offered||[]).length,asg=(r.assigned||[]).length,sk=(r.skipped||[]).filter(x=>x.reason!='WAITING_DRIVER_RESPONSE').length;
+ const parts=[];if(off)parts.push(`${off} rider${off==1?'':'s'} asked`);if(asg)parts.push(`${asg} assigned`);if(sk)parts.push(`${sk} waiting`);
+ return (parts.length?parts.join(', '):'All orders handled')+(g?` (${g}: no rider has a recent location)`:'')});
 const _ao=adminOrders;
 adminOrders=function(){return _ao().replace(/onchange="setSt\(/g,'onchange="setSt2(').replace('onclick="autoD()"','onclick="autoD2()"')};
 async function downloadBackup(){

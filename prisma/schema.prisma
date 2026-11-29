@@ -117,6 +117,7 @@ model Driver {
   userId  Int?         @unique
   user    User?        @relation(fields: [userId], references: [id])
   orders  Order[]
+  offers  DispatchOffer[]
 }
 
 model Order {
@@ -148,6 +149,7 @@ model Order {
   review       Review?
   createdAt   DateTime    @default(now())
   items       OrderItem[]
+  offers      DispatchOffer[]
 
   @@index([status, createdAt])
 }
@@ -252,4 +254,19 @@ model Notice {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// Driver dispatch offers: auto-dispatch asks the nearest driver first and moves on if declined or expired.
+model DispatchOffer {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  status    String   @default("PENDING")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([driverId, status])
+  @@index([orderId, status])
 }

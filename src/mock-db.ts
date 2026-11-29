@@ -19,6 +19,9 @@ function matchWhere(row: Row, where: Row | undefined): boolean {
       if ('in' in cond) {
         if (!Array.isArray(cond.in) || !cond.in.includes(val)) return false
       }
+      if ('notIn' in cond) {
+        if (Array.isArray(cond.notIn) && cond.notIn.includes(val)) return false
+      }
       if ('not' in cond) {
         if (cond.not === null ? val === null || val === undefined : val === cond.not) return false
       }
@@ -42,6 +45,8 @@ function matchWhere(row: Row, where: Row | undefined): boolean {
         const v = val instanceof Date ? val.getTime() : val
         if (!(v <= t)) return false
       }
+    } else if (cond === null) {
+      if (val !== null && val !== undefined) return false
     } else {
       if (val !== cond) return false
     }
@@ -148,6 +153,8 @@ export function createMockPrisma() {
       { key: 'feeBaseKm', value: 1 },
       { key: 'feePerKm', value: 10 },
       { key: 'platformCut', value: 5 },
+      { key: 'autoAccept', value: 1 },
+      { key: 'askDriverFirst', value: 1 },
     ] as Row[],
     savedAddress: [
       { id: 1, userId: 2, label: 'Home', note: 'Blue gate near Main Square', lat: 7.236, lon: 37.902, createdAt: now },
@@ -163,12 +170,13 @@ export function createMockPrisma() {
       { id: 1, userId: 2, en: 'Delivered! Enjoy 🎉', am: 'ደርሷል! መልካም ምግብ 🎉', orderId: 1, read: true, createdAt: new Date(now.getTime() - 2 * 3600000) },
       { id: 2, userId: 2, en: 'The restaurant is preparing your order 👨‍🍳', am: 'ምግብ ቤቱ ትዕዛዝዎን እያዘጋጀ ነው 👨‍🍳', orderId: 3, read: false, createdAt: new Date(now.getTime() - 3 * 60000) },
     ] as Row[],
+    dispatchOffer: [] as Row[],
   }
 
   const nextId: Record<string, number> = {
     city: 2, zone: 3, user: 5, merchant: 5, menuItem: 14, driver: 3,
     order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
-    payout: 1, review: 2, notice: 3,
+    payout: 1, review: 2, notice: 3, dispatchOffer: 1,
   }
 
   function applySelect(obj: Row, select?: Row): Row {
@@ -243,6 +251,21 @@ export function createMockPrisma() {
           const r = store.review.find((x) => x.orderId === row.id)
           return r ? hydrate('review', r, subArgs) : null
         }
+        if (relName === 'offers') {
+          let list = store.dispatchOffer.filter((o) => o.orderId === row.id && matchWhere(o, subArgs.where))
+          list = sortRows(list, subArgs.orderBy)
+          return list.map((o) => hydrate('dispatchOffer', o, subArgs))
+        }
+      }
+      if (model === 'dispatchOffer') {
+        if (relName === 'order') {
+          const o = store.order.find((x) => x.id === row.orderId)
+          return o ? hydrate('order', o, subArgs) : null
+        }
+        if (relName === 'driver') {
+          const d = store.driver.find((x) => x.id === row.driverId)
+          return d ? hydrate('driver', d, subArgs) : null
+        }
       }
       return null
     }
@@ -250,7 +273,7 @@ export function createMockPrisma() {
     if (sel) {
       for (const [k, v] of Object.entries(sel)) {
         if (!v) continue
-        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review'].includes(k) && !(k in row)) {
+        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review', 'order', 'offers'].includes(k) && !(k in row)) {
           base[k] = resolveRel(k, v)
         } else {
           base[k] = row[k]
@@ -295,13 +318,15 @@ export function createMockPrisma() {
         if (model !== 'setting' && model !== 'telegramLink' && d.id === undefined) {
           d.id = nextId[model]++
         }
-        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice'].includes(model)) {
+        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer'].includes(model)) {
           d.createdAt = new Date()
         }
         // defaults
         if (model === 'user' && !d.role) d.role = 'CUSTOMER'
+        if (model === 'dispatchOffer' && !d.status) d.status = 'PENDING'
         if (model === 'order') {
           d.status = d.status ?? 'CONFIRMED'
+          d.driverId = d.driverId ?? null
           d.refunded = d.refunded ?? false
           d.tip = d.tip ?? 0
           d.platformCut = d.platformCut ?? 0
@@ -440,6 +465,7 @@ export function createMockPrisma() {
     payout: makeRepo('payout'),
     review: makeRepo('review'),
     notice: makeRepo('notice'),
+    dispatchOffer: makeRepo('dispatchOffer'),
     async $transaction(fn: (tx: any) => Promise<any>) {
       return fn(client)
     },
