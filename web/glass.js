@@ -1,0 +1,469 @@
+/* glass.js - Subtle liquid-glass styling across the app + Admin Analytics chart & breakdown cards.
+   Remove <script src="glass.js"></script> from index.html to revert cleanly. */
+(function(){
+  const css = `
+/* Ambient subtle backdrop depth so frosted glass catches light */
+body{
+  background-image:
+    radial-gradient(620px 380px at 10% -4%, rgba(37,137,255,.16), transparent 65%),
+    radial-gradient(520px 360px at 92% 6%, rgba(14,165,233,.11), transparent 60%),
+    radial-gradient(560px 420px at 50% 100%, rgba(23,78,166,.12), transparent 65%);
+  background-attachment:fixed;
+}
+html[data-theme="light"] body{
+  background-image:
+    radial-gradient(620px 380px at 8% -4%, rgba(37,137,255,.13), transparent 65%),
+    radial-gradient(520px 360px at 92% 4%, rgba(56,189,248,.11), transparent 60%),
+    radial-gradient(560px 420px at 50% 100%, rgba(148,163,184,.12), transparent 65%);
+}
+
+/* Gentle liquid-glass surfaces */
+:root{
+  --glass-bg:rgba(16,27,48,.68);
+  --glass-bg2:rgba(22,37,63,.56);
+  --glass-bdr:rgba(140,200,255,.16);
+  --glass-hi:rgba(255,255,255,.12);
+  --glass-sh:0 10px 30px rgba(2,6,18,.38),inset 0 1px 0 rgba(255,255,255,.08);
+  --glass-seg:rgba(255,255,255,.06);
+  --glass-seg-on:#FFFFFF;
+  --glass-seg-ink:#080D18;
+}
+html[data-theme="light"]{
+  --glass-bg:rgba(255,255,255,.76);
+  --glass-bg2:rgba(234,240,247,.72);
+  --glass-bdr:rgba(255,255,255,.85);
+  --glass-hi:rgba(255,255,255,.95);
+  --glass-sh:0 10px 28px rgba(15,23,42,.07),inset 0 1px 0 rgba(255,255,255,.9);
+  --glass-seg:rgba(15,23,42,.06);
+  --glass-seg-on:#FFFFFF;
+  --glass-seg-ink:#0F172A;
+}
+
+.top{
+  background:rgba(12,21,38,.74);
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  border-bottom:1px solid var(--glass-bdr);
+}
+html[data-theme="light"] .top{
+  background:rgba(255,255,255,.8);
+  border-bottom:1px solid rgba(15,23,42,.08);
+}
+
+.nav{
+  background:rgba(12,21,38,.78);
+  backdrop-filter:blur(18px) saturate(145%);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  border-top:1px solid var(--glass-bdr);
+}
+html[data-theme="light"] .nav{
+  background:rgba(255,255,255,.82);
+  border-top:1px solid rgba(15,23,42,.08);
+}
+
+.card,.item,.rc,.dbox,.search,.wkc{
+  background:var(--glass-bg);
+  backdrop-filter:blur(14px) saturate(135%);
+  -webkit-backdrop-filter:blur(14px) saturate(135%);
+  border-color:var(--glass-bdr);
+  box-shadow:var(--glass-sh);
+}
+html[data-theme="light"] .card,
+html[data-theme="light"] .item,
+html[data-theme="light"] .rc,
+html[data-theme="light"] .dbox,
+html[data-theme="light"] .search{
+  border-color:rgba(203,213,225,.7);
+}
+
+/* Tabular figures everywhere in dashboards */
+.kpi b,.adm-hero-val,.adm-stat-v,table td,table th,.adm-bar-val,.adm-row-val{
+  font-variant-numeric:tabular-nums;
+}
+
+/* Admin segmented glass dock */
+.atabs{
+  background:var(--glass-bg2);
+  backdrop-filter:blur(16px) saturate(150%);
+  -webkit-backdrop-filter:blur(16px) saturate(150%);
+  border:1px solid var(--glass-bdr);
+  border-radius:99px;
+  padding:5px;
+  gap:4px;
+  box-shadow:var(--glass-sh);
+}
+.atabs button{
+  border-radius:99px;
+  padding:8px 15px;
+  font-size:13px;
+  white-space:nowrap;
+  flex:0 0 auto;
+  border:0;
+}
+.atabs button.alt{
+  background:transparent;
+  color:var(--mut);
+}
+.atabs button:not(.alt){
+  background:var(--glass-seg-on);
+  color:var(--glass-seg-ink);
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+html[data-theme="light"] .atabs button:not(.alt){
+  background:var(--g);
+  color:#fff;
+}
+
+/* Admin Analytics Liquid-Glass Hero & Cards */
+.adm-glass-hero{
+  position:relative;
+  overflow:hidden;
+  border-radius:22px;
+  padding:18px;
+  margin-bottom:12px;
+  background:linear-gradient(155deg, rgba(37,137,255,.16) 0%, var(--glass-bg) 55%, rgba(16,27,48,.82) 100%);
+  border:1px solid var(--glass-bdr);
+  box-shadow:var(--glass-sh);
+  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+}
+html[data-theme="light"] .adm-glass-hero{
+  background:linear-gradient(155deg, rgba(25,113,229,.10) 0%, rgba(255,255,255,.86) 55%, rgba(234,242,255,.88) 100%);
+  border-color:rgba(191,219,254,.9);
+}
+.adm-seg{
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border-radius:99px;
+  background:var(--glass-seg);
+  border:1px solid var(--glass-bdr);
+  margin-bottom:14px;
+}
+.adm-seg button{
+  flex:1;
+  background:transparent;
+  color:var(--mut);
+  border:0;
+  border-radius:99px;
+  padding:8px 10px;
+  font-size:13px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.adm-seg button.on{
+  background:var(--glass-seg-on);
+  color:var(--glass-seg-ink);
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+html[data-theme="light"] .adm-seg button.on{
+  background:var(--g);
+  color:#fff;
+}
+.adm-hero-top{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.adm-hero-val{
+  font-size:clamp(28px,5vw,38px);
+  font-weight:800;
+  letter-spacing:-.02em;
+  line-height:1.1;
+  color:var(--r);
+}
+.adm-delta{
+  font-size:12px;
+  font-weight:700;
+  color:var(--ok);
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.adm-chart-wrap{
+  margin-top:14px;
+  position:relative;
+}
+.adm-chart-svg{
+  width:100%;
+  height:148px;
+  display:block;
+  overflow:visible;
+}
+.adm-axis{
+  display:flex;
+  justify-content:space-between;
+  font-size:11px;
+  color:var(--mut);
+  margin-top:4px;
+  padding:0 2px;
+}
+.adm-bars{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(44px,1fr));
+  align-items:end;
+  gap:8px;
+  height:148px;
+  padding-top:18px;
+}
+.adm-bar-col{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  height:100%;
+  gap:5px;
+  min-width:0;
+}
+.adm-bar-val{
+  font-size:11px;
+  font-weight:700;
+  color:var(--ink);
+  white-space:nowrap;
+}
+.adm-bar-fill{
+  width:100%;
+  max-width:46px;
+  border-radius:10px 10px 4px 4px;
+  background:linear-gradient(180deg, rgba(140,200,255,.55), rgba(37,137,255,.16));
+  border-top:2px solid var(--g);
+  transition:height .4s cubic-bezier(.16,1,.3,1);
+  min-height:8px;
+}
+.adm-bar-fill.peak{
+  background:linear-gradient(180deg, rgba(37,137,255,.78), rgba(37,137,255,.22));
+  border-top-color:#8CC8FF;
+}
+.adm-bar-lbl{
+  font-size:11px;
+  color:var(--mut);
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  text-align:center;
+}
+.adm-ops-list{
+  display:grid;
+  gap:10px;
+  margin-top:8px;
+}
+.adm-ops-row{
+  display:grid;
+  gap:5px;
+}
+.adm-ops-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+}
+.adm-prog{
+  height:7px;
+  border-radius:99px;
+  background:var(--glass-seg);
+  overflow:hidden;
+}
+.adm-prog i{
+  display:block;
+  height:100%;
+  border-radius:99px;
+  background:linear-gradient(90deg,var(--g),#8CC8FF);
+}
+.adm-stat-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-bottom:12px;
+}
+@media(min-width:720px){
+  .adm-stat-grid{grid-template-columns:repeat(4,1fr)}
+}
+.adm-stat{
+  background:var(--glass-bg);
+  backdrop-filter:blur(14px) saturate(135%);
+  -webkit-backdrop-filter:blur(14px) saturate(135%);
+  border:1px solid var(--glass-bdr);
+  border-radius:18px;
+  padding:14px;
+  box-shadow:var(--glass-sh);
+}
+.adm-stat-k{
+  font-size:12px;
+  color:var(--mut);
+  font-weight:600;
+}
+.adm-stat-v{
+  font-size:21px;
+  font-weight:800;
+  margin:4px 0 2px;
+  color:var(--r);
+}
+.adm-stat-s{
+  font-size:12px;
+  color:var(--mut);
+}
+@media(hover:hover){
+  .tw tbody tr:hover{background:rgba(37,137,255,.06)}
+}
+`;
+  if (!document.getElementById('dm-glass')) {
+    const st = document.createElement('style');
+    st.id = 'dm-glass';
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  function buildDailySeries(orders) {
+    const days = [];
+    const now = new Date();
+    for (let k = 6; k >= 0; k--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - k);
+      const key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      const lbl = k === 0 ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' });
+      days.push({ key, lbl, sales: 0, count: 0 });
+    }
+    const map = new Map(days.map((x) => [x.key, x]));
+    (orders || []).forEach((o) => {
+      if (o.status === 'CANCELLED' || o.refunded) return;
+      const d = new Date(o.createdAt);
+      const key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      const slot = map.get(key);
+      if (slot) {
+        slot.sales += Number(o.total || 0);
+        slot.count += 1;
+      }
+    });
+    return days;
+  }
+
+  function splineSvg(series) {
+    const W = 520, H = 136, px = 14, py = 16;
+    const vals = series.map((d) => d.sales);
+    const maxV = Math.max(100, ...vals);
+    const pts = series.map((d, i) => {
+      const x = px + (i / Math.max(1, series.length - 1)) * (W - px * 2);
+      const y = H - py - (d.sales / maxV) * (H - py * 2);
+      return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, d };
+    });
+    let line = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i], p1 = pts[i + 1];
+      const cx = Math.round(((p0.x + p1.x) / 2) * 10) / 10;
+      line += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+    }
+    const area = `${line} L ${pts[pts.length - 1].x} ${H - 6} L ${pts[0].x} ${H - 6} Z`;
+    const grid = [0.25, 0.55, 0.85].map((f) => {
+      const y = Math.round(py + f * (H - py * 2));
+      return `<line x1="${px}" y1="${y}" x2="${W - px}" y2="${y}" stroke="currentColor" stroke-opacity=".1" stroke-dasharray="3 5"/>`;
+    }).join('');
+    const dots = pts.map((p, idx) => {
+      const last = idx === pts.length - 1;
+      return `<circle cx="${p.x}" cy="${p.y}" r="${last ? 5 : 3}" fill="${last ? '#2589FF' : '#8CC8FF'}" stroke="#fff" stroke-width="${last ? 2 : 1}" opacity="${p.d.sales > 0 || last ? 1 : .45}"/>`;
+    }).join('');
+    return `<div class="adm-chart-wrap"><svg class="adm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="admAreaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2589FF" stop-opacity=".45"/><stop offset="100%" stop-color="#2589FF" stop-opacity="0"/></linearGradient></defs>
+      ${grid}
+      <path d="${area}" fill="url(#admAreaG)"/>
+      <path d="${line}" fill="none" stroke="#2589FF" stroke-width="3" stroke-linecap="round"/>
+      ${dots}
+    </svg><div class="adm-axis">${series.map((d) => `<span>${esc(d.lbl)}</span>`).join('')}</div></div>`;
+  }
+
+  function breakdownBars(s) {
+    const shops = (s.shops || []).slice(0, 6);
+    if (!shops.length) {
+      const stCounts = [
+        { lbl: 'Confirmed', val: (S.adm || []).filter((o) => o.status === 'CONFIRMED').length },
+        { lbl: 'Preparing', val: (S.adm || []).filter((o) => o.status === 'PREPARING').length },
+        { lbl: 'Assigned', val: (S.adm || []).filter((o) => o.status === 'ASSIGNED').length },
+        { lbl: 'On way', val: (S.adm || []).filter((o) => o.status === 'ON_THE_WAY').length },
+        { lbl: 'Delivered', val: (S.adm || []).filter((o) => o.status === 'DELIVERED').length },
+      ];
+      const maxV = Math.max(1, ...stCounts.map((x) => x.val));
+      return `<div class="adm-bars">${stCounts.map((x) => {
+        const h = Math.max(10, Math.round((x.val / maxV) * 96));
+        return `<div class="adm-bar-col"><span class="adm-bar-val">${x.val}</span><div class="adm-bar-fill${x.val === maxV && x.val > 0 ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(x.lbl)}</span></div>`;
+      }).join('')}</div>`;
+    }
+    const maxS = Math.max(1, ...shops.map((x) => x.sales));
+    return `<div class="adm-bars">${shops.map((x) => {
+      const h = Math.max(12, Math.round((x.sales / maxS) * 96));
+      const short = x.name.split(' ')[0];
+      return `<div class="adm-bar-col" title="${esc(x.name)}: ${etb(x.sales)}"><span class="adm-bar-val">${Math.round(x.sales)}</span><div class="adm-bar-fill${x.sales === maxS ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(short)}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  function opsBreakdown(s) {
+    const drv = S.drv || [];
+    const free = drv.filter((d) => d.status === 'AVAILABLE').length;
+    const busy = drv.filter((d) => d.status === 'ON_DELIVERY').length;
+    const liveShops = (S.mers || []).filter((m) => m.approved && m.active).length;
+    const totalShops = (S.mers || []).length || 1;
+    const delivRate = s.all.orders ? Math.round((s.all.delivered / s.all.orders) * 100) : 0;
+    const row = (lbl, valTxt, pct) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${valTxt}</b></div><div class="adm-prog"><i style="width:${Math.min(100, Math.max(4, pct))}%"></i></div></div>`;
+    return `<div class="adm-ops-list">
+      ${row('Order completion rate', delivRate + '% (' + s.all.delivered + '/' + s.all.orders + ')', delivRate)}
+      ${row('Active restaurants & shops', liveShops + ' / ' + totalShops, Math.round((liveShops / totalShops) * 100))}
+      ${row('Drivers online right now', (free + busy) + ' / ' + (drv.length || 0) + ' (' + free + ' free)', drv.length ? Math.round(((free + busy) / drv.length) * 100) : 0)}
+    </div>`;
+  }
+
+  window.setAdmChart = function (m) {
+    S.admChart = m;
+    draw();
+  };
+
+  if (typeof statsPanel === 'function') {
+    const _origStats = statsPanel;
+    statsPanel = function () {
+      const s = S.stats;
+      if (!s) return _origStats();
+      const mode = S.admChart || 'flow';
+      const series = buildDailySeries(S.adm || []);
+      const freeDrv = (S.drv || []).filter((d) => d.status === 'AVAILABLE').length;
+      const liveShops = (S.mers || []).filter((m) => m.approved && m.active).length;
+      const openCnt = (S.adm || []).filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
+      const weekSales = series.reduce((a, x) => a + x.sales, 0);
+      const heroTitle = mode === 'break' ? 'Sales by restaurant' : mode === 'ops' ? 'Live fleet & shop health' : '7-day order volume & sales';
+      const heroVal = mode === 'break' ? etb(s.all.sales) : mode === 'ops' ? openCnt + ' active orders' : etb(weekSales || s.all.sales);
+      const heroSub = mode === 'break'
+        ? `${etb(s.all.commission)} commission earned`
+        : mode === 'ops'
+          ? `${freeDrv} drivers free · ${liveShops} shops open`
+          : `${s.today.orders} orders today · ${s.all.delivered} delivered all time`;
+
+      const hero = `<div class="adm-glass-hero">
+        <div class="adm-seg" role="tablist" aria-label="Analytics view">
+          <button type="button" class="${mode === 'flow' ? 'on' : ''}" onclick="setAdmChart('flow')">Flow</button>
+          <button type="button" class="${mode === 'break' ? 'on' : ''}" onclick="setAdmChart('break')">Breakdown</button>
+          <button type="button" class="${mode === 'ops' ? 'on' : ''}" onclick="setAdmChart('ops')">Operations</button>
+        </div>
+        <div class="adm-hero-top">
+          <div>
+            <div class="mut">${heroTitle}</div>
+            <div class="adm-hero-val">${heroVal}</div>
+          </div>
+          <span class="adm-delta">${heroSub}</span>
+        </div>
+        ${mode === 'break' ? breakdownBars(s) : mode === 'ops' ? opsBreakdown(s) : splineSvg(series)}
+      </div>`;
+
+      const grid = `<div class="adm-stat-grid">
+        <div class="adm-stat"><div class="adm-stat-k">Orders today</div><div class="adm-stat-v">${s.today.orders}</div><div class="adm-stat-s">${etb(s.today.sales)} sales</div></div>
+        <div class="adm-stat"><div class="adm-stat-k">Commission</div><div class="adm-stat-v">${etb(s.all.commission)}</div><div class="adm-stat-s">${etb(s.today.commission)} today</div></div>
+        <div class="adm-stat"><div class="adm-stat-k">Driver earnings</div><div class="adm-stat-v">${etb(s.all.driverPay)}</div><div class="adm-stat-s">${s.all.delivered} delivered</div></div>
+        <div class="adm-stat"><div class="adm-stat-k">Live shops</div><div class="adm-stat-v">${liveShops}/${(S.mers || []).length}</div><div class="adm-stat-s">${freeDrv} drivers ready</div></div>
+      </div>`;
+
+      const orig = _origStats();
+      const drvIdx = orig.indexOf('<h3');
+      const rest = drvIdx >= 0 ? orig.slice(drvIdx) : orig;
+      return `<h2 style="margin:6px 0 10px">Analytics</h2>` + hero + grid + rest;
+    };
+  }
+  draw();
+})();
