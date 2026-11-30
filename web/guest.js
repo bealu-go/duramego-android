@@ -17,7 +17,8 @@ Object.assign(AM,{
 "Restaurants could not load. Try again in a minute.":"ምግብ ቤቶች አልተጫኑም። ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።",
 "Loading…":"በመጫን ላይ…",
 "Anything you need, delivered.":"የሚፈልጉትን ሁሉ እናደርሳለን።",
-"You are offline. Check your internet connection.":"ከመስመር ውጭ ነዎት። የኢንተርኔት ግንኙነትዎን ያረጋግጡ።"
+"You are offline. Check your internet connection.":"ከመስመር ውጭ ነዎት። የኢንተርኔት ግንኙነትዎን ያረጋግጡ።",
+"Create an account or log in anytime. We ask for your location when you want to order.":"በማንኛውም ጊዜ መለያ መፍጠር ወይም መግባት ይችላሉ። ለማዘዝ ሲፈልጉ አካባቢዎን እንጠይቃለን።"
 });
 const cn=c=>S.lang=='am'?c.am:c.name;
 const gWrap=b=>`<div class="hero"><img src="icon-192.png" alt="" width="84" height="84"><h1>GO DELIVERY</h1><p>${L('Anything you need, delivered.')}</p></div><div class="card box">${b}</div>`;
@@ -28,7 +29,7 @@ gate=function(){
  const g=S.gate;
  if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  if(g=='guest')return gView();
- if(g=='loc')return gWrap(`<p>${L('Allow location so we can check that we deliver where you are.')}</p><button onclick="locate()">${L('Allow location')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
+ if(g=='loc')return gWrap(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="S.guest=false;goSignup()">${L('Create account')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  return _gate0();
 };
 async function gPick(k){
@@ -79,35 +80,29 @@ Object.assign(AM,{
 "So we can tell you when your order changes.":"ትዕዛዝዎ ሲቀየር ለማሳወቅ።",
 "Blocked. You can allow it later in your phone settings.":"ታግዷል። በኋላ በስልክ ቅንብር ውስጥ መፍቀድ ይችላሉ።"
 });
-/* ---- first open: ask for location and notifications once ---- */
+/* ---- first open: ask for notifications once (location is requested when ordering) ---- */
 function gPerm(){
  try{if(localStorage.getItem('dmPerm'))return}catch{}
  if(document.getElementById('permov'))return;
  const hasN='Notification' in window&&Notification.permission==='default';
+ if(!hasN)return;
  const o=document.createElement('div');o.id='permov';
  o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--dlg-bg,rgba(8,13,24,.72));backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .22s ease';
- o.innerHTML='<div class="card box view" style="margin:0"><div class="empty-ico">'+ico('compass',34)+'</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
- +'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('pin',16)+' '+L('Location')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can check that we deliver where you are.')+'</div><button id="permL">'+L('Allow')+'</button></div>'
- +(hasN?'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('bell',16)+' '+L('Notifications')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>':'')
- +'<button class="alt" id="permC">'+L('Continue')+'</button></div>';
+ o.innerHTML='<div class="card box view" style="margin:0"><div class="empty-ico">'+ico('bell',34)+'</div><h2 style="margin:6px 0">'+L('Notifications')+'</h2>'
+ +'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('bell',16)+' '+L('Notifications')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>'
+ +'<button class="alt" id="permC">'+L('Not now')+'</button></div>';
  document.body.appendChild(o);
  const mark=(id,ok)=>{const b=document.getElementById(id);if(b){b.innerHTML=ok?(ico('check',15,'si')+esc(L('Allowed'))):esc(L('Blocked. You can allow it later in your phone settings.'));b.disabled=true;b.className='alt ibtn'}};
- document.getElementById('permL').onclick=()=>{
-  const b=document.getElementById('permL');if(!navigator.geolocation)return mark('permL',false);
-  if(b){b.disabled=true;b.textContent=L('Loading…')}
-  navigator.geolocation.getCurrentPosition(p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};mark('permL',true)},()=>mark('permL',false),{timeout:4000,maximumAge:600000})};
- if(hasN)document.getElementById('permN').onclick=async()=>{
-  try{const r=await Notification.requestPermission();mark('permN',r=='granted')}catch{mark('permN',false)}};
- document.getElementById('permC').onclick=()=>{try{localStorage.setItem('dmPerm','1')}catch{}o.style.opacity='0';o.style.pointerEvents='none';setTimeout(()=>o.remove(),200)};
+ const done=()=>{try{localStorage.setItem('dmPerm','1')}catch{}o.style.opacity='0';o.style.pointerEvents='none';setTimeout(()=>o.remove(),200)};
+ document.getElementById('permN').onclick=async()=>{
+  try{const r=await Notification.requestPermission();mark('permN',r=='granted');if(r=='granted'){if(S.tok)gAutoPush();setTimeout(done,350)}}catch{mark('permN',false)}};
+ document.getElementById('permC').onclick=done;
 }
 /* ---- quietly turn on push after login when permission is granted and the server has keys ---- */
 async function gAutoPush(){
  if(S.gPushTried||!S.tok||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!='granted')return;
  S.gPushTried=1;
- try{const k=await api('/push/key');if(!k.key)return;
-  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
-  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.key)});
-  const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}});S.pushOn=true}catch(e){}
+ try{const k=await api('/push/key');if(!k.key)return;await ensurePushSub(k.key)}catch(e){}
 }
 const _gLoad=load;
 load=async function(){const r=await _gLoad.apply(this,arguments);gAutoPush();return r};

@@ -218,9 +218,7 @@ async function autoPush(){
   if(!S.tok||S.gate!='ok'||!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return;
   if(Notification.permission=='granted'){
    const k=await api('/push/key');if(!k.key)return;
-   const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
-   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k.key)});
-   const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}});S.pushOn=true;
+   await ensurePushSub(k.key);
   }else if(Notification.permission=='default'){
    let asked=null;try{asked=localStorage.getItem('go_askpush')}catch(e){}
    if(asked)return;try{localStorage.setItem('go_askpush','1')}catch(e){}

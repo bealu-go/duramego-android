@@ -74,6 +74,8 @@ function sortRows(rows: Row[], orderBy: any): Row[] {
 
 export function createMockPrisma() {
   const demoHash = bcrypt.hashSync('demo1234', 10)
+  const adminEnvPw = (process.env.ADMIN_INIT_PASSWORD || '').trim()
+  const adminHash = adminEnvPw ? bcrypt.hashSync(adminEnvPw, 10) : ''
   const now = new Date()
 
   const store = {
@@ -85,7 +87,7 @@ export function createMockPrisma() {
       { id: 2, cityId: 1, name: 'Durame North', maxRadiusKm: 10, baseFee: 30 },
     ] as Row[],
     user: [
-      { id: 1, name: 'Durame Admin', phone: '0911000001', passwordHash: demoHash, role: 'ADMIN', createdAt: now },
+      { id: 1, name: 'Durame Admin', phone: '0974550540', passwordHash: adminHash, role: 'ADMIN', createdAt: now },
       { id: 2, name: 'Selamawit K.', phone: '0911000002', passwordHash: demoHash, role: 'CUSTOMER', createdAt: now },
       { id: 3, name: 'Kambata Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', createdAt: now },
       { id: 4, name: 'Abebe T.', phone: '0911000004', passwordHash: demoHash, role: 'DRIVER', createdAt: now },

@@ -27,8 +27,17 @@ live=function(){
    const t=await api('/events/ticket',{m:'POST'});
    if(!S.tok)return;
    const e=new EventSource(API+'/events?ticket='+encodeURIComponent(t.ticket));es=e;
-   types.forEach(k=>e.addEventListener(k,()=>{
+   types.forEach(k=>e.addEventListener(k,ev=>{
     if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
+    if(['order.created','order.status','order.assigned','driver.offer','order.cancelled'].includes(k)&&'Notification' in window&&Notification.permission==='granted'){
+     try{
+      const d=ev&&ev.data?JSON.parse(ev.data):{};
+      const msg=k=='driver.offer'?'New delivery request — tap to accept':k=='order.assigned'?'New delivery assigned':k=='order.cancelled'?'Order was cancelled':k=='order.created'?'New order received':'Order update'+(d.status?': '+d.status:'');
+      if(!S.pushOn||document.hidden){
+       if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>r.showNotification('GO DELIVERY',{body:msg,icon:'icon-192.png',badge:'badge-96.png',tag:'go-order',renotify:true})).catch(()=>{});
+      }
+     }catch{}
+    }
     clearTimeout(tm);tm=setTimeout(load,250)}));
    e.addEventListener('driver.track',ev=>{try{trackMove(JSON.parse(ev.data))}catch{}});
    e.onopen=()=>{esTry=0};

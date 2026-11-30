@@ -9,6 +9,7 @@
     "dev": "tsx src/server.ts",
     "start": "tsx src/server.ts",
     "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
     "postinstall": "prisma generate",
     "db:push": "prisma db push --skip-generate"
   },

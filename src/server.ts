@@ -16,14 +16,30 @@ import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeade
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
 
+const cleanEnv = (v?: string) => {
+  const s = String(v ?? '').trim().replace(/^['"]|['"]$/g, '').trim()
+  return !s || s === 'undefined' || s === 'null' ? undefined : s
+}
+const cleanToken = (v?: string) => {
+  const s = cleanEnv(v)
+  return s ? s.replace(/^Bearer\s+/i, '').replace(/\s+/g, '') : undefined
+}
+const ADMIN_PHONE = '0974550540'
 const db = initDatabase()
 const app = express()
-const JWT_SECRET = process.env.JWT_SECRET || 'duramego-dev-secret-change-in-production'
-if (!process.env.JWT_SECRET) console.warn('[AI Studio] JWT_SECRET not set — using dev fallback')
+const JWT_SECRET = cleanEnv(process.env.JWT_SECRET) || crypto.randomBytes(32).toString('hex')
+if (!cleanEnv(process.env.JWT_SECRET)) console.warn('[AI Studio] JWT_SECRET not set — generated ephemeral session key')
 
 app.set('trust proxy', 1)
 app.disable('x-powered-by')
-app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }))
+const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean)
+app.use((req, res, next) => {
+  const origin = req.headers.origin
+  const host = req.headers['x-forwarded-host'] || req.headers.host
+  const sameOrigin = !!origin && !!host && (origin === `https://${host}` || origin === `http://${host}`)
+  const allowed = !origin || sameOrigin || allowedOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  return cors({ origin: allowed ? (origin || false) : false })(req, res, next)
+})
 app.use(express.json({ limit: '100kb' }))
 const log = (level: string, msg: string, extra: object = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...extra }))
 app.use((req, res, next) => {
@@ -41,7 +57,7 @@ app.use((req, res, next) => {
 // Light check for the free pinger: it does NOT touch the database, so Neon can sleep and keep its free compute hours.
 app.get('/ping', (_req, res) => res.json({ ok: true }))
 app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }))
-app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 12 })) // protects the free SMS quota
+app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 12 })) // protects Telegram OTP rate
 
 /* ---------- helpers ---------- */
 const httpErr = (status: number, code: string) => Object.assign(new Error(code), { status })
@@ -96,27 +112,16 @@ const me = (req: Request) => (req as any).auth as Auth
 /* ---------- real-time (SSE) ---------- */
 type Client = { res: Response; userId: number; role: Role }
 const clients = new Set<Client>()
-const VAPID_PUB = process.env.VAPID_PUBLIC_KEY
-const VAPID_PRIV = process.env.VAPID_PRIVATE_KEY
+const envVapidPub = cleanEnv(process.env.VAPID_PUBLIC_KEY)
+const envVapidPriv = cleanEnv(process.env.VAPID_PRIVATE_KEY)
+const runtimeVapid = (!envVapidPub || !envVapidPriv) ? webpush.generateVAPIDKeys() : null
+const VAPID_PUB = envVapidPub || runtimeVapid!.publicKey
+const VAPID_PRIV = envVapidPriv || runtimeVapid!.privateKey
 const PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
-if (PUSH_ON) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', VAPID_PUB as string, VAPID_PRIV as string)
-const cleanEnv = (v?: string) => {
-  const s = String(v ?? '').trim().replace(/^['"]|['"]$/g, '').trim()
-  return !s || s === 'undefined' || s === 'null' ? undefined : s
-}
-const cleanToken = (v?: string) => {
-  const s = cleanEnv(v)
-  return s ? s.replace(/^Bearer\s+/i, '').replace(/\s+/g, '') : undefined
-}
+if (PUSH_ON) webpush.setVapidDetails(cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:admin@duramego.app', VAPID_PUB, VAPID_PRIV)
 const BOT_TOKEN = cleanToken(process.env.TELEGRAM_BOT_TOKEN)
 let BOT_NAME = cleanEnv(process.env.TELEGRAM_BOT_USERNAME)?.replace(/^@/, '') || undefined
-const SMS_KEY = cleanToken(process.env.TEXTBEE_API_KEY) // TextBee: your own Android phone sends the SMS
-const SMS_DEVICE = cleanEnv(process.env.TEXTBEE_DEVICE_ID) // optional
-const AFRO_KEY = cleanToken(process.env.AFROMESSAGE_API_KEY) // AfroMessage (Ethiopian SMS service). If set, it is used instead of TextBee.
-const AFRO_SENDER = cleanEnv(process.env.AFROMESSAGE_SENDER) // optional: approved sender name
-const AFRO_FROM = cleanEnv(process.env.AFROMESSAGE_IDENTIFIER) // optional: identifier id
-const SMS_ON = !!(AFRO_KEY || SMS_KEY)
-const SMS_DAILY_LIMIT = Number(process.env.SMS_DAILY_LIMIT) || 100
+const OTP_DAILY_LIMIT = Number(process.env.OTP_DAILY_LIMIT || process.env.SMS_DAILY_LIMIT) || 200
 const STATUS_MSG: Record<string, { en: string; am: string }> = {
   CONFIRMED: { en: 'Order confirmed ✅', am: 'ትዕዛዝ ተረጋግጧል ✅' },
   PREPARING: { en: 'The restaurant is preparing your order 👨‍🍳', am: 'ምግብ ቤቱ ትዕዛዝዎን እያዘጋጀ ነው 👨‍🍳' },
@@ -356,6 +361,33 @@ const scheduleDispatch = () => {
 }
 
 /* ---------- auth ---------- */
+app.get('/auth/admin-status', wrap(async (_req, res) => {
+  const envPw = cleanEnv(process.env.ADMIN_INIT_PASSWORD)
+  const adminUser = await db.user.findUnique({ where: { phone: ADMIN_PHONE }, select: { id: true, passwordHash: true, role: true } })
+  const needsSetup = !envPw && !!adminUser && adminUser.role === 'ADMIN' && !adminUser.passwordHash
+  res.json({ phone: ADMIN_PHONE, needsSetup, envManaged: !!envPw })
+}))
+app.post('/auth/admin-setup', wrap(async (req, res) => {
+  if (cleanEnv(process.env.ADMIN_INIT_PASSWORD)) return res.status(409).json({ error: 'ADMIN_ALREADY_CLAIMED' })
+  const b = z.object({ password: z.string().min(6).max(100) }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const hash = await bcrypt.hash(b.data.password, 10)
+  const claimed = await db.user.updateMany({ where: { phone: ADMIN_PHONE, role: 'ADMIN', passwordHash: '' }, data: { passwordHash: hash } })
+  if (claimed.count === 0) return res.status(409).json({ error: 'ADMIN_ALREADY_CLAIMED' })
+  const u = await db.user.findUniqueOrThrow({ where: { phone: ADMIN_PHONE } })
+  log('info', 'admin_password_claimed', { admin: u.id })
+  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
+}))
+app.post('/auth/change-password', need(), wrap(async (req, res) => {
+  const b = z.object({ currentPassword: z.string().min(1).max(100), newPassword: z.string().min(6).max(100) }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const u = await db.user.findUnique({ where: { id: me(req).id } })
+  if (!u || !u.passwordHash || !(await bcrypt.compare(b.data.currentPassword, u.passwordHash))) {
+    return res.status(401).json({ error: 'BAD_CREDENTIALS' })
+  }
+  await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(b.data.newPassword, 10) } })
+  res.json({ ok: true })
+}))
 app.post('/auth/signup', wrap(async (req, res) => {
   const b = z.object({ name: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100), code: z.string().regex(/^\d{6}$/).optional(), requestId: z.number().int().optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
@@ -369,7 +401,8 @@ app.post('/auth/login', wrap(async (req, res) => {
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   if (loginFails.blocked(b.data.phone)) return res.status(429).json({ error: 'TOO_MANY' })
   const u = await db.user.findUnique({ where: { phone: b.data.phone } })
-  if (!u || !(await bcrypt.compare(b.data.password, u.passwordHash))) { loginFails.fail(b.data.phone); return res.status(401).json({ error: 'BAD_CREDENTIALS' }) }
+  if (u && u.role === 'ADMIN' && !u.passwordHash) return res.status(409).json({ error: 'ADMIN_SETUP_REQUIRED' })
+  if (!u || !u.passwordHash || !(await bcrypt.compare(b.data.password, u.passwordHash))) { loginFails.fail(b.data.phone); return res.status(401).json({ error: 'BAD_CREDENTIALS' }) }
   loginFails.reset(b.data.phone)
   res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
 }))
@@ -1221,101 +1254,7 @@ app.post('/admin/items/:id/decision', admin, wrap(async (req, res) => {
 
 /* ---------- phone codes (OTP) through a Telegram bot ---------- */
 let TG_ON = !!(BOT_TOKEN && BOT_NAME)
-const isOtpOn = () => SMS_ON || TG_ON
-const intlPhone = (p: string) => {
-  const t = normPhone(p)
-  if (/^0\d{9}$/.test(t)) return '+251' + t.slice(1)
-  if (/^[79]\d{8}$/.test(t)) return '+251' + t
-  return t.startsWith('+') ? t : '+' + t
-}
-const smsDiag: {
-  provider: 'afromessage' | 'textbee' | 'none'
-  lastAttemptAt: string | null
-  lastOkAt: string | null
-  lastError: string | null
-} = {
-  provider: AFRO_KEY ? 'afromessage' : SMS_KEY ? 'textbee' : 'none',
-  lastAttemptAt: null,
-  lastOkAt: null,
-  lastError: null,
-}
-const afroPost = async (payload: Record<string, string>) => {
-  const r = await fetch('https://api.afromessage.com/api/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AFRO_KEY}` },
-    body: JSON.stringify(payload),
-  })
-  const txt = await r.text().catch(() => '')
-  let ok = r.ok
-  let msg = txt.slice(0, 260)
-  try {
-    const j = JSON.parse(txt)
-    if (j && j.acknowledge) ok = ok && String(j.acknowledge).toLowerCase() === 'success'
-    if (j?.response?.message) msg = String(j.response.message)
-    else if (Array.isArray(j?.response?.errors)) msg = j.response.errors.join('; ')
-    else if (Array.isArray(j?.response)) msg = j.response.join('; ')
-    else if (typeof j?.response === 'string') msg = j.response
-    else if (j?.message) msg = String(j.message)
-  } catch { /* keep raw status text */ }
-  return { ok, status: r.status, msg }
-}
-const sendSms = async (to: string, message: string) => {
-  smsDiag.lastAttemptAt = new Date().toISOString()
-  const dest = intlPhone(to)
-  if (AFRO_KEY) {
-    try {
-      const attempts: Array<{ label: string; body: Record<string, string> }> = []
-      if (AFRO_FROM && AFRO_SENDER) attempts.push({ label: 'from+sender', body: { to: dest, message, from: AFRO_FROM, sender: AFRO_SENDER } })
-      if (AFRO_FROM) attempts.push({ label: 'from', body: { to: dest, message, from: AFRO_FROM } })
-      else if (AFRO_SENDER) attempts.push({ label: 'sender', body: { to: dest, message, sender: AFRO_SENDER } })
-      attempts.push({ label: 'default', body: { to: dest, message } })
-
-      let lastErr = 'AfroMessage request failed'
-      for (const att of attempts) {
-        const res = await afroPost(att.body)
-        if (res.ok) {
-          smsDiag.lastOkAt = new Date().toISOString()
-          smsDiag.lastError = null
-          return true
-        }
-        lastErr = `HTTP ${res.status} (${att.label}): ${res.msg || 'error'}`
-        console.error('AfroMessage SMS failed', att.label, res.status, res.msg)
-        if (res.status === 401 || res.status === 403) break // bad token won't succeed on fallback payload
-      }
-      smsDiag.lastError = lastErr.slice(0, 260)
-      return false
-    } catch (e: any) {
-      smsDiag.lastError = String(e?.message || e).slice(0, 260)
-      console.error('AfroMessage SMS error', e)
-      return false
-    }
-  }
-  if (!SMS_KEY) {
-    smsDiag.lastError = 'No SMS provider key configured'
-    return false
-  }
-  try {
-    const r = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': SMS_KEY },
-      body: JSON.stringify({ recipients: [dest], message, ...(SMS_DEVICE ? { deviceId: SMS_DEVICE } : {}) }),
-    })
-    if (!r.ok) {
-      const txt = (await r.text().catch(() => '')).slice(0, 220)
-      smsDiag.lastError = `TextBee HTTP ${r.status}: ${txt}`
-      console.error('SMS failed', r.status, txt)
-      return false
-    }
-    smsDiag.lastOkAt = new Date().toISOString()
-    smsDiag.lastError = null
-    return true
-  } catch (e: any) {
-    smsDiag.lastError = String(e?.message || e).slice(0, 260)
-    console.error('SMS error', e)
-    return false
-  }
-}
-const resendState = new Map<number, { n: number; at: number }>()
+const isOtpOn = () => TG_ON
 const tgJson = async (method: string, body?: object, signal?: AbortSignal): Promise<{ ok: boolean; result?: any; error_code?: number; description?: string } | null> => {
   if (!BOT_TOKEN) return null
   try {
@@ -1340,11 +1279,6 @@ const issueCode = async (row: { id: number }, chatId: string) => {
   await db.otpRequest.update({ where: { id: row.id }, data: { codeHash: codeHash(code, row.id), codeExpiresAt: new Date(Date.now() + 5 * 60000), attempts: 0, chatId } })
   await tg('sendMessage', { chat_id: chatId, text: `Your GO DELIVERY code: ${code}\nValid for 5 minutes. Do not share it.\n\nየGO DELIVERY ኮድዎ: ${code}\nለ5 ደቂቃ ያገለግላል። ለማንም አያጋሩ።`, reply_markup: { remove_keyboard: true } })
 }
-const issueSmsCode = async (row: { id: number }, phoneNo: string) => {
-  const code = String(crypto.randomInt(100000, 1000000))
-  await db.otpRequest.update({ where: { id: row.id }, data: { codeHash: codeHash(code, row.id), codeExpiresAt: new Date(Date.now() + 5 * 60000), attempts: 0 } })
-  return sendSms(phoneNo, `GO DELIVERY code: ${code}. Valid 5 minutes. Do not share it.`) // English only: keeps it one cheap SMS
-}
 const verifyOtp = async (phoneNo: string, purpose: string, id?: number, code?: string) => {
   if (!id || !code) return false
   const r = await db.otpRequest.findUnique({ where: { id } })
@@ -1355,7 +1289,7 @@ const verifyOtp = async (phoneNo: string, purpose: string, id?: number, code?: s
   return true
 }
 
-app.get('/auth/config', (_req, res) => res.json({ otp: isOtpOn(), channel: SMS_ON ? 'sms' : 'telegram' }))
+app.get('/auth/config', (_req, res) => res.json({ otp: isOtpOn(), channel: 'telegram', botUsername: BOT_NAME || null }))
 app.post('/auth/otp/request', wrap(async (req, res) => {
   if (!isOtpOn()) return res.status(400).json({ error: 'OTP_OFF' })
   const b = z.object({ phone, purpose: z.enum(['signup', 'reset']) }).safeParse(req.body)
@@ -1363,16 +1297,14 @@ app.post('/auth/otp/request', wrap(async (req, res) => {
   const user = await db.user.findUnique({ where: { phone: b.data.phone } })
   if (b.data.purpose === 'signup' && user) return res.status(409).json({ error: 'PHONE_TAKEN' })
   if ((await db.otpRequest.count({ where: { phone: b.data.phone, createdAt: { gt: new Date(Date.now() - 3600 * 1000) } } })) >= 4) return res.status(429).json({ error: 'TOO_MANY' })
-  if ((await db.otpRequest.count({ where: { createdAt: { gt: new Date(Date.now() - 86400 * 1000) } } })) >= SMS_DAILY_LIMIT) return res.status(429).json({ error: 'TOO_MANY' })
+  if ((await db.otpRequest.count({ where: { createdAt: { gt: new Date(Date.now() - 86400 * 1000) } } })) >= OTP_DAILY_LIMIT) return res.status(429).json({ error: 'TOO_MANY' })
   const row = await db.otpRequest.create({ data: { phone: b.data.phone, purpose: b.data.purpose, linkToken: crypto.randomBytes(12).toString('base64url'), expiresAt: new Date(Date.now() + 15 * 60000) } })
-  if (SMS_ON) {
-    if (b.data.purpose === 'reset' && !user) return res.status(201).json({ requestId: row.id, sent: true, channel: 'sms' }) // no SMS for unknown numbers
-    if (await issueSmsCode(row, b.data.phone)) return res.status(201).json({ requestId: row.id, sent: true, channel: 'sms' })
-    if (!TG_ON) return res.status(502).json({ error: 'SMS_FAILED' })
-  }
   const link = await db.telegramLink.findUnique({ where: { phone: b.data.phone } })
-  if (link && (b.data.purpose === 'signup' || user)) { await issueCode(row, link.chatId); return res.status(201).json({ requestId: row.id, sent: true, channel: 'telegram' }) }
-  res.status(201).json({ requestId: row.id, sent: false, channel: 'telegram', linkUrl: "https://t.me/" + BOT_NAME + "?start=" + row.linkToken })
+  if (link && !link.chatId.startsWith('web:') && (b.data.purpose === 'signup' || user)) {
+    await issueCode(row, link.chatId)
+    return res.status(201).json({ requestId: row.id, sent: true, channel: 'telegram' })
+  }
+  res.status(201).json({ requestId: row.id, sent: false, channel: 'telegram', linkUrl: 'https://t.me/' + BOT_NAME + '?start=' + row.linkToken })
 }))
 const botDeps: BotDeps = {
   db,
@@ -1685,29 +1617,8 @@ app.get('/admin/telegram', admin, wrap(async (_req, res) => {
       createdAt: l.createdAt,
     })),
     commands: BOT_COMMANDS,
-    sms: {
-      configured: SMS_ON,
-      provider: smsDiag.provider,
-      hasFrom: !!AFRO_FROM,
-      hasSender: !!AFRO_SENDER,
-      lastAttemptAt: smsDiag.lastAttemptAt,
-      lastOkAt: smsDiag.lastOkAt,
-      lastError: smsDiag.lastError,
-    },
   })
 }))
-
-app.get('/admin/sms', admin, (_req, res) => {
-  res.json({
-    configured: SMS_ON,
-    provider: smsDiag.provider,
-    hasFrom: !!AFRO_FROM,
-    hasSender: !!AFRO_SENDER,
-    lastAttemptAt: smsDiag.lastAttemptAt,
-    lastOkAt: smsDiag.lastOkAt,
-    lastError: smsDiag.lastError,
-  })
-})
 
 app.post('/admin/telegram/polling', admin, wrap(async (_req, res) => {
   if (!BOT_TOKEN) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
@@ -1746,18 +1657,6 @@ app.post('/auth/otp/resend', wrap(async (req, res) => {
   if (row.chatId) {
     await issueCode(row, row.chatId)
     return res.json({ ok: true })
-  }
-  if (SMS_ON) {
-    const now = Date.now()
-    const st = resendState.get(row.id) ?? { n: 0, at: 0 }
-    if (st.n >= 3 || now - st.at < 60000) return res.status(429).json({ error: 'TOO_MANY' })
-    if (resendState.size > 5000) resendState.clear()
-    resendState.set(row.id, { n: st.n + 1, at: now })
-    const u = row.purpose === 'reset' ? await db.user.findUnique({ where: { phone: row.phone } }) : true
-    if (!u) return res.json({ ok: true })
-    if (await issueSmsCode(row, row.phone)) return res.json({ ok: true })
-    if (!TG_ON) return res.status(502).json({ error: 'SMS_FAILED' })
-    return res.status(409).json({ error: 'OPEN_TELEGRAM_FIRST' })
   }
   return res.status(409).json({ error: 'OPEN_TELEGRAM_FIRST' })
 }))
@@ -1802,6 +1701,11 @@ app.post('/push/unsubscribe', need(), wrap(async (req, res) => {
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   await db.pushSub.deleteMany({ where: { endpoint: b.data.endpoint, userId: me(req).id } })
   res.json({ ok: true })
+}))
+app.post('/push/test', need(), wrap(async (req, res) => {
+  const subs = await db.pushSub.findMany({ where: { userId: me(req).id } })
+  await pushUser(me(req).id, { en: 'Push notifications are active 🔔', am: 'የማሳወቂያ መልዕክቶች በትክክል እየሰሩ ናቸው 🔔' })
+  res.json({ ok: true, subscriptions: subs.length })
 }))
 
 /* ---------- money records (Phase 2): who earned what, who handed in cash, who was paid ---------- */
@@ -2039,16 +1943,20 @@ async function ensureDurameDatabase() {
     const z1 = await ensureZone('Durame Central', 25)
     const z2 = await ensureZone('Durame North', 30)
 
-    const adminCount = await db.user.count({ where: { role: 'ADMIN' } })
-    if (adminCount === 0) {
-      const initPw = process.env.ADMIN_INIT_PASSWORD || 'demo1234'
-      const hash = await bcrypt.hash(initPw, 10)
+    const envAdminPw = cleanEnv(process.env.ADMIN_INIT_PASSWORD)
+    const existingAdmin = await db.user.findUnique({ where: { phone: ADMIN_PHONE } })
+    if (envAdminPw) {
+      const hash = await bcrypt.hash(envAdminPw, 10)
       await db.user.upsert({
-        where: { phone: '0911000001' },
-        update: { role: 'ADMIN' },
-        create: { name: 'Durame Admin', phone: '0911000001', passwordHash: hash, role: 'ADMIN' },
+        where: { phone: ADMIN_PHONE },
+        update: { role: 'ADMIN', passwordHash: hash },
+        create: { name: 'Durame Admin', phone: ADMIN_PHONE, passwordHash: hash, role: 'ADMIN' },
       })
-      if (!process.env.ADMIN_INIT_PASSWORD) console.warn('[AI Studio] Created starter Admin (0911000001 / demo1234) — change password before going live')
+    } else if (!existingAdmin) {
+      await db.user.create({ data: { name: 'Durame Admin', phone: ADMIN_PHONE, passwordHash: '', role: 'ADMIN' } })
+      console.warn(`[AI Studio] Admin account (${ADMIN_PHONE}) awaiting first-run password setup`)
+    } else if (existingAdmin.role !== 'ADMIN') {
+      await db.user.update({ where: { id: existingAdmin.id }, data: { role: 'ADMIN' } })
     }
 
     const merCount = await db.merchant.count({ where: { cityId: city.id } })
