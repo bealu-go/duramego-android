@@ -14,7 +14,8 @@ const SHELL = [
   './phase1.js',
   './phase2.js',
   './phase3.js',
-  './glass.js'
+  './glass.js',
+  './landing.js'
 ];
 const ASSETS = [
   '/assets/images/kambata_kitchen_cover_1795984281292.jpg',
