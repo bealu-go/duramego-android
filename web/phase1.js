@@ -17,10 +17,10 @@ Object.assign(AM,{
 });
 
 /* ---- live updates: a one-time ticket instead of the login token in the web address ---- */
-let esT=0,esTry=0;
+let esT=0,esTry=0,drvLocAt=0;
 live=function(){
  if(es){try{es.close()}catch{}es=null}clearTimeout(esT);
- const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.location','driver.offer','driver.offer.closed','merchant.registered','menu.pending'];
+ const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.offer','driver.offer.closed','merchant.registered','menu.pending'];
  const connect=async()=>{
   if(!S.tok)return;
   try{
@@ -39,6 +39,12 @@ live=function(){
      }catch{}
     }
     clearTimeout(tm);tm=setTimeout(load,250)}));
+   e.addEventListener('driver.location',()=>{
+    const n=Date.now();
+    if(S.user&&S.user.role=='ADMIN'&&(S.atab||'over')=='drv'&&!document.hidden&&n-drvLocAt>20000){
+     drvLocAt=n;api('/admin/drivers').then(r=>{S.drv=r;if((S.atab||'over')=='drv'&&!editing())draw()}).catch(()=>{});
+    }
+   });
    e.addEventListener('driver.track',ev=>{try{trackMove(JSON.parse(ev.data))}catch{}});
    e.onopen=()=>{esTry=0};
    e.onerror=()=>{try{e.close()}catch{}if(es===e){es=null;esTry++;esT=setTimeout(connect,Math.min(30000,2000*esTry))}};
@@ -82,8 +88,8 @@ const _pc=pastCard;
 pastCard=function(o){let h=_pc(o);if(o.status=='CANCELLED'&&o.cancelReason)h=h.replace(/(<div class="pr">[\s\S]*?)<\/div>/,(m,a)=>a+' \u00b7 '+esc(L(o.cancelReason))+'</div>');return h};
 
 /* ---- live tracking page ---- */
-let tmap=null,tmkR=null,tpoll=0;
-function openTrack(id){S.trackOpen=id;S.trackData=null;S.trackReady=false;draw();scrollTo(0,0);loadTrack()}
+let tmap=null,tmkR=null,tpoll=0,tlast=0;
+function openTrack(id){S.trackOpen=id;S.trackData=null;S.trackReady=false;draw();scrollTo(0,0);loadTrack(true)}
 function closeTrack(){S.trackOpen=null;clearInterval(tpoll);tpoll=0;if(tmap){try{tmap.remove()}catch{}tmap=null}tmkR=null;draw()}
 const _cm=custMain;
 custMain=function(){if(S.trackOpen!=null)return trackPage();return _cm()};
@@ -93,14 +99,17 @@ function trackInfo(){const d=S.trackData;if(!d)return `<p class="mut">${L('Loadi
  return `<div class="row"><b style="display:inline-flex;align-items:center;gap:6px">${ico('bike',16)} ${esc(r.name)}</b><span class="mut">${esc(r.vehicle)}</span></div>${old?`<p class="mut" style="margin:6px 0 0">${L('Rider location is out of date.')}</p>`:(ago!=null?`<p class="mut" style="margin:6px 0 0">${L('Updated')} ${ago} ${L('sec ago')}</p>`:'')}`
  +(d.pin?`<div style="text-align:center;margin-top:10px"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:28px;letter-spacing:8px;font-weight:800">${esc(d.pin)}</div></div>`:'')}
 function trackPage(){return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="closeTrack()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Track rider')}</h2></div><div id="tmap" style="height:52vh;border-radius:18px;overflow:hidden;background:var(--card);margin-top:12px"></div><p class="err" id="tmerr"></p><div class="card" id="tinfo">${trackInfo()}</div></div>`}
-async function loadTrack(){
+async function loadTrack(force){
  const id=S.trackOpen;if(id==null)return;
+ const now=Date.now(),gap=(es&&es.readyState===1)?30000:12000;
+ if(!force&&(document.hidden||now-tlast<gap))return;
+ tlast=now;
  try{const d=await api(`/orders/${id}/track`);if(S.trackOpen!=id)return;
   if(d.status!='ASSIGNED'&&d.status!='ON_THE_WAY'){closeTrack();load();return}
   S.trackData=d;
   if(!S.trackReady){S.trackReady=true;draw()}
   else{const i=document.getElementById('tinfo');if(i)i.innerHTML=trackInfo();if(d.driver)moveRider(d.driver.lat,d.driver.lon)}
-  if(!tpoll)tpoll=setInterval(loadTrack,10000);
+  if(!tpoll)tpoll=setInterval(()=>loadTrack(false),12000);
  }catch(e){const m=document.getElementById('tmerr');if(m)m.textContent=errTxt(e)}
 }
 function moveRider(lat,lon){if(!tmap)return;const Lf=window.L;if(tmkR)tmkR.setLatLng([lat,lon]);else tmkR=Lf.marker([lat,lon],{icon:tIcon('bike','#2589FF')}).addTo(tmap)}

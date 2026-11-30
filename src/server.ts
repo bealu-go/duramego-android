@@ -63,8 +63,8 @@ app.use(async (_req, _res, next) => {
   }
   next()
 })
-app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }))
-app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 12 })) // protects Telegram OTP rate
+app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 150, skip: (req) => req.path === '/admin-status' }))
+app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 40 })) // protects Telegram OTP rate while allowing shared mobile CGNAT IPs
 
 /* ---------- helpers ---------- */
 const httpErr = (status: number, code: string) => Object.assign(new Error(code), { status })
@@ -84,10 +84,18 @@ const normPhone = (s: string) => {
 const phone = z.string().transform(normPhone).pipe(z.string().regex(/^\+?\d{9,15}$/, 'Enter a valid phone number'))
 
 const APP_VERSION = '1.8.0'
+const userRateKey = (req: Request) => {
+  const a = authOf(req)
+  return a ? `u:${a.id}` : (req.ip || 'anon')
+}
+let feesCache: { value: { feeBase: number; feeBaseKm: number; feePerKm: number; platformCut: number; autoAccept: number; askDriverFirst: number }; exp: number } | null = null
+const invalidateFeesCache = () => { feesCache = null }
 const getFees = async () => {
+  const now = Date.now()
+  if (feesCache && feesCache.exp > now) return feesCache.value
   const rows = await db.setting.findMany()
   const m: Record<string, number> = Object.fromEntries(rows.map((r) => [r.key, r.value]))
-  return {
+  const value = {
     feeBase: Math.max(MIN_STARTING_FEE, m.feeBase ?? MIN_STARTING_FEE),
     feeBaseKm: m.feeBaseKm ?? 1,
     feePerKm: m.feePerKm ?? 10,
@@ -95,6 +103,35 @@ const getFees = async () => {
     autoAccept: m.autoAccept ?? 1,
     askDriverFirst: m.askDriverFirst ?? 1,
   }
+  feesCache = { value, exp: now + 30_000 }
+  return value
+}
+let cityZonesCache: { cities: Awaited<ReturnType<typeof db.city.findMany>>; zones: Awaited<ReturnType<typeof db.zone.findMany>>; exp: number } | null = null
+const invalidateCityZonesCache = () => { cityZonesCache = null }
+const getCitiesAndZones = async () => {
+  const now = Date.now()
+  if (cityZonesCache && cityZonesCache.exp > now) return cityZonesCache
+  const [cities, zones] = await Promise.all([db.city.findMany(), db.zone.findMany()])
+  cityZonesCache = { cities, zones, exp: now + 60_000 }
+  return cityZonesCache
+}
+const merchantsCache = new Map<string, { data: any; exp: number }>()
+const invalidateMerchantsCache = () => { merchantsCache.clear() }
+type LiveDriverPos = { lat: number; lon: number; at: number; persistedAt: number; persistedLat: number; persistedLon: number }
+const liveDriverPos = new Map<number, LiveDriverPos>()
+const driverIdByUserId = new Map<number, number>()
+const activeDriverOrders = new Map<number, { orders: Array<{ id: number; userId: number }>; at: number }>()
+const lastAdminLocEmit = new Map<number, number>()
+const invalidateDriverOrdersCache = (driverId?: number | null) => {
+  if (driverId) activeDriverOrders.delete(driverId)
+  else activeDriverOrders.clear()
+}
+const overlayDriverPos = <T extends { id: number; lat: number; lon: number; lastSeen: Date | null }>(d: T): T => {
+  const livePos = liveDriverPos.get(d.id)
+  if (!livePos) return d
+  const dbTime = d.lastSeen ? new Date(d.lastSeen).getTime() : 0
+  if (livePos.at >= dbTime) return { ...d, lat: livePos.lat, lon: livePos.lon, lastSeen: new Date(livePos.at) }
+  return d
 }
 const etaOf = (km: number) => { const a = Math.round(12 + km * 4); return { etaMin: a, etaMax: a + 10 } }
 const todayStartEAT = () => { const off = 3 * 3600 * 1000; return Math.floor((Date.now() + off) / 86400000) * 86400000 - off }
@@ -222,6 +259,14 @@ app.get('/events', (req, res) => {
   if (!tk || tk.exp < Date.now()) return res.status(401).json({ error: 'LOGIN_REQUIRED' })
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
   res.flushHeaders()
+  const sameUser = [...clients].filter((x) => x.userId === tk.id)
+  while (sameUser.length >= 3) {
+    const oldest = sameUser.shift()
+    if (oldest) {
+      clients.delete(oldest)
+      try { oldest.res.end() } catch { /* ignore */ }
+    }
+  }
   const c: Client = { res, userId: tk.id, role: tk.role }
   clients.add(c)
   const ping = setInterval(() => res.write(': ping\n\n'), 25000)
@@ -257,6 +302,7 @@ async function cancelOrder(id: number, by: CancelBy, reason: string | null, from
     return full
   })
   if (!o) return null
+  invalidateDriverOrdersCache(o.driverId)
   emit('order.status', o, { status: 'CANCELLED', reason: reason || undefined, by })
   if (o.merchant.ownerId && by !== 'MERCHANT') emitUser(o.merchant.ownerId, 'order.cancelled', { orderId: id })
   for (const p of pending) if (p.driver?.userId) sseUser(p.driver.userId, 'driver.offer.closed', { orderId: id, offerId: p.id })
@@ -266,8 +312,12 @@ async function cancelOrder(id: number, by: CancelBy, reason: string | null, from
 }
 
 /* ---------- automatic dispatch (asks nearest driver first, then cascades if declined or timed out) ---------- */
-async function expireOldOffers() {
-  const now = new Date()
+let lastOfferExpireCheck = 0
+async function expireOldOffers(force: boolean = false) {
+  const nowMs = Date.now()
+  if (!force && nowMs - lastOfferExpireCheck < 4000) return false
+  lastOfferExpireCheck = nowMs
+  const now = new Date(nowMs)
   const stale = await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, include: { driver: { select: { userId: true } } } })
   if (!stale.length) return false
   await db.dispatchOffer.updateMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, data: { status: 'EXPIRED' } })
@@ -277,7 +327,7 @@ async function expireOldOffers() {
   return true
 }
 async function autoDispatch(statuses: OrderStatus[]) {
-  const expiredAny = await expireOldOffers()
+  const expiredAny = await expireOldOffers(true)
   const cfg = await getFees()
   const queue = await db.order.findMany({
     where: { driverId: null, status: { in: statuses } }, orderBy: { createdAt: 'asc' }, include: { merchant: true },
@@ -297,7 +347,7 @@ async function autoDispatch(statuses: OrderStatus[]) {
       skipped.push({ orderId: o.id, reason: 'WAITING_DRIVER_RESPONSE' })
       continue
     }
-    const freeAll = await db.driver.findMany({ where: { status: 'AVAILABLE', cityId: o.merchant.cityId } })
+    const freeAll = (await db.driver.findMany({ where: { status: 'AVAILABLE', cityId: o.merchant.cityId } })).map(overlayDriverPos)
     const free = freeAll.filter((d) => !busyDriverIds.has(d.id))
     if (!free.length) { skipped.push({ orderId: o.id, reason: 'NO_FREE_DRIVER' }); continue }
 
@@ -418,7 +468,7 @@ app.post('/auth/login', wrap(async (req, res) => {
 app.get('/cities/resolve', wrap(async (req, res) => {
   const q = z.object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
-  const [cities, zones] = await Promise.all([db.city.findMany(), db.zone.findMany()])
+  const { cities, zones } = await getCitiesAndZones()
   let best: (typeof cities)[number] | null = null
   let bd = Infinity
   for (const c of cities) {
@@ -462,16 +512,23 @@ app.get('/cities/resolve', wrap(async (req, res) => {
 app.get('/merchants', wrap(async (req, res) => {
   const q = z.object({ cityId: z.coerce.number().int(), vertical: z.string().optional() }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
+  const cacheKey = `${q.data.cityId}:${q.data.vertical || ''}`
+  const hit = merchantsCache.get(cacheKey)
+  if (hit && hit.exp > Date.now()) return res.json(hit.data)
   const ms = await db.merchant.findMany({
     where: { cityId: q.data.cityId, active: true, approved: true, ...(q.data.vertical ? { vertical: q.data.vertical } : {}) },
     include: { items: { where: { available: true, approved: true }, orderBy: { id: 'asc' } }, zone: true },
   })
-  const rs = await db.review.groupBy({ by: ['merchantId'], where: { merchantId: { in: ms.map((m) => m.id) } }, _avg: { shopStars: true }, _count: { _all: true } })
+  const rs = ms.length
+    ? await db.review.groupBy({ by: ['merchantId'], where: { merchantId: { in: ms.map((m) => m.id) } }, _avg: { shopStars: true }, _count: { _all: true } })
+    : []
   const rm = new Map(rs.map((r) => [r.merchantId, { avg: avgStars(r._avg.shopStars), count: r._count._all }]))
-  res.json(ms.map((m) => ({ ...m, rating: rm.get(m.id) ?? { avg: null, count: 0 } })))
+  const data = ms.map((m) => ({ ...m, rating: rm.get(m.id) ?? { avg: null, count: 0 } }))
+  merchantsCache.set(cacheKey, { data, exp: Date.now() + 30_000 })
+  res.json(data)
 }))
 
-app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), need(), wrap(async (req, res) => {
+app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userRateKey, validate: false }), need(), wrap(async (req, res) => {
   const b = z.object({
     merchantId: z.number().int(),
     items: z.array(z.object({ menuItemId: z.number().int(), qty: z.number().int().min(1).max(20) })).min(1).max(30),
@@ -541,13 +598,14 @@ app.post('/orders/:id/cancel', need(), wrap(async (req, res) => {
 app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   const o = await db.order.findFirst({
     where: { id: pid(req), userId: me(req).id },
-    include: { driver: { select: { name: true, vehicle: true, lat: true, lon: true, lastSeen: true } }, merchant: { select: { name: true, lat: true, lon: true } } },
+    include: { driver: { select: { id: true, name: true, vehicle: true, lat: true, lon: true, lastSeen: true } }, merchant: { select: { name: true, lat: true, lon: true } } },
   })
   if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
   const active = o.status === 'ASSIGNED' || o.status === 'ON_THE_WAY'
+  const drv = active && o.driver ? overlayDriverPos(o.driver) : null
   res.json({
     id: o.id, status: o.status, pin: active ? o.deliveryPin : null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
-    driver: active && o.driver ? { name: o.driver.name, vehicle: o.driver.vehicle, lat: o.driver.lat, lon: o.driver.lon, lastSeen: o.driver.lastSeen } : null,
+    driver: drv ? { name: drv.name, vehicle: drv.vehicle, lat: drv.lat, lon: drv.lon, lastSeen: drv.lastSeen } : null,
   })
 }))
 
@@ -566,7 +624,7 @@ app.get('/orders/:id/receipt', need(), wrap(async (req, res) => {
 }))
 
 // One rating per delivered order: stars for the restaurant, optional stars for the rider, optional comment.
-app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30 }), need(), wrap(async (req, res) => {
+app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, keyGenerator: userRateKey, validate: false }), need(), wrap(async (req, res) => {
   const b = z.object({
     shopStars: z.number().int().min(1).max(5), driverStars: z.number().int().min(1).max(5).optional(), comment: z.string().trim().max(300).optional(),
   }).safeParse(req.body)
@@ -579,14 +637,20 @@ app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30 }),
     if (e?.code === 'P2002') return res.status(409).json({ error: 'ALREADY_REVIEWED' })
     throw e
   }
+  invalidateMerchantsCache()
   log('info', 'review', { order: o.id, shop: b.data.shopStars, driver: b.data.driverStars })
   res.status(201).json({ ok: true })
 }))
 
 // The notification centre: the same messages that were sent as push, kept for 60 days.
+let lastNoticePruneAt = 0
 app.get('/notifications', need(), wrap(async (req, res) => {
   const uid = me(req).id
-  await db.notice.deleteMany({ where: { userId: uid, createdAt: { lt: new Date(Date.now() - 60 * 86400000) } } })
+  const now = Date.now()
+  if (now - lastNoticePruneAt > 6 * 3600_000) {
+    lastNoticePruneAt = now
+    db.notice.deleteMany({ where: { createdAt: { lt: new Date(now - 60 * 86400000) } } }).catch(() => {})
+  }
   const [items, unread] = await Promise.all([
     db.notice.findMany({ where: { userId: uid }, orderBy: { id: 'desc' }, take: 50 }),
     db.notice.count({ where: { userId: uid, read: false } }),
@@ -639,6 +703,7 @@ app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
     return u
   })
   if (!o) return res.status(409).json({ error: 'WRONG_STATE' })
+  invalidateDriverOrdersCache(o.driverId)
   emit('order.status', o, { status: o.status })
   if (o.status === 'PREPARING' || o.status === 'DELIVERED') scheduleDispatch()
   res.json(noPin(o))
@@ -655,6 +720,7 @@ async function assignDriver(orderId: number, driverId: number) {
     if (d.count === 0) throw httpErr(409, 'DRIVER_UNAVAILABLE')
     return tx.order.findUniqueOrThrow({ where: { id: orderId } })
   })
+  invalidateDriverOrdersCache(driverId)
   await closePendingOffersForOrder(orderId, driverId)
   return o
 }
@@ -766,7 +832,10 @@ app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
   res.json(noPin(o))
 }))
 
-app.get('/admin/drivers', admin, wrap(async (_req, res) => res.json(await db.driver.findMany({ include: { zone: true, user: { select: { phone: true } } }, orderBy: { id: 'asc' } }))))
+app.get('/admin/drivers', admin, wrap(async (_req, res) => {
+  const rows = await db.driver.findMany({ include: { zone: true, user: { select: { phone: true } } }, orderBy: { id: 'asc' } })
+  res.json(rows.map(overlayDriverPos))
+}))
 app.post('/admin/drivers', admin, wrap(async (req, res) => {
   const b = z.object({
     name: z.string().trim().min(2).max(60),
@@ -803,12 +872,17 @@ app.patch('/admin/drivers/:id', admin, wrap(async (req, res) => {
 app.patch('/admin/merchants/:id', admin, wrap(async (req, res) => {
   const b = z.object({ active: z.boolean().optional(), commissionPct: z.number().int().min(5).max(10).optional(), zoneId: z.number().int().positive().optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  res.json(await db.merchant.update({ where: { id: pid(req) }, data: b.data }))
+  const r = await db.merchant.update({ where: { id: pid(req) }, data: b.data })
+  invalidateMerchantsCache()
+  res.json(r)
 }))
 app.patch('/admin/zones/:id', admin, wrap(async (req, res) => {
   const b = z.object({ maxRadiusKm: z.number().min(DURAME_ORDER_RADIUS_KM).max(25).optional(), baseFee: z.number().int().min(MIN_STARTING_FEE).max(500).optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  res.json(await db.zone.update({ where: { id: pid(req) }, data: b.data }))
+  const r = await db.zone.update({ where: { id: pid(req) }, data: b.data })
+  invalidateCityZonesCache()
+  invalidateMerchantsCache()
+  res.json(r)
 }))
 
 app.get('/admin/finance', admin, wrap(async (_req, res) => {
@@ -825,12 +899,14 @@ app.get('/admin/finance', admin, wrap(async (_req, res) => {
 }))
 
 /* ---------- driver app ---------- */
-app.use('/driver/location', rateLimit({ windowMs: 60 * 1000, max: 30 }))
+app.use('/driver/location', rateLimit({ windowMs: 60 * 1000, max: 20, keyGenerator: userRateKey, validate: false }))
 const driverOnly = need('DRIVER')
 const myDriver = async (req: Request) => {
-  const d = await db.driver.findUnique({ where: { userId: me(req).id }, include: { zone: { select: { name: true } } } })
+  const uid = me(req).id
+  const d = await db.driver.findUnique({ where: { userId: uid }, include: { zone: { select: { name: true } } } })
   if (!d) throw httpErr(403, 'NO_DRIVER_PROFILE')
-  return d
+  driverIdByUserId.set(uid, d.id)
+  return overlayDriverPos(d)
 }
 app.get('/driver/me', driverOnly, wrap(async (req, res) => res.json(await myDriver(req))))
 app.get('/driver/orders', driverOnly, wrap(async (req, res) => {
@@ -894,6 +970,7 @@ app.post('/driver/offers/:id/accept', driverOnly, wrap(async (req, res) => {
     if (dr.count === 0) throw httpErr(409, 'DRIVER_UNAVAILABLE')
     return tx.order.findUniqueOrThrow({ where: { id: offer.orderId } })
   })
+  invalidateDriverOrdersCache(d.id)
   await closePendingOffersForOrder(offer.orderId, d.id)
   emit('order.status', o, { status: o.status, driverId: o.driverId })
   log('info', 'driver_offer_accepted', { driver: d.id, order: o.id, offer: offer.id })
@@ -925,16 +1002,47 @@ app.post('/driver/status', driverOnly, wrap(async (req, res) => {
     await db.dispatchOffer.deleteMany({ where: { driverId: d.id, status: 'EXPIRED' } })
     scheduleDispatch()
   }
-  res.json(upd)
+  res.json(overlayDriverPos(upd))
 }))
 app.post('/driver/location', driverOnly, wrap(async (req, res) => {
   const b = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  const d = await myDriver(req)
-  await db.driver.update({ where: { id: d.id }, data: { lat: b.data.lat, lon: b.data.lon, lastSeen: new Date() } })
-  adminEmit('driver.location', { driverId: d.id })
-  const active = await db.order.findMany({ where: { driverId: d.id, status: { in: ['ASSIGNED', 'ON_THE_WAY'] } }, select: { id: true, userId: true } })
-  for (const o of active) sseUser(o.userId, 'driver.track', { orderId: o.id, lat: b.data.lat, lon: b.data.lon, at: Date.now() })
+  const uid = me(req).id
+  let driverId = driverIdByUserId.get(uid)
+  if (!driverId) {
+    const d = await db.driver.findUnique({ where: { userId: uid }, select: { id: true } })
+    if (!d) throw httpErr(403, 'NO_DRIVER_PROFILE')
+    driverId = d.id
+    driverIdByUserId.set(uid, driverId)
+  }
+  const now = Date.now()
+  const prev = liveDriverPos.get(driverId)
+  const movedKm = prev ? haversineKm(prev.persistedLat, prev.persistedLon, b.data.lat, b.data.lon) : Infinity
+  const shouldPersist = !prev || now - prev.persistedAt >= 90_000 || (now - prev.persistedAt >= 30_000 && movedKm >= 0.15)
+  const nextPos: LiveDriverPos = {
+    lat: b.data.lat,
+    lon: b.data.lon,
+    at: now,
+    persistedAt: shouldPersist ? now : prev.persistedAt,
+    persistedLat: shouldPersist ? b.data.lat : prev.persistedLat,
+    persistedLon: shouldPersist ? b.data.lon : prev.persistedLon,
+  }
+  liveDriverPos.set(driverId, nextPos)
+  if (shouldPersist) {
+    await db.driver.update({ where: { id: driverId }, data: { lat: b.data.lat, lon: b.data.lon, lastSeen: new Date(now) } })
+  }
+  const lastAdm = lastAdminLocEmit.get(driverId) || 0
+  if (now - lastAdm >= 30_000) {
+    lastAdminLocEmit.set(driverId, now)
+    adminEmit('driver.location', { driverId })
+  }
+  let cachedOrders = activeDriverOrders.get(driverId)
+  if (!cachedOrders || now - cachedOrders.at >= 15_000) {
+    const rows = await db.order.findMany({ where: { driverId, status: { in: ['ASSIGNED', 'ON_THE_WAY'] } }, select: { id: true, userId: true } })
+    cachedOrders = { orders: rows, at: now }
+    activeDriverOrders.set(driverId, cachedOrders)
+  }
+  for (const o of cachedOrders.orders) sseUser(o.userId, 'driver.track', { orderId: o.id, lat: b.data.lat, lon: b.data.lon, at: now })
   res.json({ ok: true })
 }))
 app.patch('/driver/orders/:id/status', driverOnly, wrap(async (req, res) => {
@@ -958,6 +1066,7 @@ app.patch('/driver/orders/:id/status', driverOnly, wrap(async (req, res) => {
     return tx.order.findUniqueOrThrow({ where: { id } })
   })
   if (!r) return res.status(409).json({ error: 'WRONG_STATE' })
+  invalidateDriverOrdersCache(d.id)
   emit('order.status', r, { status: r.status })
   if (r.status === 'DELIVERED') scheduleDispatch()
   res.json(noPin(r))
@@ -979,7 +1088,7 @@ app.post('/admin/drivers/:id/account', admin, wrap(async (req, res) => {
 }))
 
 /* ---------- restaurant app ---------- */
-app.use('/merchant/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }))
+app.use('/merchant/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 25 }))
 app.post('/merchant/register', wrap(async (req, res) => {
   const b = z.object({
     cityId: z.number().int(), ownerName: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100),
@@ -1019,7 +1128,9 @@ app.patch('/merchant/me', merchantOnly, wrap(async (req, res) => {
   const b = z.object({ active: z.boolean().optional(), address: z.string().trim().min(3).max(200).optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const m = await myShop(req)
-  res.json(await db.merchant.update({ where: { id: m.id }, data: b.data }))
+  const r = await db.merchant.update({ where: { id: m.id }, data: b.data })
+  invalidateMerchantsCache()
+  res.json(r)
 }))
 app.post('/merchant/items', merchantOnly, wrap(async (req, res) => {
   const b = z.object({ name: z.string().trim().min(1).max(80), priceEtb: z.number().int().min(1).max(1000000) }).safeParse(req.body)
@@ -1050,6 +1161,7 @@ app.patch('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
     if (priceEtb !== undefined && priceEtb !== it.priceEtb) { data.pendingPrice = priceEtb; pending = true }
   }
   await db.menuItem.update({ where: { id: it.id }, data })
+  if (available !== undefined) invalidateMerchantsCache()
   if (pending || !it.approved) adminEmit('menu.pending', {})
   res.json({ ok: true, pending })
 }))
@@ -1057,6 +1169,7 @@ app.delete('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
   const m = await myShop(req)
   const r = await db.menuItem.deleteMany({ where: { id: pid(req), merchantId: m.id } })
   if (r.count === 0) return res.status(404).json({ error: 'NOT_FOUND' })
+  invalidateMerchantsCache()
   res.json({ ok: true })
 }))
 app.get('/merchant/reviews', merchantOnly, wrap(async (req, res) => {
@@ -1113,7 +1226,9 @@ app.get('/admin/merchants', admin, wrap(async (_req, res) => {
 app.post('/admin/merchants/:id/approve', admin, wrap(async (req, res) => {
   const b = z.object({ approved: z.boolean(), zoneId: z.number().int().optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  res.json(await db.merchant.update({ where: { id: pid(req) }, data: { approved: b.data.approved, ...(b.data.zoneId ? { zoneId: b.data.zoneId } : {}) } }))
+  const r = await db.merchant.update({ where: { id: pid(req) }, data: { approved: b.data.approved, ...(b.data.zoneId ? { zoneId: b.data.zoneId } : {}) } })
+  invalidateMerchantsCache()
+  res.json(r)
 }))
 app.post('/admin/merchants/:id/account', admin, wrap(async (req, res) => {
   const b = z.object({ phone, password: z.string().min(6).max(100) }).safeParse(req.body)
@@ -1233,6 +1348,7 @@ app.patch('/admin/settings', admin, wrap(async (req, res) => {
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   for (const [key, value] of Object.entries(b.data)) if (value !== undefined) await db.setting.upsert({ where: { key }, update: { value }, create: { key: key as string, value: value as number } })
+  invalidateFeesCache()
   if (b.data.askDriverFirst === 0) scheduleDispatch()
   res.json(await getFees())
 }))
@@ -1256,6 +1372,7 @@ app.post('/admin/items/:id/decision', admin, wrap(async (req, res) => {
   } else {
     await db.menuItem.update({ where: { id }, data: { pendingName: null, pendingPrice: null } })
   }
+  invalidateMerchantsCache()
   res.json({ ok: true })
 }))
 

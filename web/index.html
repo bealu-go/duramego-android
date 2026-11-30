@@ -583,10 +583,18 @@ function adminOrders(){const av=S.drv.filter(d=>d.status=='AVAILABLE'),st=S.set|
  +`<div class="row" style="margin-bottom:10px"><div><h2 style="margin:0">Orders</h2><div class="mut">${st.autoAccept!==0?'Auto-accept ON':'Manual accept'} · ${st.askDriverFirst!==0?'Ask driver first ON':'Direct auto-assign'}</div></div><span class="row" style="gap:6px"><button onclick="phoneOrderDlg()">+ Record Phone Order</button> <button class="alt" onclick="autoD()">Auto-dispatch all</button></span></div>`
  +`<div class="adm-filter"><input type="search" aria-label="Filter orders" placeholder="Search #id, customer, phone, shop…" value="${esc(S.admOrdQ||'')}" oninput="admOrdersUpdate(this.value)"></div><div class="pills" style="margin-bottom:12px">${filters.map(x=>`<button type="button" class="pill2 ${f===x[0]?'on':''}" onclick="S.admOrdF='${x[0]}';draw()">${x[1]}</button>`).join('')}</div>`
  +`<div class="card tw"><table><thead><tr class="hd"><th>ID<th>Customer<th>Shop<th>Zone<th>Driver<th>Total<th>Age<th>Status<th>Assign<th></tr></thead><tbody id="admOrdTb">${admOrdersRows(all)}</tbody></table></div>`}
-let gw=null,wl=null,lastSent=0,offerTickReload=0;
+let gw=null,wl=null,lastSent=0,lastSentPos=null,offerTickReload=0;
+const gpsMeters=(a,b)=>{const r=Math.PI/180,d1=(b.lat-a.lat)*r,d2=(b.lon-a.lon)*r,x=Math.sin(d1/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
 async function loadDriver(){S.loading=true;try{S.dme=await api('/driver/me');S.dord=await api('/driver/orders');S.doffers=await api('/driver/offers').catch(()=>[]);S.dearn=await api('/driver/earnings');if(!S.tgBot)S.tgBot=await api('/telegram/bot').catch(()=>null);S.loading=false;startGps();draw()}catch(e){S.loading=false;fail(e)}}
 function startGps(){if(gw!==null||!navigator.geolocation||!S.dme||S.dme.status=='OFFLINE')return;
- gw=navigator.geolocation.watchPosition(p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};const n=Date.now();if(n-lastSent>10000){lastSent=n;api('/driver/location',{m:'POST',b:S.pos}).catch(()=>{})}},()=>{}, {enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ gw=navigator.geolocation.watchPosition(p=>{
+  S.pos={lat:p.coords.latitude,lon:p.coords.longitude};
+  if(!S.dme||S.dme.status=='OFFLINE')return;
+  const n=Date.now(),dt=n-lastSent,busy=S.dme.status=='ON_DELIVERY'||(S.dord&&S.dord.length>0);
+  const moved=lastSentPos?gpsMeters(lastSentPos,S.pos):9999;
+  const minGap=busy?(moved>=30?10000:15000):(document.hidden?180000:(moved>=60?20000:45000));
+  if(dt>=minGap){lastSent=n;lastSentPos=S.pos;api('/driver/location',{m:'POST',b:S.pos}).catch(()=>{})}
+ },()=>{}, {enableHighAccuracy:true,maximumAge:10000,timeout:20000});
  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})}catch{}}
 function stopGps(){if(gw!==null){navigator.geolocation.clearWatch(gw);gw=null}if(wl){wl.release().catch(()=>{});wl=null}}
 const maps=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${la},${lo}`;
@@ -601,7 +609,7 @@ function driverOrdersView(){const d=S.dme;if(!d)return `<p>${S.loading?'Loading�
  return `<div class="card"><div class="row"><div><h2>${esc(d.name)}</h2><div class="mut">${esc(d.vehicle)} · ${esc(d.zone.name)}</div></div><button class="${on?'alt':''}" ${d.status=='ON_DELIVERY'?'disabled':''} onclick="goOnline(${on?0:1})">${on?'Go offline':'Go online'}</button></div><p class="mut">${on?'You are online. New orders ask you here first before assigning.':'You are offline. You will not get new orders.'}</p></div>`
  +offers.map(offerCardHtml).join('')
  +(S.dord.map(o=>`<div class="card"><div class="row"><b>#${o.id} ${esc(o.merchant.name)}</b><span class="pill">${LBL[o.status]}</span></div><div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="row" style="margin:8px 0"><span>Customer: ${esc(o.user.name)}</span><a class="btn" href="tel:${esc(o.user.phone)}">Call ${esc(o.user.phone)}</a></div><div><b>Collect ${etb(o.total)}</b> <span class="mut">(cash on delivery)</span></div>${o.deliveryNote?`<div class="card" style="background:var(--note-bg);margin:8px 0">${ico('note',15,'si')}${esc(o.deliveryNote)}</div>`:''}<p><a class="btn" target="_blank" rel="noopener" href="${maps(o.merchant.lat,o.merchant.lon)}">Go to shop</a> <a class="btn" target="_blank" rel="noopener" href="${maps(o.custLat,o.custLon)}">Go to customer</a></p><button style="width:100%" onclick="dStatus(${o.id},'${o.status=='ASSIGNED'?'ON_THE_WAY':'DELIVERED'}')">${o.status=='ASSIGNED'?'Picked up':'Delivered'}</button></div>`).join('')||(offers.length?'':'<div class="card">No active deliveries right now. Your phone will buzz when a request arrives.</div>'))}
-const goOnline=on=>act(async()=>{await api('/driver/status',{m:'POST',b:{status:on?'AVAILABLE':'OFFLINE'}});if(!on)stopGps()});
+const goOnline=on=>act(async()=>{await api('/driver/status',{m:'POST',b:{status:on?'AVAILABLE':'OFFLINE'}});if(!on)stopGps();else{lastSent=0;if(S.pos){lastSent=Date.now();lastSentPos=S.pos;api('/driver/location',{m:'POST',b:S.pos}).catch(()=>{})}}});
 const dOffer=(id,what)=>act(async()=>{await api(`/driver/offers/${id}/${what}`,{m:'POST'});return what=='accept'?'Delivery accepted':'Request passed to next rider'});
 const dStatus=(id,s)=>act(()=>api(`/driver/orders/${id}/status`,{m:'PATCH',b:{status:s}}));
 setInterval(()=>{
@@ -702,7 +710,8 @@ const saveShopCfg=id=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{zoneId:
 const mApprove=(id,a)=>act(()=>api(`/admin/merchants/${id}/approve`,{m:'POST',b:{approved:!!a,zoneId:+$('#z'+id).value}}));
 const admActive=(id,on)=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{active:!!on}}));
 function setShopLogin(id){loginDlg('mer',id)}
-setInterval(()=>{if(S.gate=='ok'&&S.user&&S.user.role=='MERCHANT'&&!editing())load()},20000);
+let merPollAt=0;
+setInterval(()=>{if(S.gate!='ok'||!S.user||S.user.role!='MERCHANT'||editing()||document.hidden)return;const n=Date.now(),gap=(typeof es!=='undefined'&&es&&es.readyState===1)?60000:20000;if(n-merPollAt>=gap){merPollAt=n;load()}},20000);
 const ICO=l=>`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2589FF"/><text x="8" y="11.5" font-size="9" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700">${l}</text></svg>`;
 const PAYBOX=`<div style="margin:10px 0"><div class="mut" style="margin-bottom:6px">Payment</div><div class="row" style="justify-content:flex-start"><span class="pm on">${ICO('$')} Cash on delivery</span><button type="button" class="pm off" onclick="toast('Telebirr is coming soon. Please pay cash on delivery.')">${ICO('T')} Telebirr \u00b7 Coming soon</button><button type="button" class="pm off" onclick="toast('CBE Birr is coming soon. Please pay cash on delivery.')">${ICO('C')} CBE Birr \u00b7 Coming soon</button></div></div>`;
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);const dur=Math.max(2500,m.length*60);setTimeout(()=>{if(e.parentNode){e.classList.add('out');setTimeout(()=>e.remove(),260)}},dur)}
