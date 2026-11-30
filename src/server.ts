@@ -10,7 +10,7 @@ import path from 'path'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
-import { initDatabase } from './mock-db'
+import { fallbackToMockDatabase, initDatabase, isMockDatabase } from './mock-db'
 import { adminCanMove, avgStars, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MIN_STARTING_FEE, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
 import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
@@ -56,6 +56,13 @@ app.use((req, res, next) => {
 })
 // Light check for the free pinger: it does NOT touch the database, so Neon can sleep and keep its free compute hours.
 app.get('/ping', (_req, res) => res.json({ ok: true }))
+let dbReadyPromise: Promise<void> | null = null
+app.use(async (_req, _res, next) => {
+  if (dbReadyPromise) {
+    await Promise.race([dbReadyPromise, new Promise((r) => setTimeout(r, 8000))]).catch(() => {})
+  }
+  next()
+})
 app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }))
 app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 12 })) // protects Telegram OTP rate
 
@@ -1880,12 +1887,22 @@ async function ensureExtraCatalog() {
   }
 }
 
+const isAiStudioPreview = Boolean(process.env.APPLET_ID || process.env.CONTROL_PLANE_API_DIR)
+
 async function ensureDurameDatabase() {
-  if (!process.env.DATABASE_URL) {
+  if (isMockDatabase() || !process.env.DATABASE_URL) {
     await ensureExtraCatalog()
     return
   }
   try {
+    if (isAiStudioPreview) {
+      await Promise.race([
+        db.$queryRaw`SELECT 1`,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('DB_CONNECT_TIMEOUT')), 5000)),
+      ])
+    } else {
+      await db.$queryRaw`SELECT 1`
+    }
     try {
       await Promise.all([
         db.setting.findMany(),
@@ -2018,13 +2035,17 @@ async function ensureDurameDatabase() {
     log('info', 'postgres_bootstrapped', { city: city.name })
   } catch (e) {
     log('error', 'postgres_bootstrap_failed', { err: String(e) })
+    if (isAiStudioPreview) {
+      fallbackToMockDatabase('DATABASE_URL connection/auth failed in AI Studio preview (update or remove DATABASE_URL in AI Studio Secrets)')
+      await ensureExtraCatalog()
+    }
   }
 }
 
 const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`DURAMEGO API on :${port}`)
-  void ensureDurameDatabase()
+  dbReadyPromise = ensureDurameDatabase()
   void initTelegramLive()
 })
 const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }

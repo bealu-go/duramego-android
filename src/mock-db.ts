@@ -517,15 +517,68 @@ export function createMockPrisma() {
   return client as unknown as PrismaClient
 }
 
+function normalizeDatabaseUrl(raw: string): string {
+  let s = raw.trim()
+  if (/^psql\s+/i.test(s)) s = s.replace(/^psql\s+/i, '').trim()
+  s = s.replace(/^['"]|['"]$/g, '').trim()
+  const m = s.match(/^(postgres(?:ql)?:\/\/)(.+)@([^@/?#]+(?:[/?#].*)?)$/i)
+  if (m) {
+    const [, proto, creds, hostAndRest] = m
+    const colon = creds.indexOf(':')
+    if (colon > 0) {
+      const user = creds.slice(0, colon)
+      const passRaw = creds.slice(colon + 1)
+      let decoded = passRaw
+      try { decoded = decodeURIComponent(passRaw) } catch { /* keep raw */ }
+      s = `${proto}${user}:${encodeURIComponent(decoded)}@${hostAndRest}`
+    }
+  }
+  return s
+}
+
+const dbHolder: { client: PrismaClient | null; isMock: boolean } = { client: null, isMock: false }
+
+export function isMockDatabase(): boolean {
+  return dbHolder.isMock
+}
+
+export function fallbackToMockDatabase(reason: string): void {
+  const prev = dbHolder.client
+  if (prev && !dbHolder.isMock) {
+    prev.$disconnect().catch(() => {})
+  }
+  dbHolder.client = createMockPrisma()
+  dbHolder.isMock = true
+  console.warn(`[AI Studio] ${reason} — using in-memory mock database seeded for Durame`)
+}
+
 export function initDatabase(): PrismaClient {
   if (!process.env.DATABASE_URL) {
+    dbHolder.client = createMockPrisma()
+    dbHolder.isMock = true
     console.warn('[AI Studio] DATABASE_URL not set — using in-memory mock database seeded for Durame')
-    return createMockPrisma()
+  } else {
+    const normalized = normalizeDatabaseUrl(process.env.DATABASE_URL)
+    process.env.DATABASE_URL = normalized
+    try {
+      new URL(normalized)
+    } catch {
+      console.error('[AI Studio] DATABASE_URL is not a valid URL (check port number, quotes, or special characters in password)')
+    }
+    try {
+      dbHolder.client = new PrismaClient()
+      dbHolder.isMock = false
+    } catch (err) {
+      dbHolder.client = createMockPrisma()
+      dbHolder.isMock = true
+      console.warn('[AI Studio] PrismaClient failed to initialize — using in-memory mock database', err)
+    }
   }
-  try {
-    return new PrismaClient()
-  } catch (err) {
-    console.warn('[AI Studio] PrismaClient failed to initialize — using in-memory mock database', err)
-    return createMockPrisma()
-  }
+  return new Proxy({} as PrismaClient, {
+    get(_target, prop) {
+      const target = dbHolder.client as any
+      const val = target?.[prop]
+      return typeof val === 'function' ? val.bind(target) : val
+    },
+  })
 }
