@@ -100,13 +100,21 @@ const VAPID_PUB = process.env.VAPID_PUBLIC_KEY
 const VAPID_PRIV = process.env.VAPID_PRIVATE_KEY
 const PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
 if (PUSH_ON) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', VAPID_PUB as string, VAPID_PRIV as string)
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
-let BOT_NAME = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '') || undefined
-const SMS_KEY = process.env.TEXTBEE_API_KEY // TextBee: your own Android phone sends the SMS
-const SMS_DEVICE = process.env.TEXTBEE_DEVICE_ID // optional
-const AFRO_KEY = process.env.AFROMESSAGE_API_KEY // AfroMessage (Ethiopian SMS service). If set, it is used instead of TextBee.
-const AFRO_SENDER = process.env.AFROMESSAGE_SENDER // optional: approved sender name
-const AFRO_FROM = process.env.AFROMESSAGE_IDENTIFIER // optional: identifier id
+const cleanEnv = (v?: string) => {
+  const s = String(v ?? '').trim().replace(/^['"]|['"]$/g, '').trim()
+  return !s || s === 'undefined' || s === 'null' ? undefined : s
+}
+const cleanToken = (v?: string) => {
+  const s = cleanEnv(v)
+  return s ? s.replace(/^Bearer\s+/i, '').replace(/\s+/g, '') : undefined
+}
+const BOT_TOKEN = cleanToken(process.env.TELEGRAM_BOT_TOKEN)
+let BOT_NAME = cleanEnv(process.env.TELEGRAM_BOT_USERNAME)?.replace(/^@/, '') || undefined
+const SMS_KEY = cleanToken(process.env.TEXTBEE_API_KEY) // TextBee: your own Android phone sends the SMS
+const SMS_DEVICE = cleanEnv(process.env.TEXTBEE_DEVICE_ID) // optional
+const AFRO_KEY = cleanToken(process.env.AFROMESSAGE_API_KEY) // AfroMessage (Ethiopian SMS service). If set, it is used instead of TextBee.
+const AFRO_SENDER = cleanEnv(process.env.AFROMESSAGE_SENDER) // optional: approved sender name
+const AFRO_FROM = cleanEnv(process.env.AFROMESSAGE_IDENTIFIER) // optional: identifier id
 const SMS_ON = !!(AFRO_KEY || SMS_KEY)
 const SMS_DAILY_LIMIT = Number(process.env.SMS_DAILY_LIMIT) || 100
 const STATUS_MSG: Record<string, { en: string; am: string }> = {
@@ -1220,30 +1228,92 @@ const intlPhone = (p: string) => {
   if (/^[79]\d{8}$/.test(t)) return '+251' + t
   return t.startsWith('+') ? t : '+' + t
 }
+const smsDiag: {
+  provider: 'afromessage' | 'textbee' | 'none'
+  lastAttemptAt: string | null
+  lastOkAt: string | null
+  lastError: string | null
+} = {
+  provider: AFRO_KEY ? 'afromessage' : SMS_KEY ? 'textbee' : 'none',
+  lastAttemptAt: null,
+  lastOkAt: null,
+  lastError: null,
+}
+const afroPost = async (payload: Record<string, string>) => {
+  const r = await fetch('https://api.afromessage.com/api/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AFRO_KEY}` },
+    body: JSON.stringify(payload),
+  })
+  const txt = await r.text().catch(() => '')
+  let ok = r.ok
+  let msg = txt.slice(0, 260)
+  try {
+    const j = JSON.parse(txt)
+    if (j && j.acknowledge) ok = ok && String(j.acknowledge).toLowerCase() === 'success'
+    if (j?.response?.message) msg = String(j.response.message)
+    else if (Array.isArray(j?.response?.errors)) msg = j.response.errors.join('; ')
+    else if (Array.isArray(j?.response)) msg = j.response.join('; ')
+    else if (typeof j?.response === 'string') msg = j.response
+    else if (j?.message) msg = String(j.message)
+  } catch { /* keep raw status text */ }
+  return { ok, status: r.status, msg }
+}
 const sendSms = async (to: string, message: string) => {
+  smsDiag.lastAttemptAt = new Date().toISOString()
+  const dest = intlPhone(to)
   if (AFRO_KEY) {
     try {
-      const r = await fetch('https://api.afromessage.com/api/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AFRO_KEY}` },
-        body: JSON.stringify({ to: intlPhone(to), message, ...(AFRO_FROM ? { from: AFRO_FROM } : {}), ...(AFRO_SENDER ? { sender: AFRO_SENDER } : {}) }),
-      })
-      const txt = await r.text().catch(() => '')
-      let ok = r.ok
-      try { const j = JSON.parse(txt); if (j && j.acknowledge) ok = ok && String(j.acknowledge).toLowerCase() === 'success' } catch { /* keep HTTP result */ }
-      if (!ok) console.error('AfroMessage SMS failed', r.status, txt.slice(0, 300))
-      return ok
-    } catch (e) { console.error('AfroMessage SMS error', e); return false }
+      const attempts: Array<{ label: string; body: Record<string, string> }> = []
+      if (AFRO_FROM && AFRO_SENDER) attempts.push({ label: 'from+sender', body: { to: dest, message, from: AFRO_FROM, sender: AFRO_SENDER } })
+      if (AFRO_FROM) attempts.push({ label: 'from', body: { to: dest, message, from: AFRO_FROM } })
+      else if (AFRO_SENDER) attempts.push({ label: 'sender', body: { to: dest, message, sender: AFRO_SENDER } })
+      attempts.push({ label: 'default', body: { to: dest, message } })
+
+      let lastErr = 'AfroMessage request failed'
+      for (const att of attempts) {
+        const res = await afroPost(att.body)
+        if (res.ok) {
+          smsDiag.lastOkAt = new Date().toISOString()
+          smsDiag.lastError = null
+          return true
+        }
+        lastErr = `HTTP ${res.status} (${att.label}): ${res.msg || 'error'}`
+        console.error('AfroMessage SMS failed', att.label, res.status, res.msg)
+        if (res.status === 401 || res.status === 403) break // bad token won't succeed on fallback payload
+      }
+      smsDiag.lastError = lastErr.slice(0, 260)
+      return false
+    } catch (e: any) {
+      smsDiag.lastError = String(e?.message || e).slice(0, 260)
+      console.error('AfroMessage SMS error', e)
+      return false
+    }
+  }
+  if (!SMS_KEY) {
+    smsDiag.lastError = 'No SMS provider key configured'
+    return false
   }
   try {
     const r = await fetch('https://api.textbee.dev/api/v1/gateway/send-sms', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': SMS_KEY as string },
-      body: JSON.stringify({ recipients: [intlPhone(to)], message, ...(SMS_DEVICE ? { deviceId: SMS_DEVICE } : {}) }),
+      headers: { 'Content-Type': 'application/json', 'x-api-key': SMS_KEY },
+      body: JSON.stringify({ recipients: [dest], message, ...(SMS_DEVICE ? { deviceId: SMS_DEVICE } : {}) }),
     })
-    if (!r.ok) console.error('SMS failed', r.status, (await r.text().catch(() => '')).slice(0, 200))
-    return r.ok
-  } catch (e) { console.error('SMS error', e); return false }
+    if (!r.ok) {
+      const txt = (await r.text().catch(() => '')).slice(0, 220)
+      smsDiag.lastError = `TextBee HTTP ${r.status}: ${txt}`
+      console.error('SMS failed', r.status, txt)
+      return false
+    }
+    smsDiag.lastOkAt = new Date().toISOString()
+    smsDiag.lastError = null
+    return true
+  } catch (e: any) {
+    smsDiag.lastError = String(e?.message || e).slice(0, 260)
+    console.error('SMS error', e)
+    return false
+  }
 }
 const resendState = new Map<number, { n: number; at: number }>()
 const tgJson = async (method: string, body?: object, signal?: AbortSignal): Promise<{ ok: boolean; result?: any; error_code?: number; description?: string } | null> => {
@@ -1296,13 +1366,13 @@ app.post('/auth/otp/request', wrap(async (req, res) => {
   if ((await db.otpRequest.count({ where: { createdAt: { gt: new Date(Date.now() - 86400 * 1000) } } })) >= SMS_DAILY_LIMIT) return res.status(429).json({ error: 'TOO_MANY' })
   const row = await db.otpRequest.create({ data: { phone: b.data.phone, purpose: b.data.purpose, linkToken: crypto.randomBytes(12).toString('base64url'), expiresAt: new Date(Date.now() + 15 * 60000) } })
   if (SMS_ON) {
-    if (b.data.purpose === 'reset' && !user) return res.status(201).json({ requestId: row.id, sent: true }) // no SMS for unknown numbers
-    if (!(await issueSmsCode(row, b.data.phone))) return res.status(502).json({ error: 'SMS_FAILED' })
-    return res.status(201).json({ requestId: row.id, sent: true })
+    if (b.data.purpose === 'reset' && !user) return res.status(201).json({ requestId: row.id, sent: true, channel: 'sms' }) // no SMS for unknown numbers
+    if (await issueSmsCode(row, b.data.phone)) return res.status(201).json({ requestId: row.id, sent: true, channel: 'sms' })
+    if (!TG_ON) return res.status(502).json({ error: 'SMS_FAILED' })
   }
-  const link =await db.telegramLink.findUnique({ where: { phone: b.data.phone } })
-  if (link && (b.data.purpose === 'signup' || user)) { await issueCode(row, link.chatId); return res.status(201).json({ requestId: row.id, sent: true }) }
-  res.status(201).json({ requestId: row.id, sent: false, linkUrl: "https://t.me/" + BOT_NAME + "?start=" + row.linkToken })
+  const link = await db.telegramLink.findUnique({ where: { phone: b.data.phone } })
+  if (link && (b.data.purpose === 'signup' || user)) { await issueCode(row, link.chatId); return res.status(201).json({ requestId: row.id, sent: true, channel: 'telegram' }) }
+  res.status(201).json({ requestId: row.id, sent: false, channel: 'telegram', linkUrl: "https://t.me/" + BOT_NAME + "?start=" + row.linkToken })
 }))
 const botDeps: BotDeps = {
   db,
@@ -1356,7 +1426,10 @@ async function processTelegramUpdate(update: any) {
       await tg('answerCallbackQuery', { callback_query_id: cbq.id })
       const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || ''), contactName })
       await sendBotReply(chatId, reply)
-    } catch {}
+    } catch (e: any) {
+      tgLastError = String(e?.message || e)
+      log('error', 'telegram_callback_failed', { err: tgLastError })
+    }
     return
   }
   const m = update?.message
@@ -1418,7 +1491,10 @@ async function processTelegramUpdate(update: any) {
       const reply = await handleBotInput(botDeps, { chatId, text: m.text, contactName: senderName })
       await sendBotReply(chatId, reply)
     }
-  } catch {}
+  } catch (e: any) {
+    tgLastError = String(e?.message || e)
+    log('error', 'telegram_message_failed', { err: tgLastError })
+  }
 }
 
 type TgTransport = 'off' | 'polling' | 'webhook'
@@ -1463,10 +1539,18 @@ function startTelegramPolling() {
         if (!res.ok) {
           tgLastError = res.description || `HTTP ${res.error_code || 'error'}`
           if (res.error_code === 409) {
-            log('warn', 'telegram_polling_conflict', { err: tgLastError })
-            tgPollActive = false
-            tgTransport = 'webhook'
-            break
+            const wh = await tgJson('getWebhookInfo', undefined, ac.signal)
+            const activeWebhook = wh?.ok && typeof wh.result?.url === 'string' && wh.result.url.trim()
+            if (activeWebhook) {
+              log('warn', 'telegram_polling_yielded_to_webhook', { url: activeWebhook })
+              tgWebhookUrl = activeWebhook
+              tgPollActive = false
+              tgTransport = 'webhook'
+              break
+            }
+            log('warn', 'telegram_polling_transient_409_retry', { err: tgLastError })
+            await new Promise((r) => setTimeout(r, 6000))
+            continue
           }
           await new Promise((r) => setTimeout(r, backoffMs))
           backoffMs = Math.min(30000, backoffMs * 2)
@@ -1525,7 +1609,7 @@ async function initTelegramLive() {
 }
 
 app.post('/telegram/webhook', wrap(async (req, res) => {
-  if (!TG_ON || !verifySecretHeader(process.env.TELEGRAM_WEBHOOK_SECRET, req.headers['x-telegram-bot-api-secret-token'])) return res.sendStatus(403)
+  if (!TG_ON || !verifySecretHeader(cleanEnv(process.env.TELEGRAM_WEBHOOK_SECRET), req.headers['x-telegram-bot-api-secret-token'])) return res.sendStatus(403)
   res.sendStatus(200)
   void processTelegramUpdate(req.body)
 }))
@@ -1590,7 +1674,7 @@ app.get('/admin/telegram', admin, wrap(async (_req, res) => {
     configured: TG_ON,
     botUsername: BOT_NAME || null,
     botTokenSet: !!BOT_TOKEN,
-    webhookSecretSet: !!process.env.TELEGRAM_WEBHOOK_SECRET,
+    webhookSecretSet: !!cleanEnv(process.env.TELEGRAM_WEBHOOK_SECRET),
     transportMode: tgTransport,
     webhookUrl: tgWebhookUrl,
     lastError: tgLastError,
@@ -1601,8 +1685,29 @@ app.get('/admin/telegram', admin, wrap(async (_req, res) => {
       createdAt: l.createdAt,
     })),
     commands: BOT_COMMANDS,
+    sms: {
+      configured: SMS_ON,
+      provider: smsDiag.provider,
+      hasFrom: !!AFRO_FROM,
+      hasSender: !!AFRO_SENDER,
+      lastAttemptAt: smsDiag.lastAttemptAt,
+      lastOkAt: smsDiag.lastOkAt,
+      lastError: smsDiag.lastError,
+    },
   })
 }))
+
+app.get('/admin/sms', admin, (_req, res) => {
+  res.json({
+    configured: SMS_ON,
+    provider: smsDiag.provider,
+    hasFrom: !!AFRO_FROM,
+    hasSender: !!AFRO_SENDER,
+    lastAttemptAt: smsDiag.lastAttemptAt,
+    lastOkAt: smsDiag.lastOkAt,
+    lastError: smsDiag.lastError,
+  })
+})
 
 app.post('/admin/telegram/polling', admin, wrap(async (_req, res) => {
   if (!BOT_TOKEN) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
@@ -1618,9 +1723,10 @@ app.post('/admin/telegram/set-webhook', admin, wrap(async (req, res) => {
   if (!b.success || !isValidWebhookUrl(b.data.webhookUrl)) return res.status(400).json({ error: 'INVALID' })
   if (!TG_ON) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
   stopTelegramPolling()
+  const whSecret = cleanEnv(process.env.TELEGRAM_WEBHOOK_SECRET)
   const ok = await tg('setWebhook', {
     url: b.data.webhookUrl,
-    ...(process.env.TELEGRAM_WEBHOOK_SECRET ? { secret_token: process.env.TELEGRAM_WEBHOOK_SECRET } : {}),
+    ...(whSecret ? { secret_token: whSecret } : {}),
     allowed_updates: ['message', 'callback_query'],
   })
   if (!ok) return res.status(502).json({ error: 'TELEGRAM_API_FAILED' })
@@ -1637,6 +1743,10 @@ app.post('/auth/otp/resend', wrap(async (req, res) => {
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const row = await db.otpRequest.findUnique({ where: { id: b.data.requestId } })
   if (!row || row.usedAt || row.expiresAt < new Date()) return res.status(400).json({ error: 'BAD_CODE' })
+  if (row.chatId) {
+    await issueCode(row, row.chatId)
+    return res.json({ ok: true })
+  }
   if (SMS_ON) {
     const now = Date.now()
     const st = resendState.get(row.id) ?? { n: 0, at: 0 }
@@ -1644,12 +1754,12 @@ app.post('/auth/otp/resend', wrap(async (req, res) => {
     if (resendState.size > 5000) resendState.clear()
     resendState.set(row.id, { n: st.n + 1, at: now })
     const u = row.purpose === 'reset' ? await db.user.findUnique({ where: { phone: row.phone } }) : true
-    if (u && !(await issueSmsCode(row, row.phone))) return res.status(502).json({ error: 'SMS_FAILED' })
-    return res.json({ ok: true })
+    if (!u) return res.json({ ok: true })
+    if (await issueSmsCode(row, row.phone)) return res.json({ ok: true })
+    if (!TG_ON) return res.status(502).json({ error: 'SMS_FAILED' })
+    return res.status(409).json({ error: 'OPEN_TELEGRAM_FIRST' })
   }
-  if (!row.chatId) return res.status(409).json({ error: 'OPEN_TELEGRAM_FIRST' })
-  await issueCode(row, row.chatId)
-  res.json({ ok: true })
+  return res.status(409).json({ error: 'OPEN_TELEGRAM_FIRST' })
 }))
 app.post('/auth/reset', wrap(async (req, res) => {
   if (!isOtpOn()) return res.status(400).json({ error: 'OTP_OFF' })

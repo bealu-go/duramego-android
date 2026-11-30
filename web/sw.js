@@ -1,8 +1,21 @@
 // Keeps the app shell available even with a weak connection. Orders and data always go to the live server.
 // Self-updating: the cache name never changes and pages are always fetched fresh when online,
 // so you do NOT need to raise a version number when you upload new files.
-const CACHE = 'go-shell';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'go-shell-v2';
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-512-maskable.png',
+  './badge-96.png',
+  './guest.js',
+  './phase1.js',
+  './phase2.js',
+  './phase3.js',
+  './glass.js'
+];
 const ASSETS = [
   '/assets/images/kambata_kitchen_cover_1795984281292.jpg',
   '/assets/images/durame_burger_cover_1795984282196.jpg',
@@ -22,10 +35,17 @@ const ASSETS = [
   '/assets/images/item_construction_tools_1796000105783.jpg',
   '/assets/images/item_electronics_gift_1795987436683.jpg'
 ];
+const canCache = (req, res) => {
+  if (!res || !res.ok || res.redirected || res.type === 'opaqueredirect') return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (req.url.endsWith('.js') && ct.includes('text/html')) return false;
+  return true;
+};
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then((c) =>
-      c.addAll(SHELL).catch(() => {}).then(() => Promise.all(ASSETS.map((a) => c.add(a).catch(() => {}))))
+      Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))
+        .then(() => Promise.all(ASSETS.map((a) => c.add(a).catch(() => {}))))
     ).then(() => self.skipWaiting())
   );
 });
@@ -34,19 +54,34 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== self.location.origin) return; // never touch the API or live updates
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
   if (u.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(e.request).then((m) => m || fetch(e.request).then((r) => {
-        if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+        if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return r;
       }))
     );
     return;
   }
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-store' })
+        .then((r) => {
+          if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
+          return r;
+        })
+        .catch(() => caches.match('./index.html').then((m) => m || caches.match('./')))
+    );
+    return;
+  }
   e.respondWith(
-    fetch(e.request, { cache: 'no-store' }).then((r) => { if (r && r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
-      .catch(() => caches.match(e.request).then((m) => m || caches.match('./index.html')))
+    fetch(e.request, { cache: 'no-store' })
+      .then((r) => {
+        if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+        return r;
+      })
+      .catch(() => caches.match(e.request))
   );
 });
 
