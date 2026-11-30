@@ -9,90 +9,110 @@
 <meta name="apple-mobile-web-app-title" content="GO">
 <meta name="description" content="GO DELIVERY - Local food, grocery, construction material, and retail delivery in Durame.">
 <title>DURAMEGO – connected app</title>
-<script>(function(){try{var t=localStorage.getItem('dmTheme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='light'?'#FFFFFF':'#080D18'}}catch(e){}})()</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<script>(function(){try{var t=localStorage.getItem('dmTheme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='light'?'#F4F7FB':'#080D18'}}catch(e){}})()</script>
 <style>
-:root{--g:#2589FF;--gd:#174EA6;--l:#8CC8FF;--bg:#080D18;--card:#101B30;--surf:#16253F;--surf2:#22365A;--ink:#EAF1FC;--line:#22324F;--mut:#93A6C5;--r:#EAF1FC;--rt:#8CC8FF;--s:#174EA6;--ok:#22C55E;--warn:#F5B942;--bad:#EF4444;--inp-bg:#080D18;--brand-ink:#8CC8FF;--pill-bg:#8CC8FF;--pill-ink:#14213D;--warn-bg:rgba(239,68,68,.16);--warn-ink:#FF8A8A;--toast-bg:#8CC8FF;--toast-ink:#080D18;--tag-bg:rgba(8,13,24,.82);--tag-ink:#8CC8FF;--dlg-bg:rgba(2,6,14,.72);--wk-bg:rgba(8,13,24,.72);--offer-bg:linear-gradient(135deg,rgba(37,137,255,.15),rgba(16,27,48,.96));--note-bg:rgba(245,185,66,.14);--tint-bg:rgba(37,137,255,.12);--card-sh:none;--rc-sh:0 6px 20px rgba(0,0,0,.35);--search-sh:0 6px 20px rgba(0,0,0,.30);--top-sh:none;--star-off:#5B6B86;color-scheme:dark}
-html[data-theme="light"]{--g:#1971E5;--gd:#1254B5;--l:#D6E8FF;--bg:#F4F7FB;--card:#FFFFFF;--surf:#EAF0F7;--surf2:#DCE6F3;--ink:#0F172A;--line:#DCE4F0;--mut:#52637D;--r:#0F172A;--rt:#174EA6;--s:#C4D7F5;--ok:#16A34A;--warn:#D97706;--bad:#DC2626;--inp-bg:#FFFFFF;--brand-ink:#174EA6;--pill-bg:#DBEAFE;--pill-ink:#1E40AF;--warn-bg:#FEE2E2;--warn-ink:#B91C1C;--toast-bg:#0F172A;--toast-ink:#FFFFFF;--tag-bg:rgba(255,255,255,.94);--tag-ink:#174EA6;--dlg-bg:rgba(15,23,42,.48);--wk-bg:rgba(244,247,251,.78);--offer-bg:linear-gradient(135deg,rgba(25,113,229,.08),rgba(255,255,255,.98));--note-bg:#FEF3C7;--tint-bg:rgba(25,113,229,.08);--card-sh:0 1px 3px rgba(15,23,42,.06);--rc-sh:0 6px 18px rgba(15,23,42,.08);--search-sh:0 4px 14px rgba(15,23,42,.06);--top-sh:0 1px 3px rgba(15,23,42,.05);--star-off:#CBD5E1;color-scheme:light}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:hidden;transition:background-color .2s ease,color .2s ease}
-.top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 12px;min-height:54px;background:var(--g);color:#fff;position:sticky;top:0;z-index:5}
-#brand{font-weight:800;font-size:clamp(15px,4vw,18px);display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#brand img{width:28px;height:28px;border-radius:8px;flex:none}
-main{max-width:1000px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px))}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-button{border:0;border-radius:10px;padding:8px 14px;background:var(--g);color:#fff;font:inherit;font-weight:700;cursor:pointer}button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--g);outline-offset:2px}
-input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;max-width:100%}
+:root{--g:#2589FF;--gd:#174EA6;--l:#8CC8FF;--bg:#080D18;--card:#101B30;--surf:#16253F;--surf2:#22365A;--ink:#EAF1FC;--line:rgba(140,200,255,.14);--mut:#93A6C5;--r:#EAF1FC;--rt:#8CC8FF;--s:#174EA6;--ok:#22C55E;--warn:#F5B942;--bad:#EF4444;--inp-bg:rgba(8,13,24,.72);--brand-ink:#8CC8FF;--pill-bg:#8CC8FF;--pill-ink:#14213D;--warn-bg:rgba(239,68,68,.16);--warn-ink:#FF8A8A;--toast-bg:#8CC8FF;--toast-ink:#080D18;--tag-bg:rgba(8,13,24,.78);--tag-ink:#EAF1FC;--dlg-bg:rgba(2,6,14,.68);--wk-bg:rgba(8,13,24,.72);--offer-bg:linear-gradient(135deg,rgba(37,137,255,.16),rgba(16,27,48,.88));--note-bg:rgba(245,185,66,.14);--tint-bg:rgba(37,137,255,.12);--card-sh:0 10px 30px rgba(2,6,18,.34),inset 0 1px 0 rgba(255,255,255,.07);--rc-sh:0 12px 28px rgba(2,6,18,.38);--search-sh:0 8px 24px rgba(2,6,18,.30);--top-sh:0 4px 20px rgba(2,6,18,.28);--star-off:#5B6B86;--ease:cubic-bezier(.16,1,.3,1);--font-disp:'Plus Jakarta Sans','DM Sans',system-ui,-apple-system,sans-serif;--font-body:'DM Sans',system-ui,-apple-system,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+html[data-theme="light"]{--g:#1971E5;--gd:#1254B5;--l:#D6E8FF;--bg:#F4F7FB;--card:#FFFFFF;--surf:#EAF0F7;--surf2:#DCE6F3;--ink:#0F172A;--line:rgba(15,23,42,.09);--mut:#475569;--r:#0F172A;--rt:#174EA6;--s:#C4D7F5;--ok:#16A34A;--warn:#D97706;--bad:#DC2626;--inp-bg:rgba(255,255,255,.88);--brand-ink:#174EA6;--pill-bg:#DBEAFE;--pill-ink:#1E40AF;--warn-bg:#FEE2E2;--warn-ink:#B91C1C;--toast-bg:#0F172A;--toast-ink:#FFFFFF;--tag-bg:rgba(255,255,255,.92);--tag-ink:#0F172A;--dlg-bg:rgba(15,23,42,.44);--wk-bg:rgba(244,247,251,.78);--offer-bg:linear-gradient(135deg,rgba(25,113,229,.08),rgba(255,255,255,.94));--note-bg:#FEF3C7;--tint-bg:rgba(25,113,229,.08);--card-sh:0 10px 28px rgba(15,23,42,.07),inset 0 1px 0 rgba(255,255,255,.92);--rc-sh:0 10px 26px rgba(15,23,42,.08);--search-sh:0 6px 20px rgba(15,23,42,.06);--top-sh:0 4px 18px rgba(15,23,42,.05);--star-off:#CBD5E1;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent;scroll-behavior:smooth;overscroll-behavior-y:contain}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font-body);overflow-x:hidden;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;transition:background-color .22s var(--ease),color .22s var(--ease)}
+.top{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 14px;min-height:52px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:var(--top-sh);position:sticky;top:0;z-index:20}
+.top-left{display:flex;align-items:center;gap:10px;min-width:0}
+#brand{font-family:var(--font-disp);font-weight:800;font-size:clamp(15px,3.8vw,18px);letter-spacing:-.01em;color:var(--brand-ink);display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#brand img{width:28px;height:28px;border-radius:8px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+main{max-width:1080px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--card-sh)}
+button{border:0;border-radius:12px;padding:10px 16px;min-height:40px;background:var(--g);color:#fff;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:transform .16s var(--ease),background-color .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease,filter .2s ease}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.48;cursor:default}
+button:active:not(:disabled){transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.search:focus-visible,a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+input,select,textarea{font:inherit;padding:10px 13px;min-height:42px;border:1px solid var(--line);border-radius:12px;max-width:100%;background:var(--inp-bg);color:var(--ink);transition:border-color .2s ease,box-shadow .2s ease}
+input:focus,select:focus,textarea:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(37,137,255,.16);outline:none}
+input::placeholder,textarea::placeholder{color:var(--mut)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.mut{color:var(--mut);font-size:13px}
-.pill{background:var(--pill-bg);color:var(--pill-ink);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}.pill.w{background:var(--warn-bg);color:var(--warn-ink)}.err{color:var(--bad);font-weight:700;min-height:1.4em}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
-.box{max-width:420px;margin:30px auto;text-align:center}.box input[type=text],.box input[type=tel],.box input[type=password]{width:100%;margin:4px 0}.box button{width:100%;margin:4px 0}
+.pill{background:var(--pill-bg);color:var(--pill-ink);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.pill.w{background:var(--warn-bg);color:var(--warn-ink)}.err{color:var(--bad);font-weight:700;min-height:1.4em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;font-variant-numeric:tabular-nums}th{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.01em}
+.box{max-width:430px;margin:24px auto;text-align:center}.box input[type=text],.box input[type=tel],.box input[type=password]{width:100%;margin:5px 0}.box button{width:100%;margin:5px 0}
 .steps{display:flex;gap:4px;margin:8px 0}.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}.steps i.d{background:var(--g)}
-.qty button{padding:2px 9px}
-a.btn{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;background:var(--card)}
-
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}.kpi{margin-bottom:0}.kpi b{display:block;font-size:22px}
-.pm{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-.pm.on{background:var(--g);color:#fff;border-color:var(--g)}.pm.off{opacity:.45;border-style:dashed;cursor:pointer}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-ink);padding:10px 18px;border-radius:99px;z-index:80;max-width:90%;text-align:center;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:toastIn .22s ease-out}
+.qty button{padding:2px 10px;min-height:34px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;min-height:40px;border-radius:12px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;background:var(--card);transition:transform .16s var(--ease),border-color .2s ease}
+a.btn:active{transform:scale(.97)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}.kpi{margin-bottom:0}.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.pm{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:7px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.pm.on{background:var(--g);color:#fff;border-color:var(--g)}.pm.off{opacity:.5;border-style:dashed;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-ink);padding:10px 18px;border-radius:99px;z-index:90;max-width:90%;text-align:center;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.28);animation:toastIn .22s var(--ease);transition:opacity .22s var(--ease),transform .22s var(--ease)}
+.toast.out{opacity:0;transform:translate(-50%,10px)}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
-h1,h2,h3,.disp{letter-spacing:-.01em;color:var(--r);font-weight:800}
-.view{animation:fade .22s ease-out}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1,h2,h3,.disp{font-family:var(--font-disp);letter-spacing:-.02em;color:var(--r);font-weight:800;text-wrap:balance}
+.view{animation:fade .22s var(--ease)}@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #app.noanim .view{animation:none}
 #wk:empty,#msg:empty{display:none;margin:0;min-height:0}
-.hero{text-align:center;padding:22px 16px 4px}.hero img{width:84px;height:84px;border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.25)}.hero h1{margin:10px 0 0;font-size:28px}.hero p{margin:4px 0 0;color:var(--mut)}
-.seg{display:flex;background:var(--surf);border-radius:99px;padding:4px;margin:12px 0}.seg button{flex:1;width:auto;background:none;color:var(--ink);padding:9px}.seg button.on{background:var(--g);color:#fff}
-.plink{display:block;text-align:center;margin:16px 0 0;font-size:12px;color:var(--mut)}.plink a{color:var(--g);font-weight:700}
-.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:13px 18px;box-shadow:var(--search-sh);color:var(--mut);cursor:pointer}
-.cats{display:flex;gap:10px;overflow-x:auto;padding:14px 2px 6px;scrollbar-width:none}.cat{flex:0 0 auto;width:74px;text-align:center;background:none;color:var(--ink);padding:0}.cat .ic{width:60px;height:60px;border-radius:20px;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;font-size:28px;margin:0 auto 4px;transition:.15s}.cat.on .ic{background:var(--l);border-color:var(--g);transform:translateY(-3px)}.cat span{font-size:12px;font-weight:700}
-.banners{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 10px;scrollbar-width:none}.bn{flex:0 0 82%;scroll-snap-align:start;border-radius:22px;padding:18px;color:#fff;min-height:122px;position:relative;overflow:hidden}.bn h3{margin:0;font-size:20px;max-width:72%}.bn p{margin:6px 0 0;opacity:.92;font-size:13px;max-width:70%}.bn .em{position:absolute;right:12px;bottom:-4px;font-size:66px}
-.sec{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 8px}.sec h3{margin:0;font-size:20px}
-.hrow{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none}
-.rc{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--rc-sh);border:1px solid var(--line);cursor:pointer;transition:transform .12s}.rc:active{transform:scale(.98)}.rc.h{flex:0 0 240px}.rc .cover{height:132px;position:relative;display:grid;place-items:center;overflow:hidden}.rc .big{font-size:52px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));position:relative;z-index:0}.rc .cover img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;transition:transform .35s ease}.rc:hover .cover img.ph{transform:scale(1.04)}.rc .cover.has-img::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.22) 0%,transparent 48%,rgba(0,0,0,.38) 100%);z-index:1;pointer-events:none}.rc .tag{position:absolute;top:10px;left:10px;background:var(--tag-bg);color:var(--tag-ink);font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;z-index:2}.rb{padding:12px}.rb b{font-size:16px}
-.mini{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.mini span{background:var(--surf);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
-.lst{display:grid;gap:14px}@media(min-width:700px){.lst{grid-template-columns:repeat(2,1fr)}}
-.sk{background:linear-gradient(90deg,var(--surf) 25%,var(--surf2) 50%,var(--surf) 75%);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:18px;height:190px;margin-bottom:14px}@keyframes sh{to{background-position:-200% 0}}
-.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));z-index:8}.nav button{background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:4px 14px;position:relative}.nav button .i{font-size:22px;transition:transform .15s}.nav button.on{color:var(--g)}.nav button.on .i{transform:translateY(-3px) scale(1.15)}.nav .dot{position:absolute;top:2px;right:10px;width:9px;height:9px;border-radius:50%;background:#ff5a5f}
-.cartbar{position:fixed;left:12px;right:12px;bottom:calc(68px + env(safe-area-inset-bottom,0px));background:var(--g);color:#fff;border-radius:18px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;z-index:7;box-shadow:0 10px 24px rgba(37,137,255,.35);cursor:pointer;font-weight:700}.cartbar .cnt{background:var(--pill-bg);color:var(--pill-ink);border-radius:99px;min-width:26px;height:26px;display:inline-grid;place-items:center;margin-right:10px;font-size:13px}.bump{animation:bump .35s}@keyframes bump{40%{transform:scale(1.05)}}
-.shophead{height:200px;border-radius:0 0 28px 28px;margin:-16px -16px 0;position:relative;display:grid;place-items:center;overflow:hidden}.shophead .big{font-size:76px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));position:relative;z-index:0}.shophead img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}.shophead.has-img::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,transparent 48%,rgba(0,0,0,.38) 100%);z-index:1;pointer-events:none}.back{position:absolute;top:14px;left:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.95);color:#0F172A;display:grid;place-items:center;padding:0;font-size:18px;z-index:2}
-.item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}.item .tile{width:68px;height:68px;border-radius:16px;background:var(--surf);display:grid;place-items:center;font-size:30px;flex:0 0 auto;position:relative;overflow:hidden}.item .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}.item .tx{flex:1;min-width:0}.item .pr{font-weight:800;color:var(--g)}
-.add{width:38px;height:38px;border-radius:50%;background:var(--l);color:var(--pill-ink);font-size:22px;padding:0;line-height:1}.step{display:inline-flex;align-items:center;gap:10px;background:var(--g);color:#fff;border-radius:99px;padding:4px 6px}.step button{background:rgba(255,255,255,.18);width:30px;height:30px;border-radius:50%;padding:0;font-size:18px}
+.hero{text-align:center;padding:20px 16px 6px}.hero img{width:84px;height:84px;border-radius:22px;box-shadow:0 12px 30px rgba(0,0,0,.25)}.hero h1{margin:12px 0 0;font-size:clamp(26px,4vw,32px)}.hero p{margin:4px 0 0;color:var(--mut)}
+.seg{display:flex;background:var(--surf);border:1px solid var(--line);border-radius:99px;padding:4px;margin:12px 0;gap:4px}.seg button{flex:1;width:auto;background:none;color:var(--mut);padding:8px 10px;min-height:36px;border-radius:99px}.seg button.on{background:var(--g);color:#fff;box-shadow:0 3px 12px rgba(37,137,255,.32)}
+.plink{display:block;text-align:center;margin:16px 0 0;font-size:12px;color:var(--mut)}.plink a{color:var(--rt);font-weight:700}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:13px 18px;box-shadow:var(--search-sh);color:var(--mut);cursor:pointer;transition:transform .18s var(--ease),border-color .2s ease}
+.cats{display:flex;gap:10px;overflow-x:auto;padding:14px 2px 6px;scrollbar-width:none}.cat{flex:0 0 auto;min-width:74px;text-align:center;background:none;color:var(--ink);padding:0;min-height:auto}.cat .ic{width:60px;height:60px;border-radius:20px;background:var(--card);border:1.5px solid var(--line);display:grid;place-items:center;font-size:28px;margin:0 auto 5px;transition:transform .24s var(--ease),background-color .2s ease,border-color .2s ease;box-shadow:var(--card-sh)}.cat.on .ic{background:var(--l);border-color:var(--g);color:var(--g);transform:translateY(-3px)}.cat span{font-size:12px;font-weight:700;white-space:nowrap}
+.cat .ic .ico{width:25px;height:25px;stroke-width:1.9}
+.banners{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 10px;scrollbar-width:none}.bn{flex:0 0 84%;max-width:460px;scroll-snap-align:start;border-radius:22px;padding:18px 20px;color:#fff;min-height:118px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 28px rgba(10,30,70,.24)}.bn h3{margin:0;font-size:19px;max-width:74%;color:#fff}.bn p{margin:6px 0 0;opacity:.92;font-size:13px;max-width:74%}.bn .em{position:absolute;right:14px;bottom:10px;opacity:.22;color:#fff;pointer-events:none;font-size:0}.bn .em .ico{width:68px;height:68px;stroke-width:1.5}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 10px}.sec h3{margin:0;font-size:20px}
+.hrow{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none;scroll-snap-type:x proximity}.hrow .rc{scroll-snap-align:start}
+.rc{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:var(--rc-sh);border:1px solid var(--line);cursor:pointer;transition:transform .22s var(--ease),border-color .2s ease,box-shadow .22s ease}.rc:active{transform:scale(.98)}.rc.h{flex:0 0 250px}.rc .cover{height:138px;position:relative;display:grid;place-items:center;overflow:hidden}.rc .big{font-size:52px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25));position:relative;z-index:0}.rc .big .ico{width:46px;height:46px;color:rgba(255,255,255,.9)}.rc .cover img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;transition:transform .35s var(--ease)}.rc:hover .cover img.ph{transform:scale(1.04)}.rc .cover.has-img::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.24) 0%,transparent 48%,rgba(0,0,0,.46) 100%);z-index:1;pointer-events:none}.rc .tag{position:absolute;top:10px;left:10px;background:var(--tag-bg);color:var(--tag-ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;z-index:2}.rb{padding:13px 14px}.rb b{font-size:16px;font-family:var(--font-disp)}
+.rc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.rc-meta span{display:inline-flex;align-items:center;gap:4px}
+.mini{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.mini span{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.lst{display:grid;gap:14px}@media(min-width:700px){.lst{grid-template-columns:repeat(2,1fr)}}@media(min-width:1020px){.lst{grid-template-columns:repeat(3,1fr)}}
+.sk{background:linear-gradient(90deg,var(--surf) 25%,var(--surf2) 50%,var(--surf) 75%);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:20px;height:190px;margin-bottom:14px}@keyframes sh{to{background-position:-200% 0}}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:18}
+@media(min-width:720px){.nav{left:50%;right:auto;bottom:14px;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));border:1px solid var(--line);border-radius:24px;padding:6px 10px;box-shadow:0 14px 36px rgba(0,0,0,.28)}}
+.nav button{background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:4px 14px;min-height:44px;position:relative;border-radius:14px}.nav button .i{display:inline-grid;place-items:center;width:24px;height:24px;transition:transform .24s var(--ease)}.nav button .i .ico{width:20px;height:20px}.nav button.on{color:var(--g)}.nav button.on .i{transform:translateY(-2px) scale(1.1)}.nav .dot{position:absolute;top:4px;right:12px;width:8px;height:8px;border-radius:50%;background:#ff5a5f}
+.cartbar{position:fixed;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom,0px));background:linear-gradient(135deg,var(--g),#1B6CE8);color:#fff;border-radius:18px;padding:13px 16px;display:flex;justify-content:space-between;align-items:center;z-index:17;box-shadow:0 12px 28px rgba(37,137,255,.38);border:1px solid rgba(255,255,255,.22);cursor:pointer;font-weight:700;transition:transform .22s var(--ease),box-shadow .22s ease}@media(min-width:720px){.cartbar{left:50%;right:auto;bottom:78px;transform:translateX(-50%);width:min(460px,calc(100vw - 32px))}}
+.cartbar:active{transform:scale(.985)}@media(min-width:720px){.cartbar:active{transform:translateX(-50%) scale(.985)}}
+.cartbar .cnt{background:rgba(255,255,255,.22);color:#fff;border-radius:99px;min-width:26px;height:26px;display:inline-grid;place-items:center;margin-right:10px;font-size:13px;font-variant-numeric:tabular-nums}.bump{animation:bump .35s var(--ease)}@keyframes bump{40%{transform:scale(1.04)}}
+.shophead{height:220px;border-radius:0 0 28px 28px;margin:-16px -16px 0;position:relative;display:grid;place-items:center;overflow:hidden}@media(min-width:720px){.shophead{border-radius:24px;margin:0}}.shophead .big{font-size:76px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));position:relative;z-index:0}.shophead .big .ico{width:62px;height:62px;color:rgba(255,255,255,.92)}.shophead img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}.shophead.has-img::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,transparent 48%,rgba(0,0,0,.45) 100%);z-index:1;pointer-events:none}.back{position:absolute;top:14px;left:14px;width:42px;height:42px;border-radius:50%;background:rgba(15,23,42,.68);color:#fff;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);display:grid;place-items:center;padding:0;font-size:18px;z-index:2}
+.shop-sheet{position:relative;z-index:3;margin:-26px 4px 14px;border-radius:22px;padding:16px}
+.item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:var(--card-sh);transition:transform .2s var(--ease),border-color .2s ease}.item .tile{width:68px;height:68px;border-radius:14px;background:var(--surf);display:grid;place-items:center;font-size:30px;flex:0 0 auto;position:relative;overflow:hidden}.item .tile .ico{width:24px;height:24px;color:var(--mut)}.item .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}.item .tx{flex:1;min-width:0}.item .pr{font-weight:800;color:var(--g);font-variant-numeric:tabular-nums}
+.add{width:40px;height:40px;border-radius:50%;background:var(--l);color:var(--pill-ink);font-size:22px;padding:0;line-height:1}.step{display:inline-flex;align-items:center;gap:10px;background:var(--g);color:#fff;border-radius:99px;padding:4px 6px}.step button{background:rgba(255,255,255,.18);width:32px;height:32px;min-height:32px;border-radius:50%;padding:0;font-size:18px}
 .ocard{transition:border-color .5s ease,box-shadow .5s ease}.ocard.ocard-bump{animation:cardPulse 1.4s ease-out}
-@keyframes cardPulse{0%{border-color:var(--g);box-shadow:0 0 0 3px rgba(37,137,255,.35)}100%{border-color:var(--line);box-shadow:none}}
-.track{position:relative;height:8px;border-radius:9px;background:var(--line);margin:24px 4px 12px;overflow:visible}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--g),#8CC8FF);transition:width .75s cubic-bezier(.22,1,.36,1);overflow:hidden}
+@keyframes cardPulse{0%{border-color:var(--g);box-shadow:0 0 0 3px rgba(37,137,255,.35)}100%{border-color:var(--line);box-shadow:var(--card-sh)}}
+.track{position:relative;height:8px;border-radius:9px;background:var(--line);margin:24px 4px 12px;overflow:visible}.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:linear-gradient(90deg,var(--g),#8CC8FF);transition:width .75s var(--ease);overflow:hidden}
 .track .fill.anim::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sheen .75s ease-out}
 @keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-.rider{position:absolute;top:-19px;transform:translateX(-50%);font-size:24px;transition:left .75s cubic-bezier(.22,1,.36,1)}.rider.live{animation:ride 1.1s ease-in-out infinite alternate}.rider.zoom{animation:rideZoom .75s cubic-bezier(.22,1,.36,1)}
+.rider{position:absolute;top:-14px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;box-shadow:0 3px 10px rgba(37,137,255,.45);border:2px solid var(--card);font-size:0;transform:translateX(-50%);transition:left .75s var(--ease)}.rider .ico{width:15px;height:15px}.rider.live{animation:ride 1.1s ease-in-out infinite alternate}.rider.zoom{animation:rideZoom .75s var(--ease)}
 @keyframes ride{to{transform:translateX(-50%) translateY(-4px)}}
 @keyframes rideZoom{0%{transform:translateX(-50%) scale(1) rotate(0deg)}35%{transform:translateX(-50%) translateY(-5px) scale(1.18) rotate(-8deg)}100%{transform:translateX(-50%) scale(1) rotate(0deg)}}
-.steps5{display:flex;justify-content:space-between;font-size:11px;text-align:center}.steps5 div{flex:1;opacity:.4;transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}.steps5 div.d{opacity:1;font-weight:700}.steps5 .e{font-size:18px;display:block;transition:transform .4s cubic-bezier(.22,1,.36,1),filter .4s ease}
-.steps5 div.cur .e{transform:scale(1.15);filter:drop-shadow(0 0 8px rgba(37,137,255,.55))}
-.steps5 div.step-pop .e{animation:stepPop .65s cubic-bezier(.22,1,.36,1)}
+.steps5{display:flex;justify-content:space-between;font-size:11px;text-align:center}.steps5 div{flex:1;opacity:.4;transition:opacity .45s ease,transform .45s var(--ease)}.steps5 div.d{opacity:1;font-weight:700}.steps5 .e{width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:var(--surf);display:grid;place-items:center;font-size:0;transition:transform .4s var(--ease),filter .4s ease}.steps5 .e .ico{width:15px;height:15px}
+.steps5 div.cur .e{background:var(--g);color:#fff;transform:scale(1.15);filter:drop-shadow(0 0 8px rgba(37,137,255,.45))}
+.steps5 div.step-pop .e{animation:stepPop .65s var(--ease)}
 @keyframes stepPop{0%{transform:scale(.6);opacity:.4}55%{transform:scale(1.32)}100%{transform:scale(1.15);opacity:1}}
-.ostatus{margin:12px 0 4px}.ostatus.ostatus-in{animation:statusSlide .45s cubic-bezier(.22,1,.36,1)}
+.ostatus{margin:12px 0 4px}.ostatus.ostatus-in{animation:statusSlide .45s var(--ease)}
 @keyframes statusSlide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.item.item-delivered{animation:deliveredPop .9s cubic-bezier(.22,1,.36,1);border-color:var(--ok)}
-@keyframes deliveredPop{0%{transform:scale(.97);box-shadow:0 0 0 3px rgba(34,197,94,.4)}100%{transform:none;box-shadow:none}}
-.offer-card{border:2px solid var(--g);background:var(--offer-bg);animation:offerIn .35s cubic-bezier(.22,1,.36,1)}
+.item.item-delivered{animation:deliveredPop .9s var(--ease);border-color:var(--ok)}
+@keyframes deliveredPop{0%{transform:scale(.97);box-shadow:0 0 0 3px rgba(34,197,94,.4)}100%{transform:none;box-shadow:var(--card-sh)}}
+.offer-card{border:2px solid var(--g);background:var(--offer-bg);animation:offerIn .35s var(--ease)}
 @keyframes offerIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
 .offer-bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}.offer-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--g),#8CC8FF);transition:width .95s linear}
-.chkrow{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.chkrow:last-of-type{border-bottom:0}.chkrow input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--g);flex:none}
+.chkrow{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}.chkrow:last-of-type{border-bottom:0}.chkrow input{width:20px;height:20px;min-height:20px;margin:2px 0 0;accent-color:var(--g);flex:none}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}.confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall 1.9s ease-in forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-.avatar{width:72px;height:72px;border-radius:50%;background:var(--g);color:var(--l);display:grid;place-items:center;font:800 30px system-ui,sans-serif;margin:0 auto 8px}
-.pills{display:flex;gap:8px;flex-wrap:wrap}.pill2{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;border-radius:99px;font-weight:700}.pill2.on{background:var(--g);color:#fff;border-color:var(--g)}
-.top .alt{padding:0 10px;height:34px;border-radius:99px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
-.top .iconbtn{width:34px;height:34px;padding:0;border-radius:50%;position:relative;flex:none}
-.top .iconbtn .dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff5a5f;border:1.5px solid var(--card)}
+.avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--g),#174EA6);color:#fff;display:grid;place-items:center;font:800 28px var(--font-disp);margin:0 auto 10px;box-shadow:0 10px 24px rgba(37,137,255,.32)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill2{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 14px;min-height:36px;border-radius:99px;font-weight:700;font-size:13px}.pill2.on{background:var(--g);color:#fff;border-color:var(--g)}
+.top .alt{padding:0 11px;height:36px;min-height:36px;border-radius:99px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;background:transparent}
+.top .iconbtn{width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;position:relative;flex:none;display:inline-grid;place-items:center}
+.top .iconbtn .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#ff5a5f;border:1.5px solid var(--card)}
 .top-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-#lg,#inst,#who{display:inline-flex;align-items:center;gap:6px}
-#lg:empty,#inst:empty,#who:empty{display:none}
-.uname{max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;color:var(--mut)}
-@media(max-width:420px){.inst-lbl{display:none}.uname{display:none}#inst .alt{width:34px;padding:0;border-radius:50%}}
-.demo-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
-.demo-grid button{margin:0;padding:8px 6px;font-size:12px;border-radius:10px}
-.chipbtn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;margin-bottom:6px}
-.atabs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:4px 0 6px;scrollbar-width:none;position:sticky;top:54px;background:var(--bg);z-index:4}.atabs button{flex:0 0 auto}.atabs .bd{background:#ff5a5f;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
+#lg,#who{display:inline-flex;align-items:center;gap:6px}
+#lg:empty,#who:empty{display:none}
+.uname{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;color:var(--mut)}
+@media(max-width:460px){.uname{display:none}}
+.chipbtn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:7px 14px;min-height:38px;font-size:13px;box-shadow:var(--card-sh)}
+.atabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding:5px;scrollbar-width:none;position:sticky;top:60px;z-index:12;border-radius:99px}.atabs button{flex:0 0 auto;min-height:36px;padding:7px 14px;border-radius:99px;font-size:13px;white-space:nowrap}.atabs .bd{background:#ff5a5f;color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
 @media(max-width:700px){
-.card.tw{background:none;border:0;padding:0;overflow:visible}
+.card.tw{background:none;border:0;padding:0;overflow:visible;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tw table{display:block;min-width:0;width:100%}.tw tbody{display:block}
-.tw tr{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.tw tr{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--card-sh)}
 .tw tr.hd{display:none}
 .tw td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 0;text-align:right}
 .tw td[data-l]::before{content:attr(data-l);color:var(--mut);font-size:12px;font-weight:700;text-align:left;flex:0 0 auto}
@@ -100,83 +120,52 @@ h1,h2,h3,.disp{letter-spacing:-.01em;color:var(--r);font-weight:800}
 .tw td.act{justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-top:10px}.tw td.act button{flex:1 1 auto}
 .tw td select{max-width:62%}
 }
-.dlg{position:fixed;inset:0;background:var(--dlg-bg);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s ease-out}
-.dbox{background:var(--card);border:1px solid var(--line);width:100%;max-width:420px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.dlg{position:fixed;inset:0;background:var(--dlg-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s var(--ease)}
+.dbox{background:var(--card);border:1px solid var(--line);width:100%;max-width:440px;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.28);animation:dup .24s var(--ease)}
 .dbox h3{margin:0 0 4px;font-size:20px}.dbox label{display:block;font-weight:700;font-size:13px;margin-top:12px}.dbox input[type=tel],.dbox input[type=password],.dbox input[type=text]{width:100%;margin-top:4px;padding:12px;font-weight:400}
 .dbox .btns{display:flex;gap:10px;margin-top:14px}.dbox .btns button{flex:1;padding:12px}
-@media(min-width:700px){.dlg{align-items:center}.dbox{border-radius:22px}}
+@media(min-width:700px){.dlg{align-items:center}.dbox{border-radius:24px}}
 .dbox button.dng{background:var(--bad);color:#fff}.dbox p.mut{line-height:1.45}
-#brand{letter-spacing:.01em}
+@keyframes dup{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
+
+/* Hamburger Slide-Over Glass Drawer */
+.drawer-wrap{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .22s var(--ease)}
+.drawer-wrap.open{pointer-events:auto;opacity:1}
+.drawer-bg{position:absolute;inset:0;background:var(--dlg-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.drawer{position:relative;width:min(320px,86vw);height:100%;background:var(--card);border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.35);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;transform:translate3d(-100%,0,0);transition:transform .24s var(--ease)}
+.drawer-wrap.open .drawer{transform:translate3d(0,0,0)}
+.dr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.dr-user{display:flex;align-items:center;gap:10px;min-width:0}
+.dr-av{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--g),#174EA6);color:#fff;display:grid;place-items:center;font:800 17px var(--font-disp);flex:none}
+.dr-sec{font-size:11px;font-weight:700;color:var(--mut);margin:16px 4px 6px;letter-spacing:.03em}
+.dr-list{display:grid;gap:4px}
+.dr-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;min-height:44px;border-radius:12px;background:transparent;color:var(--ink);font-weight:600;font-size:14px;text-align:left;text-decoration:none;border:1px solid transparent;transition:background-color .16s ease,border-color .16s ease,transform .16s var(--ease)}
+.dr-item .dr-l{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.dr-item.on{background:var(--tint-bg);color:var(--g);border-color:rgba(37,137,255,.26)}
+@media(hover:hover){.dr-item:hover{background:var(--surf)}.rc:hover{transform:translateY(-2px);border-color:var(--s)}button:hover:not(:disabled){filter:brightness(1.06)}html[data-theme="light"] button:hover:not(:disabled){filter:brightness(.95)}}
+
 a{color:var(--rt);font-weight:700}.mut a,.plink a{color:var(--rt)}
-.top :is(h1,h2,h3),[style*="gradient"] :is(h1,h2,h3,.disp){color:#fff}
-.card{box-shadow:var(--card-sh);border-color:var(--line)}.seg button.on{box-shadow:0 2px 8px rgba(37,137,255,.35)}
-button{transition:transform .12s ease,background .2s ease,box-shadow .2s ease}button:active:not(:disabled){transform:scale(.97)}button.alt{border-color:var(--s);color:var(--g)}
-.out{padding-top:48px}.out .oi{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;background:var(--card);border:2px solid var(--s);display:flex;align-items:center;justify-content:center;font-size:40px;box-shadow:var(--rc-sh)}
-#splash{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .4s ease}#splash.x{opacity:0;pointer-events:none}
+.out{padding-top:40px}.out .oi{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;background:var(--card);border:2px solid var(--s);display:flex;align-items:center;justify-content:center;font-size:40px;box-shadow:var(--rc-sh);color:var(--g)}.out .oi .ico{width:40px;height:40px}
+.empty-ico{width:76px;height:76px;margin:4px auto 12px;border-radius:50%;background:var(--surf);border:1px solid var(--line);display:grid;place-items:center;color:var(--g)}.empty-ico .ico{width:34px;height:34px;stroke-width:1.8}
+#splash{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .38s var(--ease)}#splash.x{opacity:0;pointer-events:none}
 #splash img{width:104px;height:104px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #splash .sp{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--g);animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}.wkp{position:fixed;inset:0;background:var(--wk-bg);display:flex;align-items:center;justify-content:center;z-index:60;animation:fade .2s ease-out}.wkc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 12px 40px rgba(0,0,0,.25)}.ring{width:46px;height:46px;border-radius:50%;background:conic-gradient(#F58220,#EF1C3A 60%,rgba(239,28,58,.12));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spin .9s linear infinite}
-#splash b{font-size:22px;color:var(--r);letter-spacing:.02em}@keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-
-/* theme token integration */
-input,select,textarea{background:var(--inp-bg);color:var(--ink)}input::placeholder{color:var(--mut)}
-.top{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:var(--top-sh)}.top :is(h1,h2,h3){color:var(--ink)}
-#brand{color:var(--brand-ink)}.top .alt{background:transparent}
-.avatar{color:#fff}
-.seg{background:var(--surf);border:1px solid var(--line)}
-.rc .tag{background:var(--tag-bg);color:var(--tag-ink)}
-.top a.callb{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--g);color:#fff!important;text-decoration:none!important;flex:none}
-/* smoother feel & crisp vector icons */
-html{-webkit-tap-highlight-color:transparent;scroll-behavior:smooth;overscroll-behavior-y:contain}
-body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
-:root{--ease:cubic-bezier(.16,1,.3,1)}
-button,.chipbtn,.search,a.btn,[role=button]{touch-action:manipulation;-webkit-user-select:none;user-select:none}
-button{transition:transform .16s var(--ease),background-color .2s ease,border-color .2s ease,opacity .2s ease,filter .2s ease}
-button:active:not(:disabled){transform:scale(.965)}
-button:focus-visible,.search:focus-visible{outline:2px solid var(--g);outline-offset:2px}
-@media(hover:hover){button:hover:not(:disabled){filter:brightness(1.08)}html[data-theme="light"] button:hover:not(:disabled){filter:brightness(.94)}.rc:hover{transform:translateY(-2px);border-color:var(--s)}}
+@keyframes spin{to{transform:rotate(360deg)}}.wkp{position:fixed;inset:0;background:var(--wk-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:60;animation:fade .2s ease-out}.wkc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 12px 40px rgba(0,0,0,.25)}.ring{width:46px;height:46px;border-radius:50%;background:conic-gradient(#F58220,#EF1C3A 60%,rgba(239,28,58,.12));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spin .9s linear infinite}
+#splash b{font-family:var(--font-disp);font-size:22px;color:var(--r);letter-spacing:.02em}
 .ico{display:inline-block;vertical-align:-.2em;flex:none}
 .si{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:.4em;flex:none}
 .si.m0{margin:0}.si.chev{margin:0 0 0 .3em}
 .ibtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .cats,.banners,.hrow,.atabs{-webkit-overflow-scrolling:touch;scroll-behavior:smooth;overscroll-behavior-x:contain}
-.hrow{scroll-snap-type:x proximity}.hrow .rc{scroll-snap-align:start}
-.rc,.item,.card{transition:transform .24s var(--ease),border-color .22s ease,box-shadow .22s ease}
-.cat .ic{transition:transform .26s var(--ease),background-color .22s ease,border-color .22s ease}
-.cat .ic .ico{width:26px;height:26px;stroke-width:1.9}
-.cat.on .ic{color:var(--g)}
-.bn .em{position:absolute;right:14px;bottom:10px;opacity:.22;color:#fff;pointer-events:none;font-size:0}
-.bn .em .ico{width:68px;height:68px;stroke-width:1.5}
-.rc .big .ico{width:46px;height:46px;color:rgba(255,255,255,.9)}
-.shophead .big .ico{width:62px;height:62px;color:rgba(255,255,255,.92)}
-.nav button .i{display:inline-grid;place-items:center;width:24px;height:24px;transition:transform .26s var(--ease)}
-.nav button .i .ico{width:21px;height:21px}
-.nav button.on .i{transform:translateY(-2px) scale(1.1)}
-.mini span{display:inline-flex;align-items:center;gap:5px}
-.cartbar{transition:transform .24s var(--ease),box-shadow .24s ease}.cartbar:active{transform:scale(.985)}
-.rider{top:-14px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;box-shadow:0 3px 10px rgba(37,137,255,.45);border:2px solid var(--card);font-size:0}
-.rider .ico{width:15px;height:15px}
-.steps5 .e{width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:var(--surf);display:grid;place-items:center;font-size:0}
-.steps5 .e .ico{width:15px;height:15px}
-.steps5 div.cur .e{background:var(--g);color:#fff;filter:drop-shadow(0 0 8px rgba(37,137,255,.45))}
-.out .oi{color:var(--g)}.out .oi .ico{width:40px;height:40px}
-.empty-ico{width:76px;height:76px;margin:4px auto 12px;border-radius:50%;background:var(--surf);border:1px solid var(--line);display:grid;place-items:center;color:var(--g)}
-.empty-ico .ico{width:34px;height:34px;stroke-width:1.8}
-.toast{transition:opacity .24s var(--ease),transform .24s var(--ease)}
-.toast.out{opacity:0;transform:translate(-50%,10px)}
-.view{animation:fade .26s var(--ease)}
-@keyframes dup{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
-.dbox{animation:dup .26s var(--ease)}
-.adm-shop{display:inline-flex;align-items:center;gap:9px;text-align:left}.adm-th{width:46px;height:36px;border-radius:9px;overflow:hidden;position:relative;display:inline-grid;place-items:center;flex:none;color:#fff;font-size:17px;border:1px solid var(--line)}.adm-th .ico{width:18px;height:18px;color:rgba(255,255,255,.92)}.adm-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.adm-mhead{height:130px;border-radius:14px;position:relative;overflow:hidden;display:grid;place-items:center;margin:8px 0 10px}.adm-mhead .big .ico{width:44px;height:44px;color:rgba(255,255,255,.92)}.adm-mhead img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.adm-shop{display:inline-flex;align-items:center;gap:9px;text-align:left}.adm-th{width:46px;height:36px;border-radius:10px;overflow:hidden;position:relative;display:inline-grid;place-items:center;flex:none;color:#fff;font-size:17px;border:1px solid var(--line)}.adm-th .ico{width:18px;height:18px;color:rgba(255,255,255,.92)}.adm-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.adm-mhead{height:130px;border-radius:16px;position:relative;overflow:hidden;display:grid;place-items:center;margin:8px 0 10px}.adm-mhead .big .ico{width:44px;height:44px;color:rgba(255,255,255,.92)}.adm-mhead img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .adm-mlist{max-height:50vh;overflow:auto;display:grid;gap:8px;margin-top:8px;-webkit-overflow-scrolling:touch}.adm-mlist .item{margin-bottom:0;padding:8px 10px;border-radius:14px}.adm-mlist .item .tile{width:50px;height:50px;border-radius:12px;font-size:22px}
-.item .tile .ico{width:24px;height:24px;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){button,.rc,.item,.card,.cat .ic,.nav button .i,.toast{transition:none}.dbox,.view{animation:none}}
+.adm-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.adm-filter input[type=search]{flex:1;min-width:200px;border-radius:99px;padding:9px 14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<div id="splash"><img src="icon-192.png" alt=""><div class="sp"></div><b>GO DELIVERY</b></div><script>(function(){var h=function(){var s=document.getElementById('splash');if(s){s.classList.add('x');setTimeout(function(){s.remove()},380)}};window.addEventListener('load',function(){setTimeout(h,280)});setTimeout(h,3500)})()</script>
-<div class="top"><span id="brand"><img src="icon-192.png" alt="" width="28" height="28">GO DELIVERY</span><span class="top-actions"><a id="callb" class="callb" href="tel:0974550540" aria-label="Call to order a delivery" title="Call to order"><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.6 21 3 13.4 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></a><span id="lg"></span><span id="inst"></span><span id="who"></span></span></div><main id="app"></main><p class="mut" id="ver" style="text-align:center;padding-bottom:24px"></p>
+<div id="splash"><img src="icon-192.png" alt=""><div class="sp"></div><b>GO DELIVERY</b></div><script>(function(){var h=function(){var s=document.getElementById('splash');if(s){s.classList.add('x');setTimeout(function(){s.remove()},380)}};window.addEventListener('load',function(){setTimeout(h,260)});setTimeout(h,3500)})()</script>
+<div class="top"><div class="top-left"><button type="button" id="menubtn" class="alt iconbtn" aria-label="Menu" aria-expanded="false" aria-controls="drawer" onclick="toggleMenu()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="brand"><img src="icon-192.png" alt="" width="28" height="28">GO DELIVERY</span></div><span class="top-actions"><span id="lg"></span><span id="who"></span></span></div><div id="drawerHost"></div><main id="app"></main><p class="mut" id="ver" style="text-align:center;padding-bottom:24px"></p>
 <script>
 const API=(location.protocol=='file:')?'http://localhost:3000':'';
 const S={tok:null,user:null,city:null,pos:null,gate:'loc',merchants:[],mer:null,cart:[],cartM:null,orders:[],tab:'shop',adm:[],drv:[],msg:'',busy:false,tip:10,loading:false};
@@ -232,7 +221,7 @@ function draw(){
  const hs=same?hSel.map(s=>{const e=document.querySelector(s);return e?e.scrollLeft:0}):[];
  $('#brand').innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(S.city?S.city.brand:'GO DELIVERY');
  $('#lg').innerHTML=(!S.user||S.user.role=='CUSTOMER')?`<button class="alt langbtn" onclick="setLang('${S.lang=='am'?'en':'am'}')">${S.lang=='am'?'EN':'አማ'}</button>`:'';
- $('#who').innerHTML=S.user&&S.user.role!='CUSTOMER'?`<span class="uname">${esc(S.user.name)}</span><button class="alt" onclick="logout()">${L('Log out')}</button>`:'';
+ $('#who').innerHTML=S.user?`<span class="uname">${esc(S.user.name.split(' ')[0])}</span>`:'';
  const app=$('#app');
  app.classList.toggle('noanim',same);
  app.innerHTML=`<p class="mut" id="wk"></p><p class="err" id="msg" role="alert"></p>`+(S.gate=='ok'?main():S.gate=='observe'?observeMain():gate());
@@ -241,22 +230,105 @@ function draw(){
   hSel.forEach((s,i)=>{const e=document.querySelector(s);if(e&&hs[i]){e.style.scrollBehavior='auto';e.scrollLeft=hs[i];e.style.scrollBehavior=''}});
  }
  animateTrackCards();
+ if(S.menuOpen)renderDrawer();
  if(S.msg){const m=S.msg;S.msg='';setTimeout(()=>pop(m),0)}
 }
-function demoLogin(phone){if(S.busy)return;S.auth='login';S.prefill=phone;draw();setTimeout(()=>{const p=$('#ap'),w=$('#aw');if(p&&w){p.value=phone;w.value='demo1234';auth('login')}},0)}
+function toggleMenu(force){
+ S.menuOpen=typeof force=='boolean'?force:!S.menuOpen;
+ const btn=document.getElementById('menubtn');if(btn)btn.setAttribute('aria-expanded',String(!!S.menuOpen));
+ if(S.menuOpen)renderDrawer(true);
+ else closeDrawerAnim();
+}
+function closeDrawerAnim(){
+ S.menuOpen=false;
+ const btn=document.getElementById('menubtn');if(btn)btn.setAttribute('aria-expanded','false');
+ const w=document.getElementById('drawerWrap');
+ if(w){w.classList.remove('open');setTimeout(()=>{if(!S.menuOpen&&w.parentNode)w.remove()},230)}
+}
+function menuAct(fn){closeDrawerAnim();setTimeout(fn,16)}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&S.menuOpen)toggleMenu(false)});
+function drawerBtn(icon,lbl,fn,on,badge){
+ return `<button type="button" class="dr-item${on?' on':''}" onclick="menuAct(()=>{${fn}})"><span class="dr-l">${ico(icon,17)}<span>${esc(lbl)}</span></span>${badge?`<span class="pill">${esc(badge)}</span>`:''}</button>`;
+}
+function renderDrawer(animate){
+ const host=document.getElementById('drawerHost');if(!host)return;
+ const u=S.user,r=u?u.role:'',lt=S.theme==='light',am=S.lang==='am',botHref=tgBotHref();
+ const sub=u?(r=='ADMIN'?'Admin Console':r=='MERCHANT'?'Shop Owner':r=='DRIVER'?'Delivery Partner':(S.city?S.city.name:'Durame')):(S.gate=='observe'?'Observe Mode':S.gate=='guest'?'Guest Mode':'Durame, Ethiopia');
+ const title=u?u.name:(S.city?S.city.brand:'GO DELIVERY');
+ let nav='';
+ if(S.gate=='ok'&&r=='ADMIN'){
+  const t=S.atab||'over';
+  nav=[
+   drawerBtn('compass','Overview',"S.atab='over';draw();scrollTo(0,0)",t=='over'),
+   drawerBtn('receipt','Orders',"S.atab='ord';draw();scrollTo(0,0)",t=='ord'),
+   drawerBtn('wallet','Money',"S.atab='money';draw();scrollTo(0,0)",t=='money'),
+   drawerBtn('utensils','Restaurants',"S.atab='res';draw();scrollTo(0,0)",t=='res'),
+   drawerBtn('bike','Drivers',"S.atab='drv';draw();scrollTo(0,0)",t=='drv'),
+   drawerBtn('send','Telegram Bot',"S.atab='tg';draw();scrollTo(0,0)",t=='tg'),
+   drawerBtn('briefcase','Settings',"S.atab='set';draw();scrollTo(0,0)",t=='set'),
+   drawerBtn('note','Download backup',"downloadBackup()",false),
+  ].join('');
+ }else if(S.gate=='ok'&&r=='MERCHANT'){
+  const mt=S.mtab||'shop';
+  nav=drawerBtn('utensils','Shop & Orders',"S.mtab='shop';draw()",mt=='shop')+drawerBtn('briefcase','Settings',"S.mtab='set';draw()",mt=='set');
+ }else if(S.gate=='ok'&&r=='DRIVER'){
+  const dt=S.dtab||'orders';
+  nav=drawerBtn('bike','Orders',"S.dtab='orders';draw()",dt=='orders')+drawerBtn('wallet','My earnings',"S.dtab='earn';draw()",dt=='earn')+drawerBtn('briefcase','Settings',"S.dtab='set';draw()",dt=='set');
+ }else if(S.gate=='ok'&&r=='CUSTOMER'){
+  nav=[
+   drawerBtn('home',L('Home'),"goTab('home')",S.tab=='home'&&!S.mer&&!S.cartOpen&&!S.addrOpen&&!S.notesOpen),
+   drawerBtn('search',L('Search'),"goTab('search')",S.tab=='search'),
+   drawerBtn('receipt',L('Orders'),"goTab('orders')",S.tab=='orders'),
+   drawerBtn('bell',L('Notifications'),"openNotes()",!!S.notesOpen,S.nunread?String(S.nunread):''),
+   drawerBtn('pin',L('Delivery address'),"S.addrOpen=true;draw()",!!S.addrOpen),
+   drawerBtn('user',L('Profile'),"goTab('me')",S.tab=='me'),
+  ].join('');
+ }else if(S.gate=='observe'||S.gate=='guest'){
+  nav=[
+   drawerBtn('home',L('Browse restaurants'),"goTab('home')",S.tab=='home'&&!S.mer),
+   drawerBtn('search',L('Search'),"goTab('search')",S.tab=='search'),
+   drawerBtn('pin',L('Change city'),"S.observe=false;S.gate='gpick';draw()",false),
+   drawerBtn('user',L('Log in')+' / '+L('Sign up'),"goLogin()",false),
+  ].join('');
+ }else{
+  nav=[
+   drawerBtn('pin',L('Allow location'),"locate()",false),
+   drawerBtn('compass',L('Observe Durame'),"observeDurame()",false),
+   drawerBtn('user',L('Log in'),"goLogin()",S.gate=='auth'),
+   drawerBtn('briefcase',L('Partner with us'),"S.gate='mreg';draw()",S.gate=='mreg'),
+  ].join('');
+ }
+ const services=`
+  ${botHref?`<a class="dr-item" href="${esc(botHref)}" target="_blank" rel="noopener" onclick="closeDrawerAnim()"><span class="dr-l">${ico('send',17)}<span>${esc(L('Open Telegram Bot'))}</span></span><span class="mut">@${esc(S.tgBot&&S.tgBot.botUsername||'Bot')}</span></a>`:`<button type="button" class="dr-item" onclick="menuAct(()=>tgMissing())"><span class="dr-l">${ico('send',17)}<span>${esc(L('Telegram Bot'))}</span></span></button>`}
+  ${(!u||r=='CUSTOMER')?`<a class="dr-item" href="tel:0974550540" onclick="closeDrawerAnim()"><span class="dr-l">${ico('note',17)}<span>${esc(L('Call to order'))}</span></span><span class="mut mono">0974550540</span></a>`:''}
+  ${!standalone()?drawerBtn('plus',L('Install app'),"installApp()",false):''}
+ `;
+ const html=`<div id="drawerWrap" class="drawer-wrap${animate?'':' open'}"><div class="drawer-bg" onclick="toggleMenu(false)"></div><aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="${L('Menu')}">
+  <div class="dr-head"><div class="dr-user"><div class="dr-av">${esc((title||'?')[0].toUpperCase())}</div><div style="min-width:0"><div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div><div class="mut">${esc(sub)}</div></div></div><button type="button" class="alt" style="width:40px;height:40px;min-height:40px;padding:0;border-radius:12px" aria-label="${L('Close')}" onclick="toggleMenu(false)">✕</button></div>
+  <div class="dr-sec">${esc(L('Menu'))}</div><div class="dr-list">${nav}</div>
+  <div class="dr-sec">${esc(L('Quick actions'))}</div><div class="dr-list">${services}</div>
+  <div class="dr-sec">${esc(L('Theme'))} & ${esc(L('Language'))}</div>
+  <div class="seg" style="margin:6px 0"><button type="button" class="ibtn ${!lt?'on':''}" onclick="setTheme('dark')">${ico('moon',15)} ${L('Dark')}</button><button type="button" class="ibtn ${lt?'on':''}" onclick="setTheme('light')">${ico('sun',15)} ${L('Light')}</button></div>
+  <div class="seg" style="margin:6px 0"><button type="button" class="${!am?'on':''}" onclick="setLang('en')">English</button><button type="button" class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div>
+  ${u?`<div style="margin-top:auto;padding-top:14px"><button type="button" class="alt" style="width:100%" onclick="menuAct(()=>logout())">${esc(L('Log out'))}</button></div>`:''}
+ </aside></div>`;
+ host.innerHTML=html;
+ if(animate)requestAnimationFrame(()=>requestAnimationFrame(()=>{const w=document.getElementById('drawerWrap');if(w)w.classList.add('open')}));
+}
+function themeToggleRow(){const lt=S.theme==='light';return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="mut" style="margin-bottom:4px">${L('Theme')}</div><div class="seg" style="margin:0"><button type="button" class="ibtn ${!lt?'on':''}" onclick="setTheme('dark')">${ico('moon',15)} ${L('Dark')}</button><button type="button" class="ibtn ${lt?'on':''}" onclick="setTheme('light')">${ico('sun',15)} ${L('Light')}</button></div></div>`}
 function gate(){
  const w=b=>`<div class="hero"><img src="icon-192.png" alt="" width="84" height="84"><h1>GO DELIVERY</h1><p>${L('Go local. We deliver.')}</p></div><div class="card box">${b}</div>`,g=S.gate;
- if(g=='soon')return `<div class="hero out"><div class="oi">${ico('compass',40)}</div><h1>${esc(S.cityName||'')} ${L('is coming soon.')}</h1><p>${L('We launch in Durame first.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="test()">${L('Test as if I am in Durame')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button></div>`;
- if(g=='na')return `<div class="hero out"><div class="oi">${ico('pin',40)}</div><h1>${L('Outside delivery area')}</h1><p>${L('Ordering is available within 10 km of Durame only.')}</p><p class="mut">${L('Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="test()">${L('Test as if I am in Durame')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button></div>`;
+ if(g=='soon')return `<div class="hero out"><div class="oi">${ico('compass',40)}</div><h1>${esc(S.cityName||'')} ${L('is coming soon.')}</h1><p>${L('We launch in Durame first.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="test()">${L('Test as if I am in Durame')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${themeToggleRow()}</div>`;
+ if(g=='na')return `<div class="hero out"><div class="oi">${ico('pin',40)}</div><h1>${L('Outside delivery area')}</h1><p>${L('Ordering is available within 10 km of Durame only.')}</p><p class="mut">${L('Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="test()">${L('Test as if I am in Durame')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${themeToggleRow()}</div>`;
  if(g=='otp'||(g=='reset'&&S.rs&&S.rs.step=='code')){const o=g=='otp'?S.otp:S.rs;return w(`<h3 style="margin-top:0">${L('Verify your phone')}</h3>${o.sent?`<p>${L(S.cfg&&S.cfg.channel=='sms'?'We sent a 6-digit code by SMS to your phone.':'We sent a 6-digit code to your Telegram.')}</p>`:`<p class="mut">${L('We use Telegram to send your code. It is free.')}</p><a class="btn" style="display:block;background:#229ED9;color:#fff;border:0;text-align:center" href="${esc(o.linkUrl)}" target="_blank" rel="noopener">${L('Open Telegram')}</a><p class="mut" style="text-align:left">${L('1. Tap Start in Telegram')}<br>${L('2. Tap Share my phone number')}<br>${L('3. Come back here and type your code')}</p>`}<input id="oc" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="${L('6-digit code')}" placeholder="${L('6-digit code')}" style="text-align:center;font-size:22px;letter-spacing:6px">`+(g=='reset'?`<input id="rw" type="password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><button onclick="resetDo()">${L('Reset password')}</button>`:`<button onclick="verifySignup()">${L('Verify and create account')}</button>`)+`<p class="mut"><a href="#" onclick="resendCode();return false">${L('Resend code')}</a> · <a href="#" onclick="S.gate='${g=='reset'?'auth':'auth'}';draw();return false">${L('Back')}</a></p>`)}
  if(g=='reset')return w(`<h3 style="margin-top:0">${L('Forgot password?')}</h3><input id="rp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${esc(S.prefill||'')}"><button onclick="resetReq()">${L('Continue')}</button><p class="mut"><a href="#" onclick="S.gate='auth';draw();return false">${L('Back')}</a></p>`);
   if(g=='mreg')return w(`<h3>Register your restaurant</h3><p class="mut">We check every new restaurant before it goes live.</p><input id="mo" type="text" aria-label="Your name" placeholder="Your name"><input id="mp" type="tel" aria-label="Phone" placeholder="Your phone (this is your login)"><input id="mw" type="password" aria-label="Password" placeholder="Password (6+ characters)"><input id="ms" type="text" aria-label="Shop name" placeholder="Restaurant or shop name"><select id="mv" aria-label="Type" style="width:100%;margin:4px 0"><option>Food</option><option>Grocery</option><option>Construction Material</option><option>Local Retail</option></select><input id="ma" type="text" aria-label="Address" placeholder="Address or landmark"><button class="alt" onclick="getLoc()">Use my current location (stand at the shop)</button><input id="ml" type="text" aria-label="Latitude" placeholder="Latitude"><input id="mn" type="text" aria-label="Longitude" placeholder="Longitude"><button onclick="regShop()">Register</button><button class="alt" onclick="S.gate='auth';draw()">Back</button>`);
  if(g=='auth'){const lg=S.auth!='signup',pf=esc(S.prefill||''),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`;
   return w(`<h3 style="margin-top:0">${lg?L('Welcome back'):L('Join')+' '+esc(S.city.brand)}</h3><div class="seg"><button class="${lg?'on':''}" onclick="setAuth('login')">${L('Log in')}</button><button class="${lg?'':'on'}" onclick="setAuth('signup')">${L('Sign up')}</button></div>`
-  +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button onclick="auth('login')">${L('Log in')}</button><p class="mut"><a href="#" onclick="startReset();return false">${L('Forgot password?')}</a></p><p class="mut">${L('New here?')} <a href="#" onclick="setAuth('signup');return false">${L('Create an account')}</a></p><div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="mut">Quick demo login</div><div class="demo-grid"><button type="button" class="alt" onclick="demoLogin('0911000002')">Customer</button><button type="button" class="alt" onclick="demoLogin('0911000003')">Restaurant</button><button type="button" class="alt" onclick="demoLogin('0911000004')">Driver</button><button type="button" class="alt" onclick="demoLogin('0911000001')">Admin</button></div></div>`
+  +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button onclick="auth('login')">${L('Log in')}</button><p class="mut"><a href="#" onclick="startReset();return false">${L('Forgot password?')}</a></p><p class="mut">${L('New here?')} <a href="#" onclick="setAuth('signup');return false">${L('Create an account')}</a></p>`
   :`<input id="an" type="text" aria-label="${L('Full name')}" placeholder="${L('Full name')}" autocomplete="name"><input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}">${sh}<button onclick="signupGo()">${L('Create account')}</button><p class="mut">${L('Already have an account?')} <a href="#" onclick="setAuth('login');return false">${L('Log in')}</a></p>`)
-  +`<p class="plink">${L('Own a restaurant?')} <a href="#" onclick="S.gate='mreg';draw();return false">${L('Partner with us')}</a></p>`)}
- return w(`<p>${L('Allow location so we can check that we deliver where you are.')}</p><button onclick="locate()">${L('Allow location')}</button>`)}
+  +`<p class="plink">${L('Own a restaurant?')} <a href="#" onclick="S.gate='mreg';draw();return false">${L('Partner with us')}</a></p>${themeToggleRow()}`)}
+ return w(`<p>${L('Allow location so we can check that we deliver where you are.')}</p><button onclick="locate()">${L('Allow location')}</button>${themeToggleRow()}`)}
 
 async function startObserve(city,distKm,radKm){
  S.city=city||{id:1,name:'Durame',brand:'DURAMEGO'};S.observe=true;S.observeKm=distKm||null;S.orderRadiusKm=radKm||10;
@@ -367,9 +439,139 @@ function ordersList(){return S.orders.map(o=>{const i=ST.indexOf(o.status),x=o.s
 function admin(){const t=S.atab||'over',na=(S.appr||[]).length,nw=S.adm.filter(o=>!o.driver&&['CONFIRMED','PREPARING'].includes(o.status)).length,
  T=[['over','Overview',0],['ord','Orders',nw],['res','Restaurants',na],['drv','Drivers',0],['tg','Telegram Bot',0],['set','Settings',0]];
  return `<div class="atabs">${T.map(x=>`<button class="${t==x[0]?'':'alt'}" onclick="S.atab='${x[0]}';S.msg='';draw();scrollTo(0,0)">${x[1]}${x[2]?`<span class="bd">${x[2]}</span>`:''}</button>`).join('')}</div>`+(t=='ord'?adminOrders():t=='res'?restaurantsPanel():t=='drv'?driversPanel():t=='tg'?tgPanel():t=='set'?settingsPanel():statsPanel())}
-function adminOrders(){const av=S.drv.filter(d=>d.status=='AVAILABLE'),mins=o=>Math.floor((Date.now()-new Date(o.createdAt))/60000),st=S.set||{};
+function ordChBadge(o){const n=String(o&&o.deliveryNote||'');if(n.startsWith('[Telegram Bot]'))return `<span class="pill" style="margin-left:4px">${ico('send',11,'si m0')} Telegram</span>`;if(n.startsWith('[Phone Call]'))return `<span class="pill" style="margin-left:4px">📞 Phone</span>`;return ''}
+const PO_SPOTS=[
+ {name:'Durame Center',lat:7.2360,lon:37.9020},
+ {name:'Unity Square',lat:7.2363,lon:37.9024},
+ {name:'Commercial Street',lat:7.2348,lon:37.9012},
+ {name:'Stadium Road',lat:7.2377,lon:37.9039},
+ {name:'Bus Station Road',lat:7.2389,lon:37.9012},
+];
+let PO={qty:{}};
+function poHavKm(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function poMerchant(){const el=document.getElementById('pom');const mid=el?+el.value:0;return (S.mers||[]).find(m=>m.id==mid&&m.active&&m.approved)||(S.mers||[]).find(m=>m.active&&m.approved)}
+function poRenderItems(){
+ const m=poMerchant(),box=document.getElementById('poitems');if(!box)return;
+ if(!m){box.innerHTML='<div class="mut">No active approved shops available.</div>';poRecalc();return}
+ const items=(m.items||[]).filter(i=>i.available&&i.approved);
+ box.innerHTML=items.map(i=>{const q=PO.qty[i.id]||0;return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(i.name)}</b> <span class="mut">· ${etb(i.priceEtb)}</span></span><span class="qty"><button type="button" class="alt" onclick="poStep(${i.id},-1)">−</button> <b style="display:inline-block;min-width:20px;text-align:center">${q}</b> <button type="button" class="alt" onclick="poStep(${i.id},1)">+</button></span></div>`}).join('')||'<div class="mut">No approved available items in this shop.</div>';
+ poRecalc();
+}
+function poStep(iid,d){PO.qty[iid]=Math.max(0,Math.min(20,(PO.qty[iid]||0)+d));if(!PO.qty[iid])delete PO.qty[iid];poRenderItems()}
+function poPickSpot(){
+ const sel=document.getElementById('pospot');if(!sel||sel.value==='custom')return;
+ const s=PO_SPOTS[+sel.value];if(!s)return;
+ document.getElementById('polat').value=s.lat.toFixed(4);
+ document.getElementById('polon').value=s.lon.toFixed(4);
+ poRecalc();
+}
+function poRecalc(){
+ const sumEl=document.getElementById('posum'),m=poMerchant();if(!sumEl||!m)return;
+ const items=(m.items||[]).filter(i=>i.available&&i.approved);
+ let sub=0;for(const it of items)sub+=(PO.qty[it.id]||0)*it.priceEtb;
+ const lat=parseFloat(document.getElementById('polat').value),lon=parseFloat(document.getElementById('polon').value),tip=+document.getElementById('potip').value||0;
+ const z=(S.zones||[]).find(x=>x.id==m.zoneId)||{baseFee:25,maxRadiusKm:10},st=S.set||{};
+ const bFee=Math.max(25,st.feeBase||25,z.baseFee||25),bKm=st.feeBaseKm??1,perKm=st.feePerKm??10,maxKm=Math.max(10,z.maxRadiusKm||10);
+ const validCoords=!isNaN(lat)&&!isNaN(lon);
+ const dKm=validCoords?poHavKm(m.lat,m.lon,lat,lon):0,cityKm=validCoords?poHavKm(7.2333,37.9000,lat,lon):0;
+ const fee=bFee+Math.ceil(Math.max(0,dKm-bKm))*perKm,inZone=validCoords&&dKm<=maxKm&&cityKm<=maxKm;
+ sumEl.innerHTML=`<div class="row"><span>Items subtotal</span><b>${etb(sub)}</b></div><div class="row"><span>Delivery fee (${dKm.toFixed(1)} km · min 25 ETB)</span><b>${etb(fee)}</b></div><div class="row"><span>Driver tip</span><b>${etb(tip)}</b></div><hr><div class="row"><b>Total (Cash on Delivery)</b><b>${etb(sub+fee+tip)}</b></div>`+(validCoords&&!inZone?`<p class="err" style="margin:6px 0 0">Outside Durame ${maxKm} km zone (${cityKm.toFixed(1)} km away).</p>`:'');
+}
+function phoneOrderDlg(){
+ const shops=(S.mers||[]).filter(m=>m.active&&m.approved);
+ if(!shops.length)return toast('No active approved shops available.');
+ PO={qty:{}};closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" aria-labelledby="pot" style="max-width:520px;max-height:90vh;overflow:auto">
+  <div class="row"><h3 id="pot">📞 Record Phone Call Order</h3><button type="button" class="alt" style="padding:4px 10px" onclick="closeDlg()">✕</button></div>
+  <div class="mut">Log an incoming customer call straight into DurameGO orders & rider dispatch.</div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+   <label>Customer name<input id="pon" type="text" placeholder="Full name"></label>
+   <label>Customer phone<input id="pop" type="tel" inputmode="numeric" placeholder="09XXXXXXXX"></label>
+  </div>
+  <label>Shop / Store<select id="pom" style="width:100%;margin-top:4px" onchange="PO.qty={};poRenderItems()">${shops.map(m=>`<option value="${m.id}">${esc(m.name)} (${esc(m.vertical)})</option>`).join('')}</select></label>
+  <label>Items</label>
+  <div id="poitems" class="card" style="margin:4px 0 0;padding:8px 10px;max-height:170px;overflow:auto"></div>
+  <label>Durame Delivery Area<select id="pospot" style="width:100%;margin-top:4px" onchange="poPickSpot()">${PO_SPOTS.map((s,i)=>`<option value="${i}">${esc(s.name)} (${s.lat.toFixed(4)}, ${s.lon.toFixed(4)})</option>`).join('')}<option value="custom">Custom coordinates</option></select></label>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+   <label>Latitude<input id="polat" type="text" value="7.2360" oninput="document.getElementById('pospot').value='custom';poRecalc()"></label>
+   <label>Longitude<input id="polon" type="text" value="37.9020" oninput="document.getElementById('pospot').value='custom';poRecalc()"></label>
+  </div>
+  <div class="grid" style="grid-template-columns:2fr 1fr;gap:8px">
+   <label>Landmark / Address<input id="poaddr" type="text" placeholder="e.g. Blue gate near Stadium"></label>
+   <label>Tip<select id="potip" style="width:100%;margin-top:4px" onchange="poRecalc()"><option value="0">ETB 0</option><option value="10" selected>ETB 10</option><option value="20">ETB 20</option><option value="30">ETB 30</option></select></label>
+  </div>
+  <label>Extra note (optional)<input id="ponote" type="text" placeholder="Call note or instructions"></label>
+  <div id="posum" class="card" style="margin:10px 0 0;background:var(--surf)"></div>
+  <p class="err" id="poerr" role="alert"></p>
+  <div class="btns"><button type="button" class="alt" onclick="closeDlg()">Cancel</button><button type="button" id="pook" onclick="savePhoneOrder()">Record Order</button></div>
+ </div>`;
+ d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);poRenderItems();
+ setTimeout(()=>{const e=document.getElementById('pon');e&&e.focus()},50);
+}
+async function savePhoneOrder(){
+ const err=document.getElementById('poerr'),btn=document.getElementById('pook'),m=poMerchant();
+ if(!m){err.textContent='Choose a shop.';return}
+ const customerName=document.getElementById('pon').value.trim(),customerPhone=ph(document.getElementById('pop').value);
+ const lat=Number(document.getElementById('polat').value),lon=Number(document.getElementById('polon').value);
+ const addressText=document.getElementById('poaddr').value.trim(),deliveryNote=document.getElementById('ponote').value.trim(),tip=+document.getElementById('potip').value||0;
+ const items=Object.entries(PO.qty).filter(([,q])=>q>0).map(([id,qty])=>({menuItemId:+id,qty}));
+ if(customerName.length<2){err.textContent='Enter customer name (2+ characters).';return}
+ if(!/^\d{9,15}$/.test(customerPhone)){err.textContent='Enter a valid phone number (e.g. 09XXXXXXXX).';return}
+ if(!items.length){err.textContent='Add at least one item.';return}
+ if(isNaN(lat)||isNaN(lon)){err.textContent='Enter valid Durame coordinates.';return}
+ btn.disabled=true;err.textContent='';
+ try{
+  const o=await api('/admin/orders/phone',{m:'POST',b:{customerName,customerPhone,merchantId:m.id,items,lat,lon,addressText:addressText||undefined,deliveryNote:deliveryNote||undefined,tip}});
+  closeDlg();toast(`Phone order #${o.id} recorded`);await load();
+ }catch(e){
+  btn.disabled=false;
+  err.textContent=e.message=='OUT_OF_ZONE'?`Outside Durame ${e.j.maxKm} km delivery zone (${e.j.distanceKm.toFixed(1)} km away).`:errTxt(e);
+ }
+}
+function admFilterOrders(list){
+ const q=(S.admOrdQ||'').trim().toLowerCase(),f=S.admOrdF||'all';
+ return (list||[]).filter(o=>{
+  const ch=String(o.deliveryNote||'');
+  if(f==='active'&&['DELIVERED','CANCELLED'].includes(o.status))return false;
+  if(f==='need'&&(!['CONFIRMED','PREPARING'].includes(o.status)||o.driver))return false;
+  if(f==='tg'&&!ch.startsWith('[Telegram Bot]'))return false;
+  if(f==='phone'&&!ch.startsWith('[Phone Call]'))return false;
+  if(f==='done'&&o.status!=='DELIVERED')return false;
+  if(f==='cancel'&&o.status!=='CANCELLED')return false;
+  if(q){
+   const hay=`#${o.id} ${o.user&&o.user.name||''} ${o.user&&o.user.phone||''} ${o.merchant&&o.merchant.name||''} ${o.driver&&o.driver.name||''}`.toLowerCase();
+   if(!hay.includes(q))return false;
+  }
+  return true;
+ });
+}
+function admOrdersRows(list){
+ const av=S.drv.filter(d=>d.status=='AVAILABLE'),mins=o=>Math.floor((Date.now()-new Date(o.createdAt))/60000);
  const drvCell=o=>o.driver?esc(o.driver.name):o.pendingOffer?`<span class="pill" data-aexp="${esc(o.pendingOffer.expiresAt)}">Asking ${esc(o.pendingOffer.driverName)} (${Math.max(1,Math.ceil((new Date(o.pendingOffer.expiresAt)-Date.now())/1000))}s)</span>`:'—';
- return `<div class="row" style="margin-bottom:10px"><div><h2 style="margin:0">Orders</h2><div class="mut">${st.autoAccept!==0?'Auto-accept ON':'Manual accept'} · ${st.askDriverFirst!==0?'Ask driver first ON':'Direct auto-assign'}</div></div><span><span class="mut">${av.length} ${av.length==1?'driver':'drivers'} free</span> <button onclick="autoD()">Auto-dispatch all</button></span></div><div class="card tw"><table><tr class="hd"><th>ID<th>Customer<th>Shop<th>Zone<th>Driver<th>Total<th>Age<th>Status<th>Assign<th></tr>${S.adm.map(o=>{const late=mins(o)>35&&!['DELIVERED','CANCELLED'].includes(o.status);return `<tr><td data-l="Order"><b>#${o.id}</b><td data-l="Customer">${esc(o.user.name)}<td data-l="Shop"><span class="adm-shop">${shopThumbHtml(o.merchant)}<span>${esc(o.merchant.name)}</span></span><td data-l="Zone">${esc(o.zone.name)}<td data-l="Driver">${drvCell(o)}<td data-l="Total">${etb(o.total)}<td data-l="Age"><span class="pill ${late?'w':''}">${mins(o)} min</span><td data-l="Status"><select aria-label="Status" onchange="setSt(${o.id},this.value)">${ST.filter(s=>s!='DELIVERED'||o.status=='DELIVERED').map(s=>`<option ${o.status==s?'selected':''} value="${s}">${LBL[s]}</option>`).join('')}</select><td data-l="Assign">${o.driver||['DELIVERED','CANCELLED'].includes(o.status)?'':`<select aria-label="Assign driver" onchange="assign(${o.id},this.value)"><option value="">Choose</option>${av.map(d=>`<option value="${d.id}">${esc(d.name)} (${esc(d.zone.name)})</option>`).join('')}</select>`}<td class="act"><button class="alt" ${o.refunded?'disabled':''} onclick="refund(${o.id})">${o.refunded?'Refunded':'Refund'}</button></tr>`}).join('')||'<tr><td colspan="10">No orders yet.</td></tr>'}</table></div>`}
+ const rows=admFilterOrders(list);
+ return rows.map(o=>{const late=mins(o)>35&&!['DELIVERED','CANCELLED'].includes(o.status);return `<tr><td data-l="Order"><button type="button" class="alt" style="padding:3px 9px;min-height:30px;font-size:13px" onclick="viewOrderDlg(${o.id})"><b class="mono">#${o.id}</b></button>${ordChBadge(o)}<td data-l="Customer"><b>${esc(o.user.name)}</b>${o.user.phone?`<div class="mut mono">${esc(o.user.phone)}</div>`:''}<td data-l="Shop"><span class="adm-shop">${shopThumbHtml(o.merchant)}<span>${esc(o.merchant.name)}</span></span><td data-l="Zone">${esc(o.zone.name)}<td data-l="Driver">${drvCell(o)}<td data-l="Total"><b>${etb(o.total)}</b><td data-l="Age"><span class="mut mono"${late?' style="color:var(--bad);font-weight:700"':''}>${mins(o)}m</span><td data-l="Status"><select aria-label="Status" onchange="setSt(${o.id},this.value)">${ST.filter(s=>s!='DELIVERED'||o.status=='DELIVERED').map(s=>`<option ${o.status==s?'selected':''} value="${s}">${LBL[s]}</option>`).join('')}</select><td data-l="Assign">${o.driver||['DELIVERED','CANCELLED'].includes(o.status)?'':`<select aria-label="Assign driver" onchange="assign(${o.id},this.value)"><option value="">Choose</option>${av.map(d=>`<option value="${d.id}">${esc(d.name)} (${esc(d.zone.name)})</option>`).join('')}</select>`}<td class="act"><button class="alt" ${o.refunded?'disabled':''} onclick="refund(${o.id})">${o.refunded?'Refunded':'Refund'}</button></tr>`}).join('')||'<tr><td colspan="10">No matching orders.</td></tr>';
+}
+function admOrdersUpdate(q){S.admOrdQ=q;const tb=document.getElementById('admOrdTb');if(tb)tb.innerHTML=admOrdersRows(S.adm)}
+function viewOrderDlg(id){
+ const o=(S.adm||[]).find(x=>x.id==id);if(!o)return;
+ closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:480px;max-height:88vh;overflow:auto"><div class="row"><h3 class="mono" style="margin:0">#${o.id} · ${esc(LBL[o.status]||o.status)}</h3><button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">✕</button></div>
+  <div class="mut" style="margin-top:4px">${new Date(o.createdAt).toLocaleString()} · ${esc(o.zone.name)}</div>
+  <div class="card" style="margin:12px 0"><b>${esc(o.user.name)}</b>${o.user.phone?` · <a class="mono" href="tel:${esc(o.user.phone)}">${esc(o.user.phone)}</a>`:''}<div class="mut" style="margin-top:4px">Shop: ${esc(o.merchant.name)}</div>${o.driver?`<div class="mut">Driver: ${esc(o.driver.name)}</div>`:''}${o.deliveryNote?`<div class="mut" style="margin-top:4px">Note: ${esc(o.deliveryNote)}</div>`:''}</div>
+  <div class="card" style="margin-bottom:12px">${(o.items||[]).map(i=>`<div class="row" style="padding:3px 0"><span>${i.qty}× ${esc(i.name)}</span><b class="mono">${etb(i.price*i.qty)}</b></div>`).join('')}<hr style="border:0;border-top:1px solid var(--line);margin:8px 0"><div class="row"><span>Subtotal</span><span class="mono">${etb(o.subtotal)}</span></div><div class="row"><span>Delivery</span><span class="mono">${etb(o.deliveryFee)}</span></div>${o.tip?`<div class="row"><span>Tip</span><span class="mono">${etb(o.tip)}</span></div>`:''}<div class="row" style="margin-top:4px"><b>Total (COD)</b><b class="mono">${etb(o.total)}</b></div></div>
+  <div class="btns"><a class="btn alt" style="flex:1" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${o.custLat},${o.custLon}">Open GPS Pin</a><button type="button" onclick="closeDlg()">Close</button></div></div>`;
+ d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);
+}
+function adminOrders(){const av=S.drv.filter(d=>d.status=='AVAILABLE'),st=S.set||{},f=S.admOrdF||'all',all=S.adm||[];
+ const openN=all.filter(o=>!['DELIVERED','CANCELLED'].includes(o.status)).length;
+ const needN=all.filter(o=>['CONFIRMED','PREPARING'].includes(o.status)&&!o.driver).length;
+ const tgN=all.filter(o=>String(o.deliveryNote||'').startsWith('[Telegram Bot]')).length;
+ const phN=all.filter(o=>String(o.deliveryNote||'').startsWith('[Phone Call]')).length;
+ const filters=[['all','All ('+all.length+')'],['active','Active ('+openN+')'],['need','Needs driver ('+needN+')'],['tg','Telegram ('+tgN+')'],['phone','Phone ('+phN+')'],['done','Delivered'],['cancel','Cancelled']];
+ return `<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">Open orders</div><div class="adm-stat-v">${openN}</div><div class="adm-stat-s">${needN} need driver</div></div><div class="adm-stat"><div class="adm-stat-k">Drivers free</div><div class="adm-stat-v">${av.length}</div><div class="adm-stat-s">Ready for dispatch</div></div><div class="adm-stat"><div class="adm-stat-k">Telegram orders</div><div class="adm-stat-v">${tgN}</div><div class="adm-stat-s">Direct bot checkout</div></div><div class="adm-stat"><div class="adm-stat-k">Phone orders</div><div class="adm-stat-v">${phN}</div><div class="adm-stat-s">Call center logged</div></div></div>`
+ +`<div class="row" style="margin-bottom:10px"><div><h2 style="margin:0">Orders</h2><div class="mut">${st.autoAccept!==0?'Auto-accept ON':'Manual accept'} · ${st.askDriverFirst!==0?'Ask driver first ON':'Direct auto-assign'}</div></div><span class="row" style="gap:6px"><button onclick="phoneOrderDlg()">+ Record Phone Order</button> <button class="alt" onclick="autoD()">Auto-dispatch all</button></span></div>`
+ +`<div class="adm-filter"><input type="search" aria-label="Filter orders" placeholder="Search #id, customer, phone, shop…" value="${esc(S.admOrdQ||'')}" oninput="admOrdersUpdate(this.value)"></div><div class="pills" style="margin-bottom:12px">${filters.map(x=>`<button type="button" class="pill2 ${f===x[0]?'on':''}" onclick="S.admOrdF='${x[0]}';draw()">${x[1]}</button>`).join('')}</div>`
+ +`<div class="card tw"><table><thead><tr class="hd"><th>ID<th>Customer<th>Shop<th>Zone<th>Driver<th>Total<th>Age<th>Status<th>Assign<th></tr></thead><tbody id="admOrdTb">${admOrdersRows(all)}</tbody></table></div>`}
 let gw=null,wl=null,lastSent=0,offerTickReload=0;
 async function loadDriver(){S.loading=true;try{S.dme=await api('/driver/me');S.dord=await api('/driver/orders');S.doffers=await api('/driver/offers').catch(()=>[]);S.dearn=await api('/driver/earnings');S.loading=false;startGps();draw()}catch(e){S.loading=false;fail(e)}}
 function startGps(){if(gw!==null||!navigator.geolocation||!S.dme||S.dme.status=='OFFLINE')return;
@@ -377,9 +579,11 @@ function startGps(){if(gw!==null||!navigator.geolocation||!S.dme||S.dme.status==
  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})}catch{}}
 function stopGps(){if(gw!==null){navigator.geolocation.clearWatch(gw);gw=null}if(wl){wl.release().catch(()=>{});wl=null}}
 const maps=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${la},${lo}`;
-function driverView(){const t=S.dtab||'orders';return `<div class="row" style="justify-content:flex-start;margin-bottom:10px"><button class="${t=='orders'?'':'alt'}" onclick="S.dtab='orders';draw()">Orders${(S.doffers||[]).length?' ('+S.doffers.length+')':''}</button><button class="${t=='earn'?'':'alt'}" onclick="S.dtab='earn';draw()">My earnings</button><button class="${t=='set'?'':'alt'}" onclick="S.dtab='set';draw()">Settings</button></div>`+(t=='earn'?earnView():t=='set'?themeCardHtml():driverOrdersView())}
-function earnView(){const e=S.dearn;if(!e)return '<p>Loading…</p>';const k=(l,x)=>`<div class="card kpi"><span class="mut">${l}</span><b>${etb(x.amount)}</b><span class="mut">${x.count} deliveries</span></div>`;
- return `<div class="kpis">${k('Today',e.today)}${k('Last 7 days',e.week)}${k('All time',e.all)}</div><p class="mut">You earn the delivery fee plus the tip on every delivered order.</p><h3 style="margin:10px 0">Recent deliveries</h3>${e.recent.map(r=>`<div class="card row"><span>#${r.id} · ${esc(r.shop)}</span><b>${etb(r.amount)}</b></div>`).join('')||'<div class="card">No deliveries yet.</div>'}`}
+function driverView(){const t=S.dtab||'orders';return `<div class="atabs">${[['orders','Orders'+((S.doffers||[]).length?' ('+S.doffers.length+')':'')],['earn','My earnings'],['set','Settings']].map(x=>`<button class="${t==x[0]?'':'alt'}" onclick="S.dtab='${x[0]}';draw()">${x[1]}</button>`).join('')}</div>`+(t=='earn'?earnView():t=='set'?themeCardHtml():driverOrdersView())}
+function earnView(){const e=S.dearn;if(!e)return '<p class="mut">Loading…</p>';
+ return `<div class="adm-glass-hero"><div class="mut">All-time driver earnings</div><div class="adm-hero-val">${etb(e.all.amount)}</div><div class="adm-delta" style="margin-top:4px">${e.all.count} completed deliveries · Tips go 100% to you</div></div>`
+ +`<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">Today</div><div class="adm-stat-v">${etb(e.today.amount)}</div><div class="adm-stat-s">${e.today.count} deliveries</div></div><div class="adm-stat"><div class="adm-stat-k">Last 7 days</div><div class="adm-stat-v">${etb(e.week.amount)}</div><div class="adm-stat-s">${e.week.count} deliveries</div></div><div class="adm-stat"><div class="adm-stat-k">All time</div><div class="adm-stat-v">${etb(e.all.amount)}</div><div class="adm-stat-s">${e.all.count} deliveries</div></div></div>`
+ +`<p class="mut">You earn your part of the delivery fee plus 100% of every tip on delivered orders.</p><h3 style="margin:12px 0 8px">Recent deliveries</h3>${e.recent.map(r=>`<div class="card row"><span><b class="mono">#${r.id}</b> · ${esc(r.shop)}</span><b class="mono">${etb(r.amount)}</b></div>`).join('')||'<div class="card">No deliveries yet.</div>'}`}
 function offerCardHtml(f){const o=f.order,sec=Math.max(1,Math.ceil((new Date(f.expiresAt)-Date.now())/1000)),pct=Math.min(100,Math.max(0,Math.round(sec/45*100)));
  return `<div class="card offer-card"><div class="row"><b>${ico('bike',16,'si')}New delivery request #${o.id}</b><span class="pill" data-exp="${esc(f.expiresAt)}">${sec}s</span></div><div class="offer-bar"><i data-bar-exp="${esc(f.expiresAt)}" style="width:${pct}%"></i></div><div><b>${esc(o.merchant.name)}</b>${o.merchant.address?' · <span class="mut">'+esc(o.merchant.address)+'</span>':''}</div><div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')} · ${f.distanceKm.toFixed(1)} km trip</div><div style="margin-top:6px"><b style="color:var(--ok)">You earn ${etb(f.youKeep)}</b> <span class="mut">(Collect ${etb(o.total)})</span></div>${o.deliveryNote?`<div class="card" style="background:var(--note-bg);margin:8px 0">${ico('note',15,'si')}${esc(o.deliveryNote)}</div>`:''}<div class="row" style="margin-top:10px;gap:8px"><button class="alt" style="flex:1" onclick="dOffer(${f.id},'decline')">Decline</button><button style="flex:2" onclick="dOffer(${f.id},'accept')">Accept delivery</button></div></div>`}
 function driverOrdersView(){const d=S.dme;if(!d)return `<p>${S.loading?'Loading…':'No driver profile found for this login. Ask the admin.'}</p>`;const on=d.status!='OFFLINE',offers=(S.doffers||[]);
@@ -455,7 +659,7 @@ async function loadMerchant(){S.loading=true;try{S.ms=await api('/merchant/me');
 function merchantView(){const m=S.ms;if(!m)return `<p>${S.loading?'Loading…':'No shop found for this login. Ask the admin.'}</p>`;const mt=S.mtab||'shop',tabs=`<div class="row" style="justify-content:flex-start;margin-bottom:10px"><button class="${mt=='shop'?'':'alt'}" onclick="S.mtab='shop';draw()">Shop</button><button class="${mt=='set'?'':'alt'}" onclick="S.mtab='set';draw()">Settings</button></div>`;if(mt=='set')return tabs+themeCardHtml();const open=m.active,mh=S.mhist||{todayCount:0,todaySales:0,orders:[]};
  return tabs+`<div class="card"><div class="row"><div class="adm-shop">${shopThumbHtml(m)}<div><h2 style="margin:0">${esc(m.name)}</h2><div class="mut">${esc(m.vertical)} · ${esc(m.zone.name)} · ${esc(m.address||'')}</div></div></div><span class="pill ${m.approved?'':'w'}">${m.approved?(open?'Open':'Closed'):'Waiting for approval'}</span></div>${m.approved?`<p><button class="${open?'alt':''}" onclick="mOpen(${open?0:1})">${open?'Close shop (stop orders)':'Open shop'}</button></p>`:'<p class="mut">We are checking your restaurant. You can prepare your menu now. Customers will see it after approval.</p>'}</div>
  <div class="kpis"><div class="card kpi"><span class="mut">Delivered today</span><b>${mh.todayCount}</b></div><div class="card kpi"><span class="mut">Sales today</span><b>${etb(mh.todaySales)}</b></div></div>
- <h2 style="margin:14px 0 8px">Orders</h2>${S.mo.map(o=>`<div class="card"><div class="row"><b>#${o.id} · ${esc(o.user.name)}</b><span class="pill">${LBL[o.status]}</span></div><div>${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="mut">${etb(o.subtotal)}${o.driver?' · Driver '+esc(o.driver.name):o.status=='PREPARING'?' · Finding rider…':''}</div>${o.status=='CONFIRMED'?`<p><button onclick="mOrder(${o.id},'PREPARING')">Accept and start preparing</button> <button class="alt" onclick="rejectOrder(${o.id})">Reject</button></p>`:o.status=='PREPARING'&&!o.driver?`<p><button class="alt" onclick="rejectOrder(${o.id})">Cancel (out of stock)</button></p>`:''}</div>`).join('')||'<div class="card">No active orders right now. Your phone buzzes when one arrives.</div>'}
+ <h2 style="margin:14px 0 8px">Orders</h2>${S.mo.map(o=>`<div class="card"><div class="row"><b>#${o.id} · ${esc(o.user.name)} ${ordChBadge(o)}</b><span class="pill">${LBL[o.status]}</span></div><div>${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="mut">${etb(o.subtotal)}${o.driver?' · Driver '+esc(o.driver.name):o.status=='PREPARING'?' · Finding rider…':''}</div>${o.status=='CONFIRMED'?`<p><button onclick="mOrder(${o.id},'PREPARING')">Accept and start preparing</button> <button class="alt" onclick="rejectOrder(${o.id})">Reject</button></p>`:o.status=='PREPARING'&&!o.driver?`<p><button class="alt" onclick="rejectOrder(${o.id})">Cancel (out of stock)</button></p>`:''}</div>`).join('')||'<div class="card">No active orders right now. Your phone buzzes when one arrives.</div>'}
  <h2 style="margin:14px 0 8px">Menu</h2><p class="mut">Approved prices are locked. To change a name or price, press Request change and the admin decides.${m.vertical=='Construction Material'?' Only add compact hardware & construction items a motorbike can carry (hand tools, fasteners, sealants, fittings).':''}</p><div class="card">${m.items.map(i=>`<div class="row" style="margin:10px 0"><div class="adm-shop" style="flex:2;min-width:190px"><div class="tile" style="width:44px;height:44px;border-radius:10px;background:var(--surf);position:relative;overflow:hidden;display:grid;place-items:center;flex:none"><img src="${itemImg(i.name,m.vertical)}" alt="${esc(i.name)}" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"><span>${emo(i.name,m.vertical)}</span></div><input id="n${i.id}" type="text" value="${esc(i.name)}" aria-label="Item name" style="flex:1;min-width:120px"></div><input id="p${i.id}" type="number" min="1" value="${i.priceEtb}" aria-label="Price in birr" style="width:96px"><span><button onclick="mSave(${i.id})">${i.approved?'Request change':'Save'}</button> <button class="alt" onclick="mAvail(${i.id},${i.available?0:1})">${i.available?'Mark sold out':'Back in stock'}</button> <button class="alt" onclick="mDel(${i.id})">Delete</button></span></div>${i.available?'':'<div class="mut">Sold out. Customers cannot order this.</div>'}${i.approved?'':'<div class="mut">Waiting for admin approval. Customers cannot see it yet.</div>'}${i.pendingPrice||i.pendingName?'<div class="mut">Change waiting for approval: '+esc(i.pendingName||i.name)+' · '+etb(i.pendingPrice||i.priceEtb)+'</div>':''}`).join('')||'<p class="mut">No items yet. Add your first item below.</p>'}<hr><div class="row"><input id="nn" type="text" placeholder="New item name" style="flex:2;min-width:140px"><input id="np" type="number" min="1" placeholder="Price (birr)" style="width:120px"><button onclick="mAdd()">Add item</button></div></div>`
  +(mh.orders&&mh.orders.length?`<h2 style="margin:18px 0 8px">Past orders</h2>`+mh.orders.slice(0,10).map(o=>`<div class="card row"><div><b>#${o.id}</b> · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}<div class="mut">${new Date(o.createdAt).toLocaleString()}${o.driver?' · '+esc(o.driver.name):''}</div></div><div style="text-align:right"><span class="pill ${o.status=='CANCELLED'?'w':''}">${LBL[o.status]}</span><div style="margin-top:4px"><b>${etb(o.subtotal)}</b></div></div></div>`).join(''):'')}
 const mOpen=on=>act(()=>api('/merchant/me',{m:'PATCH',b:{active:!!on}}));
@@ -511,12 +715,16 @@ const saveSet=()=>act(async()=>{const b={feeBase:Number($('#fb').value),feeBaseK
  if(Object.values(b).some(n=>!Number.isInteger(n)||n<0))throw new Error('Please use whole numbers only (for example 1, not 0.5).');
  if(b.feeBase<25)throw new Error('Starting delivery fee in Durame must be at least 25 birr.');
  const r=await api('/admin/settings',{m:'PATCH',b});return `Saved: ${r.feeBase} birr base, first ${r.feeBaseKm} km, then ${r.feePerKm} birr per extra km`});
-function tgPanel(){const a=S.tgAdm||{configured:false,botUsername:null,webhookSecretSet:false,linkedCount:0,links:[],commands:[]};
- return `<div class="row" style="margin:6px 0 10px"><div><h2 style="margin:0">Telegram Bot System</h2><div class="mut">Order via Telegram chat, browse Durame stores, and receive live status alerts.</div></div><button onclick="openTgBot()">${ico('send',15,'si')}Test Bot Chat</button></div>`
- +`<div class="kpis"><div class="card kpi"><span class="mut">Bot token</span><b>${a.configured?'Connected':'Not set'}</b><span class="mut">${a.botUsername?'@'+esc(a.botUsername):'Set TELEGRAM_BOT_TOKEN & USERNAME'}</span></div><div class="card kpi"><span class="mut">Webhook secret</span><b>${a.webhookSecretSet?'Configured':'Missing'}</b><span class="mut">TELEGRAM_WEBHOOK_SECRET</span></div><div class="card kpi"><span class="mut">Linked users</span><b>${a.linkedCount||0}</b><span class="mut">Customers & riders</span></div></div>`
- +`<div class="card"><b>Register Telegram Webhook</b><div class="mut" style="margin:4px 0 8px">Point your @BotFather bot webhook to <code>${esc(location.origin)}/telegram/webhook</code> using HTTPS.</div><div class="row"><input id="tgwh" type="url" placeholder="https://your-domain.com/telegram/webhook" value="${esc(location.protocol=='https:'?location.origin+'/telegram/webhook':'')}" style="flex:1;min-width:220px"><button onclick="saveTgWebhook()">Set Webhook</button></div></div>`
- +`<div class="card"><b>Bot Commands</b><div style="margin-top:8px;display:grid;gap:6px">${(a.commands||[]).map(c=>`<div class="row"><code>/${esc(c.command)}</code><span class="mut">${esc(c.description)}</span></div>`).join('')}</div></div>`
+function tgPanel(){const a=S.tgAdm||{configured:false,botUsername:null,botTokenSet:false,webhookSecretSet:false,transportMode:'off',webhookUrl:null,lastError:null,linkedCount:0,links:[],commands:[]};const botHref=a.botUsername?`https://t.me/${a.botUsername}?start=order`:'';const modeLbl=a.transportMode=='polling'?'Live Polling (Auto)':a.transportMode=='webhook'?'Webhook':'Offline';
+ return `<div class="row" style="margin:6px 0 10px"><div><h2 style="margin:0">Telegram Bot System</h2><div class="mut">Anyone in Durame can browse & order directly on Telegram without opening the app — every order records automatically into DurameGO.</div></div>${botHref?`<a class="btn" style="background:var(--g);color:#fff;border:0" href="${esc(botHref)}" target="_blank" rel="noopener">${ico('send',15,'si')}Open @${esc(a.botUsername)}</a>`:''}</div>`
+ +`<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">Bot status</div><div class="adm-stat-v">${a.configured?'Connected':'Needs env setup'}</div><div class="adm-stat-s">${a.botUsername?'@'+esc(a.botUsername):'Set TELEGRAM_BOT_USERNAME'}</div></div><div class="adm-stat"><div class="adm-stat-k">Connection mode</div><div class="adm-stat-v">${esc(modeLbl)}</div><div class="adm-stat-s">${a.transportMode=='polling'?'No webhook URL needed':a.webhookUrl?esc(a.webhookUrl):'Waiting for bot token'}</div></div><div class="adm-stat"><div class="adm-stat-k">Bot token</div><div class="adm-stat-v">${a.botTokenSet?'Set':'Missing'}</div><div class="adm-stat-s">TELEGRAM_BOT_TOKEN</div></div><div class="adm-stat"><div class="adm-stat-k">Linked users</div><div class="adm-stat-v">${a.linkedCount||0}</div><div class="adm-stat-s">Telegram accounts</div></div></div>`
+ +(a.lastError?`<div class="card" style="border-color:var(--bad);color:var(--bad)"><b>Telegram notice:</b> ${esc(a.lastError)}${a.transportMode=='webhook'?' — Press "Enable Automatic Live Mode" below so the bot receives orders directly without a webhook URL.':''}</div>`:'')
+ +`<div class="card"><b>Zero-App Telegram Ordering (Automatic)</b><div class="mut" style="margin:4px 0 10px">Customers do not need to open or sign up on the web app. They simply open <b>@${esc(a.botUsername||'YourBot')}</b> on Telegram, browse shops, share their Durame GPS (10+ km) & phone number, and confirm Cash on Delivery — the server creates their customer record, places the order in <b>Orders</b>, and notifies drivers automatically.</div><div class="row" style="justify-content:flex-start"><button type="button" onclick="saveTgPolling()" ${!a.botTokenSet||a.transportMode=='polling'?'disabled':''}>${a.transportMode=='polling'?'Automatic Live Mode Active':'Enable Automatic Live Mode (Polling)'}</button></div></div>`
+ +`<div class="card"><b>How Customers Order via Telegram</b><ol style="margin:8px 0 0;padding-left:20px;line-height:1.65" class="mut"><li>Open <b>@${esc(a.botUsername||'YourBot')}</b> in Telegram and tap <b>Start</b> (<code>/start</code>).</li><li>Pick a category (Food, Grocery, Construction Material, or Local Retail) and add items to cart.</li><li>Tap <b>Share my location</b> so the bot verifies Durame coverage (10+ km) and delivery fee (starting from ETB 25).</li><li>Tap <b>Confirm & Place Order (COD)</b> and <b>Share my phone number</b> once — the order is immediately confirmed and recorded in <b>Orders</b>.</li></ol></div>`
+ +`<div class="card"><b>Optional: Custom HTTPS Webhook</b><div class="mut" style="margin:4px 0 8px">Only needed if you host on a public HTTPS domain instead of Automatic Live Mode.</div><div class="row"><input id="tgwh" type="url" placeholder="https://your-domain.com/telegram/webhook" value="${esc(a.webhookUrl||(location.protocol=='https:'?location.origin+'/telegram/webhook':''))}" style="flex:1;min-width:220px"><button class="alt" onclick="saveTgWebhook()">Set Webhook</button></div></div>`
+ +`<div class="card"><b>Bot Commands (Registered Automatically)</b><div style="margin-top:8px;display:grid;gap:6px">${(a.commands||[]).map(c=>`<div class="row"><code>/${esc(c.command)}</code><span class="mut">${esc(c.description)}</span></div>`).join('')}</div></div>`
  +`<h3 style="margin:14px 0 8px">Linked Telegram Accounts</h3><div class="card tw"><table><tr class="hd"><th>Phone<th>Channel<th>Linked at</tr>${(a.links||[]).map(l=>`<tr><td data-l="Phone"><b>${esc(l.phone)}</b><td data-l="Channel"><span class="pill">${esc(l.chatType)}</span><td data-l="Linked at">${new Date(l.createdAt).toLocaleString()}</tr>`).join('')||'<tr><td colspan="3">No linked Telegram accounts yet.</td></tr>'}</table></div>`}
+const saveTgPolling=()=>act(async()=>{await api('/admin/telegram/polling',{m:'POST'});return 'Automatic Telegram live polling enabled'});
 const saveTgWebhook=()=>act(async()=>{const webhookUrl=$('#tgwh').value.trim();if(!webhookUrl.startsWith('https://'))throw new Error('Webhook URL must start with https://');await api('/admin/telegram/set-webhook',{m:'POST',b:{webhookUrl}});return 'Telegram webhook updated'});
 const AM={"Home": "መነሻ", "Search": "ፈልግ", "Orders": "ትዕዛዞች", "Profile": "መገለጫ", "Good morning": "እንደምን አደሩ", "Good afternoon": "እንደምን ዋሉ", "Good evening": "እንደምን አመሹ", "What are you craving?": "ዛሬ ምን ልዘዝልዎ?", "Search restaurants and dishes": "ምግብ ቤቶችንና ምግቦችን ፈልግ", "All": "ሁሉም", "Food": "ምግብ", "Grocery": "ግሮሰሪ", "Construction Material": "የግንባታ ዕቃዎች", "Motorbike delivery only — compact tools & supplies": "በሞተር ሳይክል የሚጫኑ አነስተኛ የግንባታ ዕቃዎች ብቻ", "Local Retail": "የአካባቢ ሱቅ", "Go local. We deliver.": "በአካባቢ ይሂዱ። እኛ እናደርሳለን።", "Fresh from local kitchens to your door": "ከአካባቢው ምግብ ቤቶች በቀጥታ ወደ በርዎ", "Fair delivery fees": "ፍትሃዊ የማድረሻ ክፍያ", "Delivery from": "ማድረስ ከ", "Simple pricing by distance, no surprises": "በርቀት የሚሰላ ቀላል ዋጋ፣ ድብቅ ክፍያ የለም", "local restaurant": "የአካባቢ ምግብ ቤት", "local restaurants": "የአካባቢ ምግብ ቤቶች", "Every order supports a neighbour": "እያንዳንዱ ትዕዛዝ ጎረቤትን ይደግፋል", "Near you": "በአቅራቢያዎ", "All restaurants": "ሁሉም ምግብ ቤቶች", "Open now": "ክፍት ነው", "min": "ደቂቃ", "km": "ኪ.ሜ", "Too far": "በጣም ሩቅ", "No restaurants yet": "እስካሁን ምግብ ቤት የለም", "Nothing here yet": "እዚህ እስካሁን ምንም የለም", "We’re adding new places every week.": "በየሳምንቱ አዳዲስ ቦታዎችን እየጨመርን ነው።", "Nearest": "የቀረበ", "Fastest": "ፈጣን", "Cheapest delivery": "ርካሽ ማድረስ", "Recent searches": "የቅርብ ጊዜ ፍለጋዎች", "Dishes": "ምግቦች", "Restaurants": "ምግብ ቤቶች", "No match. Try another word.": "ምንም አልተገኘም። ሌላ ቃል ይሞክሩ።", "Type a restaurant or dish": "ምግብ ቤት ወይም ምግብ ይጻፉ", "Back": "ተመለስ", "Menu": "ምናሌ", "No items available right now.": "አሁን ምንም ዕቃ የለም።", "Add": "ጨምር", "This restaurant is too far from you.": "ይህ ምግብ ቤት ከእርስዎ በጣም ሩቅ ነው።", "We deliver up to": "የምናደርሰው እስከ", "View cart": "ጋሪን ተመልከት", "Your cart": "ጋሪዎ", "Delivering to": "የሚደርሰው ወደ", "Your current location": "አሁን ያሉበት ቦታ", "Saved addresses and a map pin are coming soon.": "የተቀመጡ አድራሻዎችና የካርታ ምልክት በቅርቡ ይመጣሉ።", "Driver tip (goes 100% to the rider)": "ለሹፌር ጉርሻ (100% ለሹፌሩ ይደርሳል)", "No tip": "ጉርሻ የለም", "Items": "ዕቃዎች", "Delivery": "ማድረስ", "Tip": "ጉርሻ", "Total": "ጠቅላላ", "Place order": "ትዕዛዝ ላክ", "Placing your order…": "ትዕዛዝዎን በመላክ ላይ…", "Payment": "ክፍያ", "Cash on delivery": "በእጅ ሲደርስ", "Coming soon": "በቅርቡ", "ETB": "ብር", "Telebirr is coming soon. Please pay cash on delivery.": "ቴሌብር በቅርቡ ይመጣል። እባክዎ በእጅ ሲደርስ ይክፈሉ።", "CBE Birr is coming soon. Please pay cash on delivery.": "ሲቢኢ ብር በቅርቡ ይመጣል። እባክዎ በእጅ ሲደርስ ይክፈሉ።", "Order placed!": "ትዕዛዝዎ ተልኳል!", "Your orders": "ትዕዛዞችዎ", "You’ve spent": "ያወጡት", "across": "በ", "delivered order": "የደረሰ ትዕዛዝ", "delivered orders": "የደረሱ ትዕዛዞች", "On its way": "በመንገድ ላይ", "History": "ታሪክ", "No past orders yet": "እስካሁን ያለፈ ትዕዛዝ የለም", "Your delivered orders will show up here.": "የደረሱ ትዕዛዞችዎ እዚህ ይታያሉ።", "Confirmed": "ተረጋግጧል", "Preparing": "እየተዘጋጀ ነው", "Rider assigned": "ሹፌር ተመድቧል", "On the way": "በመንገድ ላይ", "Delivered": "ደርሷል", "Order confirmed": "ትዕዛዝ ተረጋግጧል", "Driver assigned": "ሹፌር ተመድቧል", "Cancelled": "ተሰርዟል", "arriving in about": "የሚደርሰው በግምት በ", "Rider": "ሹፌር", "Waiting for a rider to be assigned": "ሹፌር እስኪመደብ በመጠበቅ ላይ", "Cancel order": "ትዕዛዝ ሰርዝ", "Cancel this order?": "ይህን ትዕዛዝ መሰረዝ ይፈልጋሉ?", "Order again": "እንደገና እዘዝ", "Refunded": "ተመላሽ ተደርጓል", "Browse restaurants": "ምግብ ቤቶችን ይመልከቱ", "Those items are not on the menu anymore.": "እነዚህ ዕቃዎች ከምናሌው ወጥተዋል።", "This restaurant is not available right now.": "ይህ ምግብ ቤት አሁን አይገኝም።", "customer": "ደንበኛ", "Total spent": "ጠቅላላ ወጪ", "Language": "ቋንቋ", "Log out": "ውጣ", "Cash on delivery today. Telebirr and CBE Birr are coming soon.": "ዛሬ በእጅ ሲደርስ ብቻ። ቴሌብርና ሲቢኢ ብር በቅርቡ ይመጣሉ።", "Welcome back": "እንኳን ደህና መጡ", "Join": "ይቀላቀሉ", "Log in": "ግባ", "Sign up": "ተመዝገብ", "Phone number": "ስልክ ቁጥር", "Password": "የይለፍ ቃል", "Password (6+ characters)": "የይለፍ ቃል (6+ ፊደል/ቁጥር)", "Full name": "ሙሉ ስም", "Show password": "የይለፍ ቃል አሳይ", "Create account": "መለያ ክፈት", "New here?": "አዲስ ነዎት?", "Create an account": "መለያ ይክፈቱ", "Already have an account?": "መለያ አለዎት?", "Own a restaurant?": "ምግብ ቤት አለዎት?", "Partner with us": "አጋር ይሁኑ", "is coming soon.": "በቅርቡ ይመጣል።", "We launch in Durame first.": "መጀመሪያ በዱራሜ እንጀምራለን።", "Not available in your region yet.": "በእርስዎ ክልል እስካሁን አይገኝም።", "Allow location so we can check that we deliver where you are.": "ባሉበት ቦታ እንደምናደርስ ለማረጋገጥ አካባቢዎን ይፍቀዱ።", "Allow location": "አካባቢ ፍቀድ", "Test as if I am in Durame": "በዱራሜ እንዳለሁ ሞክር", "This phone already has an account. Please log in.": "በዚህ ስልክ መለያ አለ። እባክዎ ይግቡ።", "Cannot reach the server. Check your internet and try again.": "ከአገልጋዩ ጋር መገናኘት አልተቻለም። ኢንተርኔትዎን ይፈትሹ እና እንደገና ይሞክሩ።", "That phone is already registered. Use Log in.": "ይህ ስልክ ቀደም ብሎ ተመዝግቧል። ግባ ይጠቀሙ።", "Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.": "ስልክ ወይም የይለፍ ቃል ተሳስቷል። ሲመዘገቡ የተጠቀሙትን በትክክል ይጠቀሙ፣ መለያ ከሌለዎት ተመዝገብን ይጫኑ።", "Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).": "የጻፉትን ያረጋግጡ (ስልክ ቁጥሮች ብቻ፣ የይለፍ ቃል 6 ወይም ከዚያ በላይ፣ ስም 2 ወይም ከዚያ በላይ)።", "This shop is outside the delivery zone for your location.": "ይህ ሱቅ ከእርስዎ አካባቢ የማድረሻ ክልል ውጭ ነው።", "Please log in again.": "እባክዎ እንደገና ይግቡ።", "This shop is not taking orders right now.": "ይህ ሱቅ አሁን ትዕዛዝ አይቀበልም።", "This order can no longer be cancelled.": "ይህ ትዕዛዝ ከእንግዲህ ሊሰረዝ አይችልም።", "An item in your cart just sold out. Please check your cart.": "በጋሪዎ ውስጥ ያለ አንድ ዕቃ አሁን አልቋል። እባክዎ ጋሪዎን ይመልከቱ።"};
 const L=s=>(S.lang=='am'&&AM[s])||s;Object.assign(AM,{'Notice':'ማስታወሻ','OK':'እሺ','Press back again to exit':'ለመውጣት ተመለስን እንደገና ይጫኑ'});
@@ -671,19 +879,19 @@ function custMain(){if(!['home','search','orders','me'].includes(S.tab))S.tab='h
  const page=S.mer!=null?shopPage():S.tab=='search'?searchPage():S.tab=='orders'?ordersPage():S.tab=='me'?profilePage():homePage();
  return page+cartBar()+navBar()+'<div style="height:96px"></div>'}
 function observeBanner(){const rad=S.orderRadiusKm||10;
- return `<div class="card" style="background:var(--tint-bg,rgba(37,137,255,.12));margin-bottom:12px"><div class="row" style="align-items:flex-start"><div><b>${ico('compass',15,'si')}${L('Observe only')} · ${esc(S.city?S.city.name:'Durame')}</b><div class="mut" style="margin-top:3px">${L('You are viewing the app from outside Durame’s')} ${rad} ${L('km')} ${L('delivery zone. Browsing is open across Ethiopia, and ordering is available within')} ${rad} ${L('km')} ${L('of Durame only.')}</div></div><div class="row" style="gap:6px"><button class="alt" style="padding:5px 10px;font-size:12px" onclick="openTgBot()">${ico('send',13,'si')}${L('Telegram Bot')}</button><button class="alt" style="padding:5px 10px;font-size:12px" onclick="S.observe=false;S.gate='loc';draw()">${L('Back')}</button><button style="padding:5px 10px;font-size:12px" onclick="goLogin()">${L('Log in')}</button></div></div></div>`}
+ return `<div class="card" style="background:var(--tint-bg,rgba(37,137,255,.12));margin-bottom:12px"><div class="row" style="align-items:flex-start"><div><b>${ico('compass',15,'si')}${L('Observe only')} · ${esc(S.city?S.city.name:'Durame')}</b><div class="mut" style="margin-top:3px">${L('You are viewing the app from outside Durame’s')} ${rad} ${L('km')} ${L('delivery zone. Browsing is open across Ethiopia, and ordering is available within')} ${rad} ${L('km')} ${L('of Durame only.')}</div></div><div class="row" style="gap:6px">${tgBtnHtml('btn alt ibtn','padding:5px 10px;font-size:12px;border-radius:10px',L('Telegram Bot'))}<button class="alt" style="padding:5px 10px;font-size:12px" onclick="S.observe=false;S.gate='loc';draw()">${L('Back')}</button><button style="padding:5px 10px;font-size:12px" onclick="goLogin()">${L('Log in')}</button></div></div></div>`}
 function observeMain(){if(!['home','search'].includes(S.tab))S.tab='home';
  const page=S.mer!=null?shopPage():S.tab=='search'?searchPage():homePage();
  const tabs=[['home','home','Home'],['search','search','Search']];
  const nav=`<nav class="nav" aria-label="Main">${tabs.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}</button>`).join('')}<button onclick="S.observe=false;S.gate='gpick';draw()"><span class="i">${ico('pin',21)}</span>${L('Change city')}</button></nav>`;
  return (S.mer==null?observeBanner():'')+page+nav+'<div style="height:96px"></div>'}
 function navBar(){const live=S.orders.some(o=>OPEN.includes(o.status));return `<nav class="nav" aria-label="Main">${TABS.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}${t[0]=='orders'&&live?'<span class="dot"></span>':''}</button>`).join('')}</nav>`}
-function rcard(m,h){const obs=S.gate=='observe',q=obs?null:(S.qs||{})[m.id],img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);return `<div class="rc ${h?'h':''}" tabindex="0" onclick="openShop(${m.id})" onkeydown="if(event.key=='Enter')openShop(${m.id})"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" decoding="sync" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span class="tag">${L('Open now')}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${q?' · '+q.distanceKm.toFixed(1)+' '+L('km'):m.address?' · '+esc(m.address):''}</div><div class="mini">${q?`<span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span>${ico('bike',14)} ${br(q.fee)}</span>`:obs?`<span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span>`:`<span>${ico('clock',14)} …</span>`}${q&&!q.inZone?`<span>${L('Too far')}</span>`:''}</div></div></div>`}
+function rcard(m,h){const obs=S.gate=='observe',q=obs?null:(S.qs||{})[m.id],img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);return `<div class="rc ${h?'h':''}" tabindex="0" onclick="openShop(${m.id})" onkeydown="if(event.key=='Enter')openShop(${m.id})"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" decoding="sync" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span class="tag">${L('Open now')}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${q?' · '+q.distanceKm.toFixed(1)+' '+L('km'):m.address?' · '+esc(m.address):''}</div><div class="rc-meta">${q?`<span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span>`:obs?`<span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span>`:`<span>${ico('clock',14)} …</span>`}${q&&!q.inZone?`<span aria-hidden="true">·</span><span style="color:var(--bad)">${L('Too far')}</span>`:''}</div></div></div>`}
 function homePage(){const obs=S.gate=='observe',nm=S.user&&S.user.name?S.user.name.split(' ')[0]:'',qs=S.qs||{},ms=S.merchants.filter(m=>!S.cat||S.cat=='All'||m.vertical==S.cat),
  near=[...ms].sort((a,b)=>((qs[a.id]||{}).distanceKm??99)-((qs[b.id]||{}).distanceKm??99)),fees=Object.values(qs).map(q=>q.fee),minFee=fees.length?Math.min(...fees):(obs?25:null),n=S.merchants.length,
  bn=[{t:L('Go local. We deliver.'),p:L('Fresh from local kitchens to your door'),e:ico('bike',68),g:'#174EA6,#2589FF'},{t:minFee!=null?L('Delivery from')+' '+br(minFee):L('Fair delivery fees'),p:L('Simple pricing by distance, no surprises'),e:ico('wallet',68),g:'#0F3A7A,#2589FF'},{t:n+' '+L(n==1?'local restaurant':'local restaurants'),p:L('Every order supports a neighbour'),e:ico('heart',68),g:'#101B30,#174EA6'}];
- return `<div class="view">${obs?'':`<div class="row" style="justify-content:space-between;margin-bottom:6px"><button class="chipbtn ibtn" style="margin-bottom:0" onclick="S.addrOpen=true;draw()">${IC.pin}${esc(locLabel())}${IC.chev}</button><button class="alt ibtn" style="border-radius:99px;padding:6px 12px;font-size:12px" onclick="openTgBot()">${ico('send',14,'si')}${L('Telegram Bot')}</button></div>`}<div style="padding-top:2px"><div class="mut">${greet()}${nm?', '+esc(nm):''}</div><h2 style="margin:2px 0 12px;font-size:26px">${L('What are you craving?')}</h2></div>
- <div class="search" role="button" tabindex="0" onclick="goTab('search')">${IC.search}${L('Search restaurants and dishes')}</div>
+ return `<div class="view">${obs?'':`<div class="row" style="justify-content:space-between;margin-bottom:8px"><button class="chipbtn ibtn" style="margin-bottom:0" onclick="S.addrOpen=true;draw()">${IC.pin}${esc(locLabel())}${IC.chev}</button>${tgBtnHtml('btn alt ibtn','border-radius:99px;padding:6px 13px;min-height:36px;font-size:12px',L('Telegram Bot'))}</div>`}<div style="padding-top:2px"><div class="mut">${greet()}${nm?', '+esc(nm):''}</div><h2 style="margin:2px 0 12px;font-size:26px">${L('What are you craving?')}</h2></div>
+ <div class="search" role="button" tabindex="0" onclick="goTab('search')" onkeydown="if(event.key=='Enter')goTab('search')">${IC.search}${L('Search restaurants and dishes')}</div>
  <div class="cats">${CATS.map(c=>`<button class="cat ${(S.cat||'All')==c[0]?'on':''}" onclick="S.cat='${c[0]}';draw()"><div class="ic">${ico(c[1],26)}</div><span>${L(c[0])}</span></button>`).join('')}</div>
  <div class="banners">${bn.map(b=>`<div class="bn" style="background:linear-gradient(135deg,${b.g})"><h3>${b.t}</h3><p>${b.p}</p><span class="em">${b.e}</span></div>`).join('')}</div>
  ${S.loading&&!S.merchants.length?'<div class="sk"></div><div class="sk"></div>':''}
@@ -703,11 +911,11 @@ function searchPage(){const srt=S.sort||'near';
  return `<div class="view"><input id="q" type="search" style="width:100%;border-radius:99px;padding:13px 18px" aria-label="${L('Search')}" placeholder="${L('Type a restaurant or dish')}" value="${esc(S.q||'')}" oninput="searchUpdate(this.value)" onkeydown="if(event.key=='Enter'){saveRecent(this.value);this.blur()}">
  <div class="pills" style="margin:12px 0">${[['near','Nearest'],['fast','Fastest'],['cheap','Cheapest delivery']].map(x=>`<button class="pill2 ${srt==x[0]?'on':''}" onclick="S.sort='${x[0]}';draw()">${L(x[1])}</button>`).join('')}</div>
  <div id="sres">${searchResultsHtml()}</div></div>`}
-function itemRow(m,i,cart,obs){const c=cart.find(x=>x.id==i.id);return `<div class="item">${tileHtml(i.name,m.vertical)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${br(i.priceEtb)}</div></div>${obs?`<span class="pill">${L('View only')}</span>`:c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" aria-label="${L('Add')} ${esc(i.name)}" onclick="addI(${m.id},${i.id},1)">+</button>`}</div>`}
+function itemRow(m,i,cart,obs){const c=cart.find(x=>x.id==i.id);return `<div class="item">${tileHtml(i.name,m.vertical)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${br(i.priceEtb)}</div></div>${obs?`<span class="mut" style="font-size:12px">${L('View only')}</span>`:c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" aria-label="${L('Add')} ${esc(i.name)}" onclick="addI(${m.id},${i.id},1)">+</button>`}</div>`}
 function shopPage(){const m=S.merchants.find(x=>x.id==S.mer);if(!m)return '';const obs=S.gate=='observe',q=obs?null:(S.qs||{})[m.id],outZone=obs||(q&&!q.inZone),cart=outZone?[]:(S.cartM==m.id?S.cart:[]),img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);
  return `<div class="view"><div class="shophead${img?' has-img':''}" style="background:${grad(m.name)}"><button class="back" aria-label="${L('Back')}" onclick="S.mer=null;draw()">${ico('arrowLeft',18)}</button><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" decoding="sync" fetchpriority="high" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>
- <div style="padding:14px 2px 4px"><h2 style="margin:0;font-size:26px">${esc(m.name)}</h2><div class="mut">${L(m.vertical)} · ${esc(m.address||m.zone.name)}</div>${m.vertical=='Construction Material'?`<div class="mut" style="margin-top:4px">${ico('bike',14,'si')} ${L('Motorbike delivery only — compact tools & supplies')}</div>`:''}${q?`<div class="mini"><span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span>${ico('bike',14)} ${br(q.fee)}</span><span>${ico('pin',14)} ${q.distanceKm.toFixed(1)} ${L('km')}</span></div>`:obs?`<div class="mini"><span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span></div>`:''}${obs?`<p class="mut" style="margin:8px 0 0"><b>${L('Observe only')}</b> · ${L('Ordering is available within 10 km of Durame only.')}</p>`:q&&!q.inZone?`<p class="err">${L('This restaurant is too far from you.')} ${L('We deliver up to')} ${q.maxKm} ${L('km')}</p>`:''}</div>
- <h3 class="sec" style="margin:14px 2px 8px">${L('Menu')}</h3>${m.items.map(i=>itemRow(m,i,cart,outZone)).join('')||`<div class="card">${L('No items available right now.')}</div>`}</div>`}
+ <div class="card shop-sheet"><h2 style="margin:0;font-size:26px">${esc(m.name)}</h2><div class="mut" style="margin-top:4px">${L(m.vertical)} · ${esc(m.address||m.zone.name)}</div>${m.vertical=='Construction Material'?`<div class="mut" style="margin-top:6px">${ico('bike',14,'si')} ${L('Motorbike delivery only — compact tools & supplies')}</div>`:''}${q?`<div class="mini"><span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${q.distanceKm.toFixed(1)} ${L('km')}</span></div>`:obs?`<div class="mini"><span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span></div>`:''}${obs?`<p class="mut" style="margin:8px 0 0"><b>${L('Observe only')}</b> · ${L('Ordering is available within 10 km of Durame only.')}</p>`:q&&!q.inZone?`<p class="err">${L('This restaurant is too far from you.')} ${L('We deliver up to')} ${q.maxKm} ${L('km')}</p>`:''}</div>
+ <h3 class="sec" style="margin:14px 2px 10px">${L('Menu')}</h3>${m.items.map(i=>itemRow(m,i,cart,outZone)).join('')||`<div class="card">${L('No items available right now.')}</div>`}</div>`}
 function addI(mid,iid,d){addItem(mid,iid,d);if(d>0&&navigator.vibrate)navigator.vibrate(15);const e=document.querySelector('.cartbar');if(e){e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
 function cartBar(){if(S.cartM==null||!S.cart.length)return '';const n=S.cart.reduce((s,c)=>s+c.n,0),sub=S.cart.reduce((s,c)=>s+c.p*c.n,0);return `<div class="cartbar" role="button" tabindex="0" onclick="openCart()"><span><span class="cnt">${n}</span>${L('View cart')}</span><span>${br(sub)}</span></div>`}
 function openCart(){S.cartOpen=true;draw();scrollTo(0,0)}
@@ -739,39 +947,22 @@ function reorder(id){const o=S.orders.find(x=>x.id==id);if(!o)return;const m=S.m
  const cart=[];o.items.forEach(it=>{const mi=m.items.find(x=>x.name==it.name);if(mi)cart.push({id:mi.id,p:mi.priceEtb,name:mi.name,n:it.qty})});
  if(!cart.length)return toast(L('Those items are not on the menu anymore.'));S.cart=cart;S.cartM=m.id;S.mer=m.id;S.cartOpen=true;draw();scrollTo(0,0)}
 function ordersPage(){const t=S.sum,act=S.orders.filter(o=>OPEN.includes(o.status)),past=S.orders.filter(o=>!OPEN.includes(o.status));
- return `<div class="view"><h2 style="margin:2px 0 12px;font-size:26px">${L('Your orders')}</h2>${t&&t.count?`<div class="card" style="background:linear-gradient(135deg,#174EA6,#2589FF);color:#fff"><div style="opacity:.85">${L('You’ve spent')}</div><div class="disp" style="font-size:30px;font-weight:800">${br(t.spent)}</div><div style="opacity:.85">${L('across')} ${t.count} ${L(t.count==1?'delivered order':'delivered orders')}</div></div>`:''}
+ return `<div class="view"><h2 style="margin:2px 0 12px;font-size:26px">${L('Your orders')}</h2>${t&&t.count?`<div class="adm-glass-hero"><div class="mut">${L('You’ve spent')}</div><div class="adm-hero-val">${br(t.spent)}</div><div class="adm-delta" style="margin-top:4px">${L('across')} ${t.count} ${L(t.count==1?'delivered order':'delivered orders')}</div></div>`:''}
  ${act.length?`<div class="sec"><h3>${L('On its way')}</h3></div>`+act.map(trackCard).join(''):''}
  <div class="sec"><h3>${L('History')}</h3></div>${past.map(pastCard).join('')||`<div class="card" style="text-align:center"><div class="empty-ico">${ico('receipt',34)}</div><b>${L('No past orders yet')}</b><p class="mut">${L('Your delivered orders will show up here.')}</p><button onclick="goTab('home')">${L('Browse restaurants')}</button></div>`}</div>`}
-function tgProfileCard(){const tm=S.tgMe||{linked:false,botUrl:null},bot=S.tgBot||{};const botUrl=tm.botUrl||bot.linkUrl;
- return `<div class="card" style="text-align:left"><div class="row"><b>${ico('send',15,'si')}${L('Telegram Bot')}</b><span class="pill ${tm.linked?'':'w'}">${tm.linked?L('Linked'):L('Not linked')}</span></div><p class="mut" style="margin:4px 0 8px">${L('Order food, groceries & hardware or get live order status updates in Telegram.')}</p><div class="row" style="justify-content:flex-start;gap:8px"><button onclick="openTgBot()">${L('Order via Telegram Bot')}</button>${botUrl?`<a class="btn" href="${esc(botUrl)}" target="_blank" rel="noopener">${L('Open Telegram')}</a>`:`<button class="alt" onclick="toggleTgLink()">${tm.linked?L('Unlink'):L('Link Telegram')}</button>`}</div></div>`}
-async function toggleTgLink(){try{if(S.tgMe&&S.tgMe.linked){await api('/telegram/me',{m:'DELETE'});toast(L('Telegram unlinked'))}else{const r=await api('/telegram/link',{m:'POST'});if(r.linkUrl)toast(L('Open Telegram to finish linking'));else toast(L('Telegram linked'))}S.tgMe=await api('/telegram/me').catch(()=>null);draw()}catch(e){fail(e)}}
-const TG_SESS_KEY='tg_'+Math.random().toString(36).slice(2,10);
-const tgMsgs=[];
-async function sendTgMsg(payload){const logged=!!(S.tok&&S.gate!='observe'),ep=logged?'/telegram/chat':'/telegram/preview';
- const loc=locNow();
- const body={...payload,...(logged?{}:{sessionKey:TG_SESS_KEY}),...(payload.lat==null&&loc&&logged?{lat:loc.lat,lon:loc.lon}:{})};
- if(payload.text)tgMsgs.push({who:'me',text:payload.text});
- renderTgBody();
- try{
-  const r=await api(ep,{m:'POST',b:body});
-  tgMsgs.push({who:'bot',text:r.text,buttons:r.buttons||[]});
-  renderTgBody();
-  if(r.orderCreatedId&&logged){load().catch(()=>{})}
- }catch(e){tgMsgs.push({who:'bot',text:errTxt(e),buttons:[]});renderTgBody()}
+function tgBotHref(){return (S.tgBot&&(S.tgBot.orderUrl||S.tgBot.linkUrl))||(S.tgMe&&(S.tgMe.orderUrl||S.tgMe.botUrl))||''}
+function tgMissing(){pop(L('Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.'),L('Telegram Bot'))}
+function tgBtnHtml(cls,style,label,extraHref){
+ const href=extraHref||tgBotHref();
+ return href?`<a class="${cls||'btn'}" style="text-decoration:none;${style||''}" href="${esc(href)}" target="_blank" rel="noopener">${ico('send',14,'si')}${esc(label||L('Telegram Bot'))}</a>`
+ :`<button type="button" class="${cls||'alt'}" style="${style||''}" onclick="tgMissing()">${ico('send',14,'si')}${esc(label||L('Telegram Bot'))}</button>`;
 }
-function renderTgBody(){const el=document.getElementById('tglog');if(!el)return;
- el.innerHTML=tgMsgs.map(m=>`<div style="margin-bottom:10px;text-align:${m.who=='me'?'right':'left'}"><div style="display:inline-block;max-width:90%;text-align:left;padding:9px 12px;border-radius:14px;white-space:pre-wrap;font-size:13px;background:${m.who=='me'?'var(--g)':'var(--surf)'};color:${m.who=='me'?'#fff':'var(--ink)'};border:1px solid var(--line)">${esc(m.text)}</div>${(m.buttons&&m.buttons.length)?`<div style="margin-top:6px;display:grid;gap:5px">${m.buttons.map(row=>`<div style="display:flex;gap:5px;flex-wrap:wrap">${row.map(b=>`<button type="button" class="alt" style="flex:1;padding:6px 8px;font-size:12px;border-radius:10px" data-cb="${esc(b.callbackData)}" onclick="sendTgMsg({callbackData:this.dataset.cb})">${esc(b.text)}</button>`).join('')}</div>`).join('')}</div>`:''}</div>`).join('');
- el.scrollTop=el.scrollHeight;
-}
-function openTgBot(){closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
- const logged=!!(S.tok&&S.gate!='observe');
- d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:480px"><div class="row" style="margin-bottom:8px"><div><h3 style="margin:0">${ico('send',17,'si')}DURAMEGO Telegram Bot</h3><div class="mut">${logged?L('Interactive bot · orders go to live dispatch'):L('Observe Mode preview · browsing open across Ethiopia')}</div></div><button class="alt" style="padding:4px 10px" onclick="closeDlg()">✕</button></div><div class="pills" style="margin-bottom:8px"><button type="button" class="pill2" onclick="sendTgMsg({text:'/start'})">/start</button><button type="button" class="pill2" onclick="sendTgMsg({text:'/construction'})">/construction</button><button type="button" class="pill2" onclick="sendTgMsg({text:'/orders'})">/orders</button><button type="button" class="pill2" onclick="sendTgMsg({lat:7.236,lon:37.902})">📍 Durame</button><button type="button" class="pill2" onclick="sendTgMsg({lat:9.03,lon:38.74})">📍 Addis</button></div><div id="tglog" style="height:300px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:8px"></div><form class="row" style="gap:6px" onsubmit="event.preventDefault();const inp=document.getElementById('tgin');const v=inp.value.trim();if(!v)return;inp.value='';sendTgMsg({text:v})"><input id="tgin" type="text" placeholder="/menu, hammer, kitfo..." style="flex:1"><button type="submit">${L('Send')}</button></form></div>`;
- d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);
- if(!tgMsgs.length)sendTgMsg({text:'/start'});else renderTgBody();
-}
+function tgProfileCard(){const tm=S.tgMe||{linked:false,botUrl:null},botHref=S.tgLinkUrl||tgBotHref();
+ return `<div class="card" style="text-align:left"><div class="row"><b>${ico('send',15,'si')}${L('Telegram Bot')}</b><span class="pill ${tm.linked?'':'w'}">${tm.linked?L('Linked'):L('Not linked')}</span></div><p class="mut" style="margin:4px 0 8px">${L('Open our actual Telegram bot to browse, share location, order directly, and get live status updates.')}</p><div class="row" style="justify-content:flex-start;gap:8px">${tgBtnHtml('btn','background:#229ED9;color:#fff;border:0',S.tgLinkUrl?L('Open Telegram to Link'):L('Open Telegram Bot'),S.tgLinkUrl||undefined)}<button class="alt" onclick="toggleTgLink()">${tm.linked?L('Unlink'):L('Link Telegram')}</button></div></div>`}
+async function toggleTgLink(){try{if(S.tgMe&&S.tgMe.linked){await api('/telegram/me',{m:'DELETE'});S.tgLinkUrl=null;toast(L('Telegram unlinked'))}else{const r=await api('/telegram/link',{m:'POST'});S.tgLinkUrl=r.linkUrl||null;toast(L('Tap "Open Telegram to Link" to finish linking in Telegram'))}S.tgMe=await api('/telegram/me').catch(()=>null);draw()}catch(e){e.message=='TELEGRAM_NOT_CONFIGURED'?tgMissing():fail(e)}}
 function profilePage(){const t=S.sum||{spent:0,count:0},am=S.lang=='am';
  return `<div class="view" style="text-align:center"><div class="avatar">${esc((S.user.name||'?')[0].toUpperCase())}</div><h2 style="margin:0">${esc(S.user.name)}</h2><div class="mut">${esc(S.city?S.city.brand:'')} · ${L('customer')}</div>
- <div class="kpis" style="margin-top:16px"><div class="card kpi"><span class="mut">${L('Total spent')}</span><b>${br(t.spent)}</b></div><div class="card kpi"><span class="mut">${L('Orders')}</span><b>${t.count}</b></div></div>
+ <div class="adm-stat-grid" style="margin-top:16px;text-align:left"><div class="adm-stat"><div class="adm-stat-k">${L('Total spent')}</div><div class="adm-stat-v">${br(t.spent)}</div></div><div class="adm-stat"><div class="adm-stat-k">${L('Orders')}</div><div class="adm-stat-v">${t.count}</div></div></div>
  <div class="card" style="text-align:left"><b>${L('Payment')}</b><p class="mut" style="margin:4px 0 0">${L('Cash on delivery today. Telebirr and CBE Birr are coming soon.')}</p></div>
  ${tgProfileCard()}${profileExtras()}${themeCardHtml()}<div class="card" style="text-align:left"><b>${L('Language')}</b><div class="seg"><button class="${am?'':'on'}" onclick="setLang('en')">English</button><button class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div></div>
  <button class="alt" style="width:100%" onclick="logout()">${L('Log out')}</button></div>`}
@@ -785,10 +976,10 @@ const cancel=async id=>{if(await ask(L('Cancel this order?'),'',L('Yes, cancel o
 setInterval(()=>{if(S.gate=='ok'&&S.tab=='admin')draw()},60000);
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let dip=null;
-function showInstall(){const e=$('#inst');if(e&&!standalone())e.innerHTML='<button class="alt" onclick="installApp()" aria-label="Install app" title="Install app"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span class="inst-lbl">Install</span></button>'}
+function showInstall(){if(S.menuOpen)renderDrawer()}
 addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();dip=ev;showInstall()});
-addEventListener('appinstalled',()=>{dip=null;const e=$('#inst');if(e)e.innerHTML=''});
-async function installApp(){if(dip){dip.prompt();try{await dip.userChoice}catch{}dip=null;const e=$('#inst');if(e)e.innerHTML='';return}
+addEventListener('appinstalled',()=>{dip=null;if(S.menuOpen)renderDrawer()});
+async function installApp(){if(dip){dip.prompt();try{await dip.userChoice}catch{}dip=null;if(S.menuOpen)renderDrawer();return}
  note(/iphone|ipad|ipod/i.test(navigator.userAgent)?'On iPhone: open this page in Safari, tap the Share button, then \u201cAdd to Home Screen\u201d.':'Open your browser menu (three dots) and tap \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.')}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 async function wake(){S.waking=true;const w=()=>{let e=document.getElementById('wkp');if(S.waking){if(!e){e=document.createElement('div');e.id='wkp';e.className='wkp';e.setAttribute('role','status');e.setAttribute('aria-label','Loading');e.innerHTML='<div class="wkc"><div class="ring"></div></div>';document.body.append(e)}}else if(e)e.remove()};setTimeout(w,700);
@@ -797,6 +988,6 @@ try{S.auth=localStorage.getItem('dmKnown')?'login':'signup'}catch{S.auth='signup
 try{S.lang=localStorage.getItem('dmLang')||((navigator.language||'').startsWith('am')?'am':'en')}catch{S.lang='en'}
 try{applyTheme(localStorage.getItem('dmTheme')==='light'?'light':'dark')}catch{applyTheme('dark')}
 document.documentElement.lang=S.lang=='am'?'am':'en';
-Object.assign(AM,{'Clear':'አጽዳ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ ሞክር','Quick demo login':'ፈጣን የሙከራ መግቢያ','Customer':'ደንበኛ','Driver':'ሹፌር','Admin':'አስተዳዳሪ','is coming soon.':'በቅርቡ ይመጣል።','We launch in Durame first.':'መጀመሪያ በዱራሜ እንጀምራለን።','Asking rider':'ሹፌር በመጠየቅ ላይ','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'ለማየት ብቻ','View only':'ለማየት ብቻ','Observe Durame':'ዱራሜን ይመልከቱ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ማዘዝ የሚቻለው ከዱራሜ በ10 ኪ.ሜ ራዲየስ ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያለ ማንኛውም ሰው መተግበሪያውን ማየት ይችላል፤ ለማዘዝ ግን ከዱራሜ በ10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Order via Telegram Bot':'በቴሌግራም ቦት ይዘዙ','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Send':'ላክ'});
-(function boot(){try{const d=JSON.parse(localStorage.getItem('dm1')||'null');if(d&&d.tok&&d.city){Object.assign(S,{tok:d.tok,user:d.user,city:d.city,pos:d.pos,gate:'ok'});load()}}catch{}draw();showInstall();wake()})();
+Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያውን ጫን','Clear':'አጽዳ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ ሞክር','is coming soon.':'በቅርቡ ይመጣል።','We launch in Durame first.':'መጀመሪያ በዱራሜ እንጀምራለን።','Asking rider':'ሹፌር በመጠየቅ ላይ','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'ለማየት ብቻ','View only':'ለማየት ብቻ','Observe Durame':'ዱራሜን ይመልከቱ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ማዘዝ የሚቻለው ከዱራሜ በ10 ኪ.ሜ ራዲየስ ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያለ ማንኛውም ሰው መተግበሪያውን ማየት ይችላል፤ ለማዘዝ ግን ከዱራሜ በ10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ዕቃዎችን ለመምረጥ፣ አካባቢዎን ለማጋራት፣ በቀጥታ ለማዘዝ እና ዝማኔዎችን ለማግኘት የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.':'በአገልጋዩ ቅንብር ውስጥ TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN ያስገቡ እና በአስተዳዳሪ → ቴሌግራም ቦት ላይ Webhook ያገናኙ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይጫኑ'});
+(function boot(){api('/telegram/bot').then(r=>{S.tgBot=r;draw()}).catch(()=>{});try{const d=JSON.parse(localStorage.getItem('dm1')||'null');if(d&&d.tok&&d.city){Object.assign(S,{tok:d.tok,user:d.user,city:d.city,pos:d.pos,gate:'ok'});load()}}catch{}draw();wake()})();
 </script><script src="guest.js"></script><script src="phase1.js"></script><script src="phase2.js"></script><script src="phase3.js"></script><script src="glass.js"></script></body></html>

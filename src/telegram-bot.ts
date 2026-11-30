@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import bcrypt from 'bcryptjs'
 import { OrderStatus, PrismaClient } from '@prisma/client'
 import {
   DURAME_ORDER_RADIUS_KM,
@@ -28,11 +29,12 @@ export type BotSession = {
   chatId: string
   lang: 'en' | 'am'
   phone: string | null
+  contactName: string | null
   lat: number | null
   lon: number | null
   cart: BotCart | null
   deliveryNote: string | null
-  awaiting: 'note' | 'location' | null
+  awaiting: 'note' | 'location' | 'contact_confirm' | null
   updatedAt: number
 }
 
@@ -71,6 +73,7 @@ export function getOrCreateSession(chatId: string): BotSession {
       chatId,
       lang: 'en',
       phone: null,
+      contactName: null,
       lat: null,
       lon: null,
       cart: null,
@@ -118,13 +121,13 @@ const TXT = {
     addNoteBtn: '📝 Add Note',
     askNote: 'Reply with a short delivery note (e.g. "Blue gate near Main Square"):',
     noteSaved: '📝 Delivery note saved.',
-    loginNeeded: '📱 Please link your phone number first using "Share Phone" or log in via the app before placing an order.',
+    loginNeeded: '📱 Tap "Share my phone number" below so we can confirm and record your order.',
     tooManyOpen: '⚠️ You already have 3 open orders. Please wait for one to finish first.',
     noOrders: '📦 You have no orders yet.',
     orderPlaced: '🎉 Order confirmed!',
     cancelled: 'Order cancelled.',
     cannotCancel: 'This order can no longer be cancelled.',
-    help: '🤖 DURAMEGO Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/durame — Set sample Durame Center GPS\n/lang — Switch English / Amharic\n/help — Show help',
+    help: '🤖 DURAMEGO Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/construction — Browse Construction Material\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/lang — Switch English / Amharic\n/help — Show help',
   },
   am: {
     welcome: '👋 ወደ DURAMEGO (GO DELIVERY) እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ በሞተር የሚጫኑ የግንባታ ዕቃዎች እና የአካባቢ ሱቆችን ይመልከቱ።',
@@ -155,7 +158,7 @@ const TXT = {
     addNoteBtn: '📝 ማስታወሻ ጨምር',
     askNote: 'አጭር የማድረሻ ማስታወሻ ይጻፉ (ለምሳሌ «ሰማያዊ በር»):',
     noteSaved: '📝 ማስታወሻው ተቀምጧል።',
-    loginNeeded: '📱 ትዕዛዝ ከመላክዎ በፊት እባክዎ ስልክ ቁጥርዎን ያገናኙ ወይም በመተግበሪያው ይግቡ።',
+    loginNeeded: '📱 ትዕዛዝዎን ለማረጋገጥና ለመመዝገብ ከታች ያለውን «ስልኬን አጋራ» ቁልፍ ይጫኑ።',
     tooManyOpen: '⚠️ አስቀድመው 3 ክፍት ትዕዛዞች አሉዎት። እባክዎ አንዱ እስኪጠናቀቅ ይጠብቁ።',
     noOrders: '📦 እስካሁን ትዕዛዝ የለዎትም።',
     orderPlaced: '🎉 ትዕዛዝዎ ተልኳል!',
@@ -242,7 +245,7 @@ function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string): B
   if (!previewOnly) {
     buttons.push([
       { text: `📦 ${t.myOrders}`, callbackData: 'myorders' },
-      { text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' },
+      { text: `📍 ${t.shareLoc}`, callbackData: 'ask_location' },
     ])
   } else {
     buttons.push([{ text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' }])
@@ -369,7 +372,7 @@ async function cartReply(deps: BotDeps, s: BotSession, previewOnly: boolean): Pr
 
   if (s.lat == null || s.lon == null) {
     lines.push(`Delivery: from ETB ${Math.max(MIN_STARTING_FEE, fees.feeBase, m.zone.baseFee)}`, '', t.setLocFirst)
-    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' }])
+    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'ask_location' }])
     buttons.push([{ text: `➕ Add more items`, callbackData: `shop:${m.id}` }, { text: t.clearCartBtn, callbackData: 'clearcart' }])
     return { text: lines.join('\n'), buttons, requestLocation: true }
   }
@@ -382,7 +385,7 @@ async function cartReply(deps: BotDeps, s: BotSession, previewOnly: boolean): Pr
   if (!inZone) {
     lines.push('', `❌ Out of Durame ${maxKm} km delivery zone (${cityKm.toFixed(1)} km away).`)
     lines.push(t.observeNotice)
-    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' }, { text: t.clearCartBtn, callbackData: 'clearcart' }])
+    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'ask_location' }, { text: t.clearCartBtn, callbackData: 'clearcart' }])
     buttons.push([{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }])
     return { text: lines.join('\n'), buttons }
   }
@@ -405,18 +408,23 @@ async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean)
   const t = TXT[s.lang]
   if (previewOnly) return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
   if (!s.phone) {
+    s.awaiting = 'contact_confirm'
     return {
       text: t.loginNeeded,
       requestContact: true,
       buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
     }
   }
-  const user = await deps.db.user.findUnique({ where: { phone: s.phone } })
+  let user = await deps.db.user.findUnique({ where: { phone: s.phone } })
   if (!user) {
-    return {
-      text: '📱 No DurameGO account found for phone ' + s.phone + '. Please sign up in the app first.',
-      buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
-    }
+    user = await deps.db.user.create({
+      data: {
+        name: (s.contactName || 'Telegram Customer').slice(0, 60),
+        phone: s.phone,
+        passwordHash: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10),
+        role: 'CUSTOMER',
+      },
+    })
   }
   if (!s.cart || !s.cart.items.length) return cartReply(deps, s, false)
   if (s.lat == null || s.lon == null) return cartReply(deps, s, false)
@@ -477,7 +485,7 @@ async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean)
       total: subtotal + q.fee,
       custLat: s.lat,
       custLon: s.lon,
-      deliveryNote: s.deliveryNote || 'Ordered via Telegram Bot',
+      deliveryNote: s.deliveryNote ? `[Telegram Bot] ${s.deliveryNote}` : '[Telegram Bot]',
       items: { create: lines },
     },
   })
@@ -566,12 +574,14 @@ export async function handleBotInput(
     callbackData?: string
     location?: { lat: number; lon: number }
     phone?: string | null
+    contactName?: string | null
     previewOnly?: boolean
   }
 ): Promise<BotReply> {
   const s = getOrCreateSession(opts.chatId)
   if (opts.phone) s.phone = opts.phone
-  if (!s.phone && !opts.chatId.startsWith('web:') && !opts.previewOnly) {
+  if (opts.contactName) s.contactName = opts.contactName.trim().slice(0, 60)
+  if (!s.phone && !opts.previewOnly) {
     const link = await deps.db.telegramLink.findFirst({ where: { chatId: opts.chatId } })
     if (link) s.phone = link.phone
   }
@@ -585,6 +595,9 @@ export async function handleBotInput(
     s.awaiting = null
     const st = await resolveZoneStatus(deps.db, s.lat, s.lon)
     if (st.mode === 'LIVE') {
+      if (s.cart && s.cart.items.length) {
+        return cartReply(deps, s, previewOnly)
+      }
       return homeReply(s, previewOnly, `${t.locLive} (${st.cityKm.toFixed(1)} / ${st.maxKm} km)`)
     }
     if (st.mode === 'OBSERVE') {
@@ -595,21 +608,27 @@ export async function handleBotInput(
 
   if (opts.callbackData) {
     const cb = opts.callbackData
+    const prevAwaiting = s.awaiting
     s.awaiting = null
     if (cb === 'home') return homeReply(s, previewOnly)
     if (cb === 'lang:toggle') {
       s.lang = s.lang === 'en' ? 'am' : 'en'
       return homeReply(s, previewOnly)
     }
-    if (cb === 'loc:durame') {
-      s.lat = 7.236
-      s.lon = 37.902
-      return homeReply(s, previewOnly, TXT[s.lang].locLive)
+    if (cb === 'ask_location') {
+      s.awaiting = 'location'
+      return {
+        text: t.setLocFirst,
+        requestLocation: true,
+        buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+      }
     }
-    if (cb === 'loc:addis') {
-      s.lat = 9.03
-      s.lon = 38.74
-      return homeReply(s, true, TXT[s.lang].locObserve)
+    if (cb === 'phone_shared') {
+      if (prevAwaiting === 'contact_confirm' && s.cart && s.cart.items.length && s.lat != null && s.lon != null) {
+        return placeBotOrder(deps, s, previewOnly)
+      }
+      if (s.cart && s.cart.items.length) return cartReply(deps, s, previewOnly)
+      return homeReply(s, previewOnly, s.phone ? `✅ Phone linked: ${s.phone}` : undefined)
     }
     if (cb.startsWith('cat:')) return listShopsReply(deps, s, cb.slice(4))
     if (cb.startsWith('shop:')) {
@@ -665,6 +684,7 @@ export async function handleBotInput(
   }
 
   const text = (opts.text || '').trim()
+  if (text.startsWith('/')) s.awaiting = null
   if (s.awaiting === 'note' && text && !text.startsWith('/')) {
     s.deliveryNote = text.slice(0, 120)
     s.awaiting = null
@@ -682,16 +702,6 @@ export async function handleBotInput(
   if (lower === '/retail') return listShopsReply(deps, s, 'Local Retail')
   if (lower === '/cart') return cartReply(deps, s, previewOnly)
   if (lower === '/orders' || lower === '/track' || lower.startsWith('/track ')) return myOrdersReply(deps, s, previewOnly)
-  if (lower === '/durame') {
-    s.lat = 7.236
-    s.lon = 37.902
-    return homeReply(s, previewOnly, t.locLive)
-  }
-  if (lower === '/observe' || lower === '/addis') {
-    s.lat = 9.03
-    s.lon = 38.74
-    return homeReply(s, true, t.locObserve)
-  }
   if (lower === '/lang') {
     s.lang = s.lang === 'en' ? 'am' : 'en'
     return homeReply(s, previewOnly)

@@ -61,19 +61,38 @@ html[data-theme="light"] .nav{
   border-top:1px solid rgba(15,23,42,.08);
 }
 
-.card,.item,.rc,.dbox,.search,.wkc{
+.card,.item,.rc,.dbox,.search,.wkc,.shop-sheet,.drawer,.cat .ic,.chipbtn,.adm-filter input[type=search],.pill2:not(.on){
   background:var(--glass-bg);
-  backdrop-filter:blur(14px) saturate(135%);
-  -webkit-backdrop-filter:blur(14px) saturate(135%);
+  backdrop-filter:blur(16px) saturate(140%);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);
   border-color:var(--glass-bdr);
   box-shadow:var(--glass-sh);
+}
+.drawer{
+  background:rgba(12,21,38,.86);
+  backdrop-filter:blur(22px) saturate(155%);
+  -webkit-backdrop-filter:blur(22px) saturate(155%);
+}
+html[data-theme="light"] .drawer{
+  background:rgba(255,255,255,.88);
+}
+.seg{
+  background:var(--glass-bg2);
+  backdrop-filter:blur(14px) saturate(140%);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  border-color:var(--glass-bdr);
 }
 html[data-theme="light"] .card,
 html[data-theme="light"] .item,
 html[data-theme="light"] .rc,
 html[data-theme="light"] .dbox,
-html[data-theme="light"] .search{
-  border-color:rgba(203,213,225,.7);
+html[data-theme="light"] .search,
+html[data-theme="light"] .shop-sheet,
+html[data-theme="light"] .cat .ic,
+html[data-theme="light"] .chipbtn,
+html[data-theme="light"] .adm-filter input[type=search],
+html[data-theme="light"] .pill2:not(.on){
+  border-color:rgba(203,213,225,.76);
 }
 
 /* Tabular figures everywhere in dashboards */
@@ -459,10 +478,35 @@ html[data-theme="light"] .adm-seg button.on{
         <div class="adm-stat"><div class="adm-stat-k">Live shops</div><div class="adm-stat-v">${liveShops}/${(S.mers || []).length}</div><div class="adm-stat-s">${freeDrv} drivers ready</div></div>
       </div>`;
 
+      const allOrd = S.adm || [];
+      const tgOrd = allOrd.filter((o) => String(o.deliveryNote || '').startsWith('[Telegram Bot]')).length;
+      const phOrd = allOrd.filter((o) => String(o.deliveryNote || '').startsWith('[Phone Call]')).length;
+      const webOrd = Math.max(0, allOrd.length - tgOrd - phOrd);
+      const totCh = Math.max(1, allOrd.length);
+      const waitDisp = allOrd.filter((o) => ['CONFIRMED', 'PREPARING'].includes(o.status) && !o.driver).length;
+      const pendMenu = (S.appr || []).length;
+      const chRow = (lbl, n) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${n} (${Math.round((n / totCh) * 100)}%)</b></div><div class="adm-prog"><i style="width:${n ? Math.max(6, Math.round((n / totCh) * 100)) : 0}%"></i></div></div>`;
+
+      const channels = `<div class="card">
+        <div class="row" style="margin-bottom:8px">
+          <b>Order channels &amp; live queue</b>
+          <span class="mut">${allOrd.length} total</span>
+        </div>
+        <div class="adm-ops-list">
+          ${chRow('App &amp; Web orders', webOrd)}
+          ${chRow('Telegram Bot (@GoDeliveryEtBot)', tgOrd)}
+          ${chRow('Phone Call Orders', phOrd)}
+        </div>
+        ${(waitDisp || pendMenu) ? `<div class="row" style="justify-content:flex-start;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+          ${waitDisp ? `<button type="button" class="alt" onclick="S.atab='ord';S.admOrdF='need';draw();scrollTo(0,0)">${waitDisp} waiting dispatch →</button>` : ''}
+          ${pendMenu ? `<button type="button" class="alt" onclick="S.atab='res';draw();scrollTo(0,0)">${pendMenu} menu approvals →</button>` : ''}
+        </div>` : ''}
+      </div>`;
+
       const orig = _origStats();
       const drvIdx = orig.indexOf('<h3');
       const rest = drvIdx >= 0 ? orig.slice(drvIdx) : orig;
-      return `<h2 style="margin:6px 0 10px">Analytics</h2>` + hero + grid + rest;
+      return `<h2 style="margin:6px 0 10px">Analytics</h2>` + hero + grid + channels + rest;
     };
   }
   draw();

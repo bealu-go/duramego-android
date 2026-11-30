@@ -26,9 +26,9 @@ function gGuest(){S.guest=true;S.gOpen=null;S.gate='gpick';S.msg='';draw()}
 const _gate0=gate;
 gate=function(){
  const g=S.gate;
- if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>`);
+ if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  if(g=='guest')return gView();
- if(g=='loc')return gWrap(`<p>${L('Allow location so we can check that we deliver where you are.')}</p><button onclick="locate()">${L('Allow location')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button>${gBtn()}`);
+ if(g=='loc')return gWrap(`<p>${L('Allow location so we can check that we deliver where you are.')}</p><button onclick="locate()">${L('Allow location')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  return _gate0();
 };
 async function gPick(k){
@@ -85,7 +85,7 @@ function gPerm(){
  if(document.getElementById('permov'))return;
  const hasN='Notification' in window&&Notification.permission==='default';
  const o=document.createElement('div');o.id='permov';
- o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .2s ease';
+ o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:0;z-index:10000;background:var(--dlg-bg,rgba(8,13,24,.72));backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);display:grid;place-items:center;padding:20px;overflow:auto;transition:opacity .22s ease';
  o.innerHTML='<div class="card box view" style="margin:0"><div class="empty-ico">'+ico('compass',34)+'</div><h2 style="margin:6px 0">'+L('Before we start')+'</h2>'
  +'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('pin',16)+' '+L('Location')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can check that we deliver where you are.')+'</div><button id="permL">'+L('Allow')+'</button></div>'
  +(hasN?'<div class="card" style="text-align:left;margin:10px 0"><b style="display:inline-flex;align-items:center;gap:6px">'+ico('bell',16)+' '+L('Notifications')+'</b><div class="mut" style="margin:4px 0 8px">'+L('So we can tell you when your order changes.')+'</div><button id="permN">'+L('Allow')+'</button></div>':'')

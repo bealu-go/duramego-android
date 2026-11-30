@@ -17,12 +17,12 @@ load=async function(){
 function moneyPanel(){
  const m=S.money;
  if(!m)return '<h2 style="margin:6px 0 8px">Money</h2><p class="mut">Loading\u2026</p>';
- const t=m.totals,k=(l,v,sub)=>`<div class="card kpi"><span class="mut">${l}</span><b>${v}</b>${sub?`<span class="mut">${sub}</span>`:''}</div>`;
+ const t=m.totals,k=(l,v,sub)=>`<div class="adm-stat"><div class="adm-stat-k">${l}</div><div class="adm-stat-v">${v}</div>${sub?`<div class="adm-stat-s">${sub}</div>`:''}</div>`;
  const dr=m.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Cash collected">${etb(d.collected)}<td data-l="Driver keeps">${etb(d.driverKeeps)}<td data-l="Must hand in">${etb(d.mustHandIn)}<td data-l="Handed in">${etb(d.handedIn)}<td data-l="Still to hand in"><b>${etb(d.toHandIn)}</b><td class="act"><button ${d.toHandIn>0?'':'disabled'} onclick="payRec('HANDIN',${d.id})">Record hand-in</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const sh=m.shops.map(x=>`<tr><td data-l="Restaurant"><b>${esc(x.name)}</b><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}<td data-l="Should get">${etb(x.owed)}<td data-l="Paid">${etb(x.paidOut)}<td data-l="Still owed"><b>${etb(x.stillOwed)}</b><td class="act"><button ${x.stillOwed>0?'':'disabled'} onclick="payRec('SHOP_PAYOUT',${x.id})">Record payment</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const kinds={HANDIN:'Hand-in',SHOP_PAYOUT:'Paid restaurant'};
  const rc=m.recent.map(p=>`<tr><td data-l="When">${new Date(p.at).toLocaleString()}<td data-l="Type">${kinds[p.kind]||esc(p.kind)}<td data-l="Who">${esc(p.who)}<td data-l="Amount"><b>${etb(p.amount)}</b><td data-l="Note">${esc(p.note||'')}</tr>`).join('')||'<tr><td colspan="5">Nothing recorded yet.</td></tr>';
- return `<h2 style="margin:6px 0 8px">Money</h2><div class="kpis">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers))}${k('You still owe restaurants',etb(t.owedToShops))}</div>
+ return `<h2 style="margin:6px 0 8px">Money</h2><div class="adm-stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers))}${k('You still owe restaurants',etb(t.owedToShops))}</div>
 <p class="mut" style="margin:0 0 10px">Only delivered orders count. Tips belong to the drivers and are never counted as yours.</p>
 <h3 style="margin:14px 0 8px">Drivers: cash to hand in</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Cash collected<th>Driver keeps<th>Must hand in<th>Handed in<th>Still to hand in<th></tr>${dr}</table></div>
 <h3 style="margin:14px 0 8px">Restaurants: money you owe</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission<th>Should get<th>Paid<th>Still owed<th></tr>${sh}</table></div>
@@ -84,7 +84,7 @@ earnView=function(){
  const h=_eV2().replace('You earn the delivery fee plus the tip on every delivered order.','You earn your part of the delivery fee plus the tip on every delivered order. Tips are always yours.'),e=S.dearn;
  if(!e||!e.cash)return h;
  const c=e.cash;
- return `<div class="card" style="background:var(--tint-bg,rgba(37,137,255,.12))"><span class="mut">Cash to hand in to the owner</span><div class="disp" style="font-size:30px;font-weight:800">${etb(c.toHandIn)}</div><div class="mut">Collected for the owner: ${etb(c.mustHandIn)} \u00b7 Already handed in: ${etb(c.handedIn)}</div></div>`+h+(e.tips?`<p class="mut">Tips so far: ${etb(e.tips)}</p>`:'');
+ return `<div class="adm-glass-hero"><span class="mut">Cash to hand in to the owner</span><div class="adm-hero-val">${etb(c.toHandIn)}</div><div class="adm-delta" style="margin-top:4px">Collected for the owner: ${etb(c.mustHandIn)} \u00b7 Already handed in: ${etb(c.handedIn)}</div></div>`+h+(e.tips?`<p class="mut">Tips so far: ${etb(e.tips)}</p>`:'');
 };
 const _dov2=driverOrdersView;
 driverOrdersView=function(){

@@ -99,7 +99,7 @@ const VAPID_PRIV = process.env.VAPID_PRIVATE_KEY
 const PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
 if (PUSH_ON) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', VAPID_PUB as string, VAPID_PRIV as string)
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN
-const BOT_NAME = process.env.TELEGRAM_BOT_USERNAME
+let BOT_NAME = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '') || undefined
 const SMS_KEY = process.env.TEXTBEE_API_KEY // TextBee: your own Android phone sends the SMS
 const SMS_DEVICE = process.env.TEXTBEE_DEVICE_ID // optional
 const AFRO_KEY = process.env.AFROMESSAGE_API_KEY // AfroMessage (Ethiopian SMS service). If set, it is used instead of TextBee.
@@ -117,7 +117,7 @@ const STATUS_MSG: Record<string, { en: string; am: string }> = {
 }
 const pushUser = async (userId: number, msg: { en: string; am: string }, orderId?: number) => {
   db.notice.create({ data: { userId, en: msg.en, am: msg.am, orderId: orderId ?? null } }).catch(() => {}) // the in-app notification centre
-  if (BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET) {
+  if (TG_ON) {
     ;(async () => {
       try {
         const u = await db.user.findUnique({ where: { id: userId }, select: { phone: true } })
@@ -350,7 +350,7 @@ app.post('/auth/signup', wrap(async (req, res) => {
   const b = z.object({ name: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100), code: z.string().regex(/^\d{6}$/).optional(), requestId: z.number().int().optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
   if (await db.user.findUnique({ where: { phone: b.data.phone } })) return res.status(409).json({ error: 'PHONE_TAKEN' })
-  if (OTP_ON && !(await verifyOtp(b.data.phone, 'signup', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
+  if (isOtpOn() && !(await verifyOtp(b.data.phone, 'signup', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
   const u = await db.user.create({ data: { name: b.data.name, phone: b.data.phone, passwordHash: await bcrypt.hash(b.data.password, 10) } })
   res.status(201).json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
 }))
@@ -550,7 +550,7 @@ app.post('/notifications/read', need(), wrap(async (req, res) => {
 
 /* ---------- admin ---------- */
 const admin = need('ADMIN')
-const include = { items: true, user: { select: { name: true } }, merchant: { select: { name: true, vertical: true } }, driver: { select: { name: true } }, zone: { select: { name: true } } }
+const include = { items: true, user: { select: { name: true, phone: true } }, merchant: { select: { name: true, vertical: true } }, driver: { select: { name: true } }, zone: { select: { name: true } } }
 
 app.get('/admin/orders', admin, wrap(async (req, res) => {
   await expireOldOffers()
@@ -622,6 +622,85 @@ app.post('/admin/dispatch/auto', admin, wrap(async (_req, res) => {
   const r = await autoDispatch(['CONFIRMED', 'PREPARING'])
   if (r.waiting) scheduleDispatch()
   res.json(r)
+}))
+
+app.post('/admin/orders/phone', admin, wrap(async (req, res) => {
+  const b = z.object({
+    customerName: z.string().trim().min(2).max(60),
+    customerPhone: phone,
+    merchantId: z.number().int().positive(),
+    items: z.array(z.object({ menuItemId: z.number().int().positive(), qty: z.number().int().min(1).max(20) })).min(1).max(30),
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    addressText: z.string().trim().max(120).optional(),
+    deliveryNote: z.string().trim().max(150).optional(),
+    tip: z.number().int().min(0).max(500).default(0),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
+
+  const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, city: true, items: true } })
+  if (!m || !m.active || !m.approved) return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' })
+
+  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
+  const distanceKm = haversineKm(m.lat, m.lon, b.data.lat, b.data.lon)
+  const cityKm = haversineKm(m.city.lat, m.city.lon, b.data.lat, b.data.lon)
+  if (distanceKm > maxKm || cityKm > maxKm) {
+    return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(distanceKm, cityKm), maxKm })
+  }
+
+  const byId = new Map(m.items.map((i) => [i.id, i]))
+  const lines: { name: string; qty: number; price: number }[] = []
+  for (const i of b.data.items) {
+    const mi = byId.get(i.menuItemId)
+    if (!mi) return res.status(400).json({ error: 'BAD_ITEM', menuItemId: i.menuItemId })
+    if (!mi.available || !mi.approved) return res.status(400).json({ error: 'ITEM_UNAVAILABLE', menuItemId: i.menuItemId })
+    lines.push({ name: mi.name, qty: i.qty, price: mi.priceEtb })
+  }
+
+  let customer = await db.user.findUnique({ where: { phone: b.data.customerPhone } })
+  if (!customer) {
+    customer = await db.user.create({
+      data: {
+        name: b.data.customerName,
+        phone: b.data.customerPhone,
+        passwordHash: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10),
+        role: 'CUSTOMER',
+      },
+    })
+  }
+
+  const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
+  const fees = await getFees()
+  const deliveryFee = feeFor(distanceKm, fees, m.zone.baseFee)
+  const platformCut = Math.min(fees.platformCut, deliveryFee)
+  const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
+  const noteParts = ['[Phone Call]', b.data.addressText, b.data.deliveryNote].filter(Boolean)
+
+  const order = await db.order.create({
+    data: {
+      deliveryPin: makePin(),
+      platformCut,
+      status: initialStatus,
+      userId: customer.id,
+      merchantId: m.id,
+      zoneId: m.zoneId,
+      subtotal,
+      deliveryFee,
+      tip: b.data.tip,
+      total: subtotal + deliveryFee + b.data.tip,
+      custLat: b.data.lat,
+      custLon: b.data.lon,
+      deliveryNote: noteParts.join(' · ').slice(0, 200),
+      items: { create: lines },
+    },
+  })
+
+  emit('order.created', order, { status: order.status })
+  if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
+  if (fees.autoAccept) scheduleDispatch()
+  else tellAdmins({ en: `New phone order #${order.id} from ${m.name}`, am: `አዲስ የስልክ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
+  log('info', 'admin_phone_order', { admin: me(req).id, order: order.id, merchant: m.id })
+  res.status(201).json(noPin(order))
 }))
 
 app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
@@ -1131,8 +1210,8 @@ app.post('/admin/items/:id/decision', admin, wrap(async (req, res) => {
 }))
 
 /* ---------- phone codes (OTP) through a Telegram bot ---------- */
-const TG_ON = !!(BOT_TOKEN && BOT_NAME)
-const OTP_ON = SMS_ON || TG_ON
+let TG_ON = !!(BOT_TOKEN && BOT_NAME)
+const isOtpOn = () => SMS_ON || TG_ON
 const intlPhone = (p: string) => {
   const t = normPhone(p)
   if (/^0\d{9}$/.test(t)) return '+251' + t.slice(1)
@@ -1165,12 +1244,24 @@ const sendSms = async (to: string, message: string) => {
   } catch (e) { console.error('SMS error', e); return false }
 }
 const resendState = new Map<number, { n: number; at: number }>()
-const tg = async (method: string, body: object) => {
+const tgJson = async (method: string, body?: object, signal?: AbortSignal): Promise<{ ok: boolean; result?: any; error_code?: number; description?: string } | null> => {
+  if (!BOT_TOKEN) return null
   try {
-    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    return r.ok
-  } catch (e) { return false }
+    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+      signal,
+    })
+    const data = await r.json().catch(() => null)
+    if (!data || typeof data !== 'object') return { ok: false, error_code: r.status }
+    return data as { ok: boolean; result?: any; error_code?: number; description?: string }
+  } catch (e: any) {
+    if (e?.name === 'AbortError') return null
+    return { ok: false, description: String(e?.message || e) }
+  }
 }
+const tg = async (method: string, body: object) => !!(await tgJson(method, body))
 const codeHash = (code: string, id: number) => crypto.createHmac('sha256', JWT_SECRET as string).update(`${code}:${id}`).digest('hex')
 const issueCode = async (row: { id: number }, chatId: string) => {
   const code = String(crypto.randomInt(100000, 1000000))
@@ -1192,9 +1283,9 @@ const verifyOtp = async (phoneNo: string, purpose: string, id?: number, code?: s
   return true
 }
 
-app.get('/auth/config', (_req, res) => res.json({ otp: OTP_ON, channel: SMS_ON ? 'sms' : 'telegram' }))
+app.get('/auth/config', (_req, res) => res.json({ otp: isOtpOn(), channel: SMS_ON ? 'sms' : 'telegram' }))
 app.post('/auth/otp/request', wrap(async (req, res) => {
-  if (!OTP_ON) return res.status(400).json({ error: 'OTP_OFF' })
+  if (!isOtpOn()) return res.status(400).json({ error: 'OTP_OFF' })
   const b = z.object({ phone, purpose: z.enum(['signup', 'reset']) }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const user = await db.user.findUnique({ where: { phone: b.data.phone } })
@@ -1244,22 +1335,32 @@ const sendBotReply = async (chatId: string, reply: BotReply) => {
   await tg('sendMessage', { chat_id: chatId, text: reply.text, ...(reply_markup ? { reply_markup } : {}) })
 }
 
-app.post('/telegram/webhook', wrap(async (req, res) => {
-  if (!TG_ON || !verifySecretHeader(process.env.TELEGRAM_WEBHOOK_SECRET, req.headers['x-telegram-bot-api-secret-token'])) return res.sendStatus(403)
-  res.sendStatus(200)
-  const cbq = req.body?.callback_query
+const BOT_COMMANDS = [
+  { command: 'start', description: 'Open DURAMEGO main menu' },
+  { command: 'menu', description: 'Browse Food, Grocery, Construction Material & Retail' },
+  { command: 'construction', description: 'Browse motorbike-sized Construction Material' },
+  { command: 'cart', description: 'View cart and place COD order' },
+  { command: 'orders', description: 'Track or cancel your orders' },
+  { command: 'lang', description: 'Switch English / Amharic' },
+  { command: 'help', description: 'Show all bot commands' },
+]
+
+async function processTelegramUpdate(update: any) {
+  const cbq = update?.callback_query
   if (cbq?.message?.chat) {
     const chatId = String(cbq.message.chat.id)
+    const contactName = [cbq.from?.first_name, cbq.from?.last_name].filter(Boolean).join(' ') || undefined
     try {
       await tg('answerCallbackQuery', { callback_query_id: cbq.id })
-      const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || '') })
+      const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || ''), contactName })
       await sendBotReply(chatId, reply)
     } catch {}
     return
   }
-  const m = req.body?.message
+  const m = update?.message
   if (!m?.chat) return
   const chatId = String(m.chat.id)
+  const senderName = [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || undefined
   try {
     if (typeof m.text === 'string' && m.text.startsWith('/start')) {
       const token = m.text.split(' ')[1]
@@ -1277,19 +1378,20 @@ app.post('/telegram/webhook', wrap(async (req, res) => {
         })
         return
       }
-      const reply = await handleBotInput(botDeps, { chatId, text: '/start' })
+      const reply = await handleBotInput(botDeps, { chatId, text: '/start', contactName: senderName })
       await sendBotReply(chatId, reply)
       return
     }
     if (m.contact) {
       if (m.contact.user_id && m.from?.id && m.contact.user_id !== m.from.id) return // must be the sender's own number
       const sharedPhone = normPhone(String(m.contact.phone_number))
+      const contactName = [m.contact.first_name, m.contact.last_name].filter(Boolean).join(' ') || senderName || 'Telegram Customer'
       const row = await db.otpRequest.findFirst({ where: { chatId, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { id: 'desc' } })
       if (row && sharedPhone === row.phone) {
         await db.telegramLink.upsert({ where: { phone: row.phone }, update: { chatId }, create: { phone: row.phone, chatId } })
         if (row.purpose === 'link') {
           await db.otpRequest.update({ where: { id: row.id }, data: { usedAt: new Date() } })
-          const reply = await handleBotInput(botDeps, { chatId, phone: row.phone, text: '/start' })
+          const reply = await handleBotInput(botDeps, { chatId, phone: row.phone, contactName, callbackData: 'phone_shared' })
           await sendBotReply(chatId, reply)
         } else {
           await issueCode(row, chatId)
@@ -1297,41 +1399,143 @@ app.post('/telegram/webhook', wrap(async (req, res) => {
         return
       }
       await db.telegramLink.upsert({ where: { phone: sharedPhone }, update: { chatId }, create: { phone: sharedPhone, chatId } })
-      const reply = await handleBotInput(botDeps, { chatId, phone: sharedPhone, text: '/start' })
+      const reply = await handleBotInput(botDeps, { chatId, phone: sharedPhone, contactName, callbackData: 'phone_shared' })
       await sendBotReply(chatId, reply)
       return
     }
     if (m.location) {
       const reply = await handleBotInput(botDeps, {
         chatId,
+        contactName: senderName,
         location: { lat: Number(m.location.latitude), lon: Number(m.location.longitude) },
       })
       await sendBotReply(chatId, reply)
       return
     }
     if (typeof m.text === 'string') {
-      const reply = await handleBotInput(botDeps, { chatId, text: m.text })
+      const reply = await handleBotInput(botDeps, { chatId, text: m.text, contactName: senderName })
       await sendBotReply(chatId, reply)
     }
-  } catch (e) {}
+  } catch {}
+}
+
+type TgTransport = 'off' | 'polling' | 'webhook'
+let tgTransport: TgTransport = 'off'
+let tgWebhookUrl: string | null = null
+let tgLastError: string | null = null
+let tgPollAbort: AbortController | null = null
+let tgPollActive = false
+let tgPollOffset = 0
+
+function stopTelegramPolling() {
+  tgPollActive = false
+  if (tgPollAbort) {
+    tgPollAbort.abort()
+    tgPollAbort = null
+  }
+  if (tgTransport === 'polling') tgTransport = tgWebhookUrl ? 'webhook' : 'off'
+}
+
+function startTelegramPolling() {
+  if (!BOT_TOKEN || tgPollActive) return
+  tgPollActive = true
+  tgTransport = 'polling'
+  tgWebhookUrl = null
+  tgLastError = null
+  ;(async () => {
+    let backoffMs = 2000
+    while (tgPollActive) {
+      const ac = new AbortController()
+      tgPollAbort = ac
+      try {
+        const res = await tgJson('getUpdates', {
+          offset: tgPollOffset,
+          timeout: 20,
+          allowed_updates: ['message', 'callback_query'],
+        }, ac.signal)
+        if (!tgPollActive) break
+        if (!res) {
+          await new Promise((r) => setTimeout(r, backoffMs))
+          continue
+        }
+        if (!res.ok) {
+          tgLastError = res.description || `HTTP ${res.error_code || 'error'}`
+          if (res.error_code === 409) {
+            log('warn', 'telegram_polling_conflict', { err: tgLastError })
+            tgPollActive = false
+            tgTransport = 'webhook'
+            break
+          }
+          await new Promise((r) => setTimeout(r, backoffMs))
+          backoffMs = Math.min(30000, backoffMs * 2)
+          continue
+        }
+        backoffMs = 2000
+        tgLastError = null
+        const updates = Array.isArray(res.result) ? res.result : []
+        for (const upd of updates) {
+          if (typeof upd?.update_id === 'number' && upd.update_id >= tgPollOffset) {
+            tgPollOffset = upd.update_id + 1
+          }
+          await processTelegramUpdate(upd)
+        }
+      } catch (e: any) {
+        if (!tgPollActive || e?.name === 'AbortError') break
+        tgLastError = String(e?.message || e)
+        await new Promise((r) => setTimeout(r, backoffMs))
+        backoffMs = Math.min(30000, backoffMs * 2)
+      } finally {
+        if (tgPollAbort === ac) tgPollAbort = null
+      }
+    }
+  })()
+}
+
+async function initTelegramLive() {
+  if (!BOT_TOKEN) return
+  try {
+    const meRes = await tgJson('getMe')
+    if (meRes?.ok && meRes.result?.username && !BOT_NAME) {
+      BOT_NAME = String(meRes.result.username).replace(/^@/, '')
+      TG_ON = !!(BOT_TOKEN && BOT_NAME)
+    }
+    await tgJson('setMyCommands', { commands: BOT_COMMANDS })
+    const whRes = await tgJson('getWebhookInfo')
+    const url = whRes?.ok && typeof whRes.result?.url === 'string' ? whRes.result.url : ''
+    const whErr = typeof whRes?.result?.last_error_message === 'string' ? whRes.result.last_error_message : ''
+    const isBrokenDevWebhook = !!url && (/^https:\/\/ais-dev-/i.test(url) || /302|401|403|Connection/i.test(whErr))
+    if (url && !isBrokenDevWebhook) {
+      tgWebhookUrl = url
+      tgLastError = whErr || null
+      tgTransport = 'webhook'
+      log('info', 'telegram_webhook_active', { url })
+    } else {
+      if (isBrokenDevWebhook) {
+        await tgJson('deleteWebhook', { drop_pending_updates: false })
+        log('info', 'telegram_replaced_dev_webhook_with_polling', { url, err: whErr })
+      }
+      startTelegramPolling()
+      log('info', 'telegram_polling_started', { bot: BOT_NAME || 'unknown' })
+    }
+  } catch (e: any) {
+    tgLastError = String(e?.message || e)
+  }
+}
+
+app.post('/telegram/webhook', wrap(async (req, res) => {
+  if (!TG_ON || !verifySecretHeader(process.env.TELEGRAM_WEBHOOK_SECRET, req.headers['x-telegram-bot-api-secret-token'])) return res.sendStatus(403)
+  res.sendStatus(200)
+  void processTelegramUpdate(req.body)
 }))
 
-/* ---------- Telegram Bot management & interactive chat ---------- */
-const BOT_COMMANDS = [
-  { command: 'start', description: 'Open DURAMEGO main menu' },
-  { command: 'menu', description: 'Browse Food, Grocery, Construction Material & Retail' },
-  { command: 'construction', description: 'Browse motorbike-sized Construction Material' },
-  { command: 'cart', description: 'View cart and place COD order' },
-  { command: 'orders', description: 'Track or cancel your orders' },
-  { command: 'lang', description: 'Switch English / Amharic' },
-  { command: 'help', description: 'Show all bot commands' },
-]
-
+/* ---------- Telegram Bot management ---------- */
 app.get('/telegram/bot', (_req, res) => {
   res.json({
     configured: TG_ON,
     botUsername: BOT_NAME || null,
     linkUrl: BOT_NAME ? `https://t.me/${BOT_NAME}` : null,
+    orderUrl: BOT_NAME ? `https://t.me/${BOT_NAME}?start=order` : null,
+    transportMode: tgTransport,
     orderRadiusKm: DURAME_ORDER_RADIUS_KM,
     minStartingFee: MIN_STARTING_FEE,
     commands: BOT_COMMANDS,
@@ -1346,25 +1550,21 @@ app.get('/telegram/me', need(), wrap(async (req, res) => {
     linked: !!link,
     isRealTelegram: !!(link?.chatId && !link.chatId.startsWith('web:')),
     botUrl: BOT_NAME ? `https://t.me/${BOT_NAME}` : null,
+    orderUrl: BOT_NAME ? `https://t.me/${BOT_NAME}?start=order` : null,
   })
 }))
 
 app.post('/telegram/link', need(), wrap(async (req, res) => {
   const u = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, phone: true } })
   if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
-  if (TG_ON && BOT_NAME) {
+  if (BOT_NAME) {
     const linkToken = crypto.randomBytes(12).toString('base64url')
     await db.otpRequest.create({
       data: { phone: u.phone, purpose: 'link', linkToken, expiresAt: new Date(Date.now() + 15 * 60000) },
     })
     return res.json({ ok: true, linkUrl: `https://t.me/${BOT_NAME}?start=${linkToken}` })
   }
-  await db.telegramLink.upsert({
-    where: { phone: u.phone },
-    update: { chatId: `web:${u.id}` },
-    create: { phone: u.phone, chatId: `web:${u.id}` },
-  })
-  res.json({ ok: true, linked: true, linkUrl: null })
+  return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
 }))
 
 app.delete('/telegram/me', need(), wrap(async (req, res) => {
@@ -1374,81 +1574,63 @@ app.delete('/telegram/me', need(), wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 
-// Read-only Observe Mode Telegram bot preview for anyone in Ethiopia (no ordering, no mutations).
-app.post('/telegram/preview', rateLimit({ windowMs: 60 * 1000, max: 60 }), wrap(async (req, res) => {
-  const b = z.object({
-    sessionKey: z.string().trim().min(4).max(64).optional(),
-    text: z.string().max(160).optional(),
-    callbackData: z.string().max(64).optional(),
-    lat: z.number().min(-90).max(90).optional(),
-    lon: z.number().min(-180).max(180).optional(),
-  }).safeParse(req.body)
-  if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  const key = 'pub:' + (b.data.sessionKey || req.ip || 'anon')
-  const reply = await handleBotInput(botDeps, {
-    chatId: key,
-    text: b.data.text,
-    callbackData: b.data.callbackData,
-    location: b.data.lat != null && b.data.lon != null ? { lat: b.data.lat, lon: b.data.lon } : undefined,
-    previewOnly: true,
-  })
-  res.json(reply)
-}))
-
-// Authenticated in-app Telegram Bot interactive console (strictly scoped to caller's user id & phone).
-app.post('/telegram/chat', need(), wrap(async (req, res) => {
-  const b = z.object({
-    text: z.string().max(160).optional(),
-    callbackData: z.string().max(64).optional(),
-    lat: z.number().min(-90).max(90).optional(),
-    lon: z.number().min(-180).max(180).optional(),
-  }).safeParse(req.body)
-  if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  const u = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, phone: true } })
-  if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
-  const reply = await handleBotInput(botDeps, {
-    chatId: `web:${u.id}`,
-    phone: u.phone,
-    text: b.data.text,
-    callbackData: b.data.callbackData,
-    location: b.data.lat != null && b.data.lon != null ? { lat: b.data.lat, lon: b.data.lon } : undefined,
-    previewOnly: false,
-  })
-  res.json(reply)
-}))
-
 app.get('/admin/telegram', admin, wrap(async (_req, res) => {
+  if (BOT_TOKEN && !tgPollActive) {
+    const wh = await tgJson('getWebhookInfo')
+    if (wh?.ok && wh.result) {
+      tgWebhookUrl = wh.result.url || null
+      tgLastError = wh.result.last_error_message || null
+      tgTransport = tgWebhookUrl ? 'webhook' : 'off'
+    }
+  }
   const links = await db.telegramLink.findMany({ orderBy: { createdAt: 'desc' }, take: 50 })
   res.json({
     configured: TG_ON,
     botUsername: BOT_NAME || null,
+    botTokenSet: !!BOT_TOKEN,
     webhookSecretSet: !!process.env.TELEGRAM_WEBHOOK_SECRET,
+    transportMode: tgTransport,
+    webhookUrl: tgWebhookUrl,
+    lastError: tgLastError,
     linkedCount: links.length,
     links: links.map((l) => ({
       phone: l.phone,
-      chatType: l.chatId.startsWith('web:') ? 'In-App Bot' : 'Telegram Chat',
+      chatType: l.chatId.startsWith('web:') ? 'Web' : 'Telegram Chat',
       createdAt: l.createdAt,
     })),
     commands: BOT_COMMANDS,
   })
 }))
 
+app.post('/admin/telegram/polling', admin, wrap(async (_req, res) => {
+  if (!BOT_TOKEN) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
+  const del = await tgJson('deleteWebhook', { drop_pending_updates: false })
+  if (!del?.ok) return res.status(502).json({ error: 'TELEGRAM_API_FAILED' })
+  await tgJson('setMyCommands', { commands: BOT_COMMANDS })
+  startTelegramPolling()
+  res.json({ ok: true, transportMode: tgTransport })
+}))
+
 app.post('/admin/telegram/set-webhook', admin, wrap(async (req, res) => {
   const b = z.object({ webhookUrl: z.string().url().max(300) }).safeParse(req.body)
   if (!b.success || !isValidWebhookUrl(b.data.webhookUrl)) return res.status(400).json({ error: 'INVALID' })
   if (!TG_ON) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
+  stopTelegramPolling()
   const ok = await tg('setWebhook', {
     url: b.data.webhookUrl,
-    secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
+    ...(process.env.TELEGRAM_WEBHOOK_SECRET ? { secret_token: process.env.TELEGRAM_WEBHOOK_SECRET } : {}),
     allowed_updates: ['message', 'callback_query'],
   })
   if (!ok) return res.status(502).json({ error: 'TELEGRAM_API_FAILED' })
   await tg('setMyCommands', { commands: BOT_COMMANDS })
-  res.json({ ok: true })
+  tgTransport = 'webhook'
+  tgWebhookUrl = b.data.webhookUrl
+  tgLastError = null
+  res.json({ ok: true, transportMode: tgTransport })
 }))
 
 app.post('/auth/otp/resend', wrap(async (req, res) => {
-  if (!OTP_ON) return res.status(400).json({ error: 'OTP_OFF' })
+  if (!isOtpOn()) return res.status(400).json({ error: 'OTP_OFF' })
   const b = z.object({ requestId: z.number().int() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const row = await db.otpRequest.findUnique({ where: { id: b.data.requestId } })
@@ -1468,7 +1650,7 @@ app.post('/auth/otp/resend', wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 app.post('/auth/reset', wrap(async (req, res) => {
-  if (!OTP_ON) return res.status(400).json({ error: 'OTP_OFF' })
+  if (!isOtpOn()) return res.status(400).json({ error: 'OTP_OFF' })
   const b = z.object({ phone, requestId: z.number().int(), code: z.string().regex(/^\d{6}$/), password: z.string().min(6).max(100) }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   if (!(await verifyOtp(b.data.phone, 'reset', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
@@ -1686,7 +1868,8 @@ const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`DURAMEGO API on :${port}`)
   void ensureExtraCatalog()
+  void initTelegramLive()
 })
-const stop = async () => { server.close(); await db.$disconnect(); process.exit(0) }
+const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)

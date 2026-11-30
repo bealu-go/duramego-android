@@ -68,6 +68,25 @@ test('Telegram Bot places, tracks, and cancels a Construction Material order ins
   assert.match(cancelRes.text, /Order cancelled/)
 })
 
+test('Telegram Bot auto-creates customer account for new shared phone and requests real GPS location', async () => {
+  clearBotSessions()
+  const { db, deps } = makeDeps()
+
+  const askLoc = await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'ask_location' })
+  assert.equal(askLoc.requestLocation, true)
+
+  await handleBotInput(deps, { chatId: 'new-tg-user', phone: '0911998877', contactName: 'Dawit T.', location: { lat: 7.236, lon: 37.902 } })
+  await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'add:4:11' })
+  const orderRes = await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'confirm_order' })
+  assert.ok(orderRes.orderCreatedId && orderRes.orderCreatedId > 0)
+
+  const createdOrder = await db.order.findUnique({ where: { id: orderRes.orderCreatedId } })
+  assert.ok(createdOrder?.deliveryNote?.startsWith('[Telegram Bot]'))
+  const createdUser = await db.user.findUnique({ where: { phone: '0911998877' } })
+  assert.equal(createdUser?.name, 'Dawit T.')
+  assert.equal(createdUser?.role, 'CUSTOMER')
+})
+
 test('Telegram webhook URL & secret header validation rejects unsafe URLs and wrong secrets', () => {
   assert.equal(isValidWebhookUrl('https://duramego.example.com/telegram/webhook'), true)
   assert.equal(isValidWebhookUrl('http://duramego.example.com/telegram/webhook'), false)
@@ -79,3 +98,43 @@ test('Telegram webhook URL & secret header validation rejects unsafe URLs and wr
   assert.equal(verifySecretHeader('my-secret-token', 'wrong'), false)
   assert.equal(verifySecretHeader(undefined, 'anything'), false)
 })
+
+test('Zero-app Telegram stranger confirms order once, shares contact, and immediately records order in app', async () => {
+  clearBotSessions()
+  const { db, deps } = makeDeps()
+  let emittedCount = 0
+  deps.emitOrderCreated = (o) => {
+    emittedCount++
+    void o
+  }
+
+  // Stranger opens bot, browses, adds item, and shares Durame location (never logged into web app)
+  await handleBotInput(deps, { chatId: 'stranger-99', text: '/start' })
+  await handleBotInput(deps, { chatId: 'stranger-99', callbackData: 'add:4:11' })
+  const locCart = await handleBotInput(deps, { chatId: 'stranger-99', location: { lat: 7.236, lon: 37.902 } })
+  assert.match(locCart.text, /Total \(Cash on Delivery\)/)
+  assert.ok((locCart.buttons || []).flat().some((b) => b.callbackData === 'confirm_order'))
+
+  // Tap confirm -> prompts for Telegram phone contact sharing
+  const askPhone = await handleBotInput(deps, { chatId: 'stranger-99', callbackData: 'confirm_order' })
+  assert.equal(askPhone.requestContact, true)
+  assert.equal(askPhone.orderCreatedId, undefined)
+
+  // User shares Telegram contact -> order places and records immediately without a second tap
+  const placed = await handleBotInput(deps, {
+    chatId: 'stranger-99',
+    phone: '0911554433',
+    contactName: 'Kebede M.',
+    callbackData: 'phone_shared',
+  })
+  assert.ok(placed.orderCreatedId && placed.orderCreatedId > 0)
+  assert.match(placed.text, /Order confirmed!/)
+  assert.equal(emittedCount, 1)
+
+  const ord = await db.order.findUnique({ where: { id: placed.orderCreatedId } })
+  assert.ok(ord?.deliveryNote?.startsWith('[Telegram Bot]'))
+  const cust = await db.user.findUnique({ where: { phone: '0911554433' } })
+  assert.equal(cust?.name, 'Kebede M.')
+  assert.equal(cust?.role, 'CUSTOMER')
+})
+
