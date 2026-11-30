@@ -1,0 +1,730 @@
+import crypto from 'crypto'
+import { OrderStatus, PrismaClient } from '@prisma/client'
+import {
+  DURAME_ORDER_RADIUS_KM,
+  effectiveRadiusKm,
+  feeBreakdown,
+  haversineKm,
+  isInEthiopia,
+  makePin,
+  MIN_STARTING_FEE,
+  OPEN_STATUSES,
+} from './rules'
+
+export type BotButton = { text: string; callbackData: string }
+export type BotReply = {
+  text: string
+  buttons?: BotButton[][]
+  requestContact?: boolean
+  requestLocation?: boolean
+  removeKeyboard?: boolean
+  orderCreatedId?: number
+}
+
+type CartItem = { menuItemId: number; name: string; priceEtb: number; qty: number }
+type BotCart = { merchantId: number; merchantName: string; items: CartItem[] }
+
+export type BotSession = {
+  chatId: string
+  lang: 'en' | 'am'
+  phone: string | null
+  lat: number | null
+  lon: number | null
+  cart: BotCart | null
+  deliveryNote: string | null
+  awaiting: 'note' | 'location' | null
+  updatedAt: number
+}
+
+export type BotDeps = {
+  db: PrismaClient
+  getFees: () => Promise<{
+    feeBase: number
+    feeBaseKm: number
+    feePerKm: number
+    platformCut: number
+    autoAccept: number
+    askDriverFirst: number
+  }>
+  etaOf: (km: number) => { etaMin: number; etaMax: number }
+  emitOrderCreated: (order: { id: number; userId: number; status: OrderStatus }, merchantOwnerId: number | null, merchantName: string) => void
+  onOrderCancelled?: (order: { id: number; userId: number; merchantId: number; driverId: number | null }) => void
+}
+
+const SESSION_TTL_MS = 24 * 3600 * 1000
+const MAX_SESSIONS = 10000
+const sessions = new Map<string, BotSession>()
+
+export function getOrCreateSession(chatId: string): BotSession {
+  const now = Date.now()
+  let s = sessions.get(chatId)
+  if (s && now - s.updatedAt > SESSION_TTL_MS) {
+    sessions.delete(chatId)
+    s = undefined
+  }
+  if (!s) {
+    if (sessions.size >= MAX_SESSIONS) {
+      const oldest = sessions.keys().next().value
+      if (oldest) sessions.delete(oldest)
+    }
+    s = {
+      chatId,
+      lang: 'en',
+      phone: null,
+      lat: null,
+      lon: null,
+      cart: null,
+      deliveryNote: null,
+      awaiting: null,
+      updatedAt: now,
+    }
+    sessions.set(chatId, s)
+  }
+  s.updatedAt = now
+  return s
+}
+
+export function clearBotSessions() {
+  sessions.clear()
+}
+
+const TXT = {
+  en: {
+    welcome: '👋 Welcome to DURAMEGO (GO DELIVERY)!\nBrowse local Food, Grocery, Construction Material (motorbike-ready tools & supplies), and Retail in Durame.',
+    chooseCat: 'Choose a category or command:',
+    allShops: 'All Shops',
+    food: 'Food',
+    grocery: 'Grocery',
+    construction: 'Construction Material',
+    retail: 'Local Retail',
+    myOrders: 'My Orders',
+    viewCart: 'View Cart',
+    shareLoc: 'Set Durame Location',
+    langBtn: 'አማርኛ / EN',
+    backHome: 'Main Menu',
+    noShops: 'No shops available in this category right now.',
+    shopNotFound: 'Shop not found or currently closed.',
+    observeNotice: '👀 Observe Mode: You are browsing outside Durame\'s 10 km ordering radius. You can view shops and prices across Ethiopia, but ordering is only enabled within 10+ km of Durame.',
+    setLocFirst: '📍 Share your location first so we can verify Durame 10+ km delivery coverage and calculate your ETB fee (starting from ETB 25).',
+    locLive: '✅ Location inside Durame delivery zone! You can order now.',
+    locOutside: '❌ Location is outside Ethiopia. Browse preview is disabled here.',
+    locObserve: '👀 Location is in Ethiopia, outside Durame\'s ordering radius. You are in read-only Observe Mode.',
+    cartEmpty: '🛒 Your Telegram cart is empty. Browse shops to add items!',
+    bikeLimit: '🛵 Motorbike delivery: compact hardware, tools, fittings & sealants only.',
+    added: 'Added to cart',
+    cleared: 'Cart cleared.',
+    confirmBtn: '✅ Confirm & Place Order (COD)',
+    clearCartBtn: '🗑️ Clear Cart',
+    addNoteBtn: '📝 Add Note',
+    askNote: 'Reply with a short delivery note (e.g. "Blue gate near Main Square"):',
+    noteSaved: '📝 Delivery note saved.',
+    loginNeeded: '📱 Please link your phone number first using "Share Phone" or log in via the app before placing an order.',
+    tooManyOpen: '⚠️ You already have 3 open orders. Please wait for one to finish first.',
+    noOrders: '📦 You have no orders yet.',
+    orderPlaced: '🎉 Order confirmed!',
+    cancelled: 'Order cancelled.',
+    cannotCancel: 'This order can no longer be cancelled.',
+    help: '🤖 DURAMEGO Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/durame — Set sample Durame Center GPS\n/lang — Switch English / Amharic\n/help — Show help',
+  },
+  am: {
+    welcome: '👋 ወደ DURAMEGO (GO DELIVERY) እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ በሞተር የሚጫኑ የግንባታ ዕቃዎች እና የአካባቢ ሱቆችን ይመልከቱ።',
+    chooseCat: 'ምድብ ወይም ትዕዛዝ ይምረጡ:',
+    allShops: 'ሁሉም ሱቆች',
+    food: 'ምግብ',
+    grocery: 'ግሮሰሪ',
+    construction: 'የግንባታ ዕቃዎች',
+    retail: 'የአካባቢ ሱቅ',
+    myOrders: 'ትዕዛዞቼ',
+    viewCart: 'ጋሪዬን እይ',
+    shareLoc: 'የዱራሜ አካባቢን ምረጥ',
+    langBtn: 'English / አማርኛ',
+    backHome: 'ዋና ማውጫ',
+    noShops: 'በዚህ ምድብ አሁን ሱቆች የሉም።',
+    shopNotFound: 'ሱቁ አልተገኘም ወይም አሁን ዝግ ነው።',
+    observeNotice: '👀 ለማየት ብቻ: ከዱራሜ 10 ኪ.ሜ የማድረሻ ክልል ውጭ ነዎት። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በዱራሜ 10+ ኪ.ሜ ውስጥ ብቻ ነው።',
+    setLocFirst: '📍 በዱራሜ የ10+ ኪ.ሜ አገልግሎት ክልል ውስጥ መሆንዎን ለማረጋገጥ እና ክፍያውን (ከ25 ብር ጀምሮ) ለማስላት መጀመሪያ አካባቢዎን ያጋሩ።',
+    locLive: '✅ አካባቢዎ በዱራሜ የማድረሻ ክልል ውስጥ ነው! አሁን ማዘዝ ይችላሉ።',
+    locOutside: '❌ አካባቢው ከኢትዮጵያ ውጭ ነው።',
+    locObserve: '👀 አካባቢዎ በኢትዮጵያ ውስጥ ቢሆንም ከዱራሜ ማድረሻ ክልል ውጭ ነው። መመልከት ብቻ ይችላሉ።',
+    cartEmpty: '🛒 የቴሌግራም ጋሪዎ ባዶ ነው። ዕቃዎችን ለመጨመር ሱቆችን ይመልከቱ!',
+    bikeLimit: '🛵 በሞተር ሳይክል የሚጫኑ አነስተኛ የግንባታ ዕቃዎችና መሳሪያዎች ብቻ።',
+    added: 'ወደ ጋሪ ተጨምሯል',
+    cleared: 'ጋሪው ጸድቷል።',
+    confirmBtn: '✅ ትዕዛዝ አረጋግጥ (በእጅ ሲደርስ)',
+    clearCartBtn: '🗑️ ጋሪ አጽዳ',
+    addNoteBtn: '📝 ማስታወሻ ጨምር',
+    askNote: 'አጭር የማድረሻ ማስታወሻ ይጻፉ (ለምሳሌ «ሰማያዊ በር»):',
+    noteSaved: '📝 ማስታወሻው ተቀምጧል።',
+    loginNeeded: '📱 ትዕዛዝ ከመላክዎ በፊት እባክዎ ስልክ ቁጥርዎን ያገናኙ ወይም በመተግበሪያው ይግቡ።',
+    tooManyOpen: '⚠️ አስቀድመው 3 ክፍት ትዕዛዞች አሉዎት። እባክዎ አንዱ እስኪጠናቀቅ ይጠብቁ።',
+    noOrders: '📦 እስካሁን ትዕዛዝ የለዎትም።',
+    orderPlaced: '🎉 ትዕዛዝዎ ተልኳል!',
+    cancelled: 'ትዕዛዙ ተሰርዟል።',
+    cannotCancel: 'ይህን ትዕዛዝ መሰረዝ አይቻልም።',
+    help: '🤖 የDURAMEGO ቦት ትዕዛዞች:\n/start — ዋና ማውጫ\n/menu — ሱቆችን ይመልከቱ\n/cart — ጋሪን ይመልከቱ\n/orders — ትዕዛዞችን ይከታተሉ\n/cancel <ቁጥር> — ትዕዛዝ ይሰርዙ\n/lang — ቋንቋ ቀይር\n/help — እርዳታ',
+  },
+}
+
+const STATUS_LABEL: Record<string, { en: string; am: string }> = {
+  CONFIRMED: { en: 'Order confirmed ✅', am: 'ተረጋግጧል ✅' },
+  PREPARING: { en: 'Preparing 🍳', am: 'እየተዘጋጀ ነው 🍳' },
+  ASSIGNED: { en: 'Rider assigned 🛵', am: 'ሹፌር ተመድቧል 🛵' },
+  ON_THE_WAY: { en: 'On the way 📍', am: 'በመንገድ ላይ 📍' },
+  DELIVERED: { en: 'Delivered 🎉', am: 'ደርሷል 🎉' },
+  CANCELLED: { en: 'Cancelled ❌', am: 'ተሰርዟል ❌' },
+}
+
+export function isValidWebhookUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl)
+    if (u.protocol !== 'https:') return false
+    const host = u.hostname.toLowerCase()
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function verifySecretHeader(expected: string | undefined, received: unknown): boolean {
+  if (!expected || typeof received !== 'string' || !received) return false
+  const a = crypto.createHash('sha256').update(expected).digest()
+  const b = crypto.createHash('sha256').update(received).digest()
+  return crypto.timingSafeEqual(a, b)
+}
+
+async function resolveZoneStatus(db: PrismaClient, lat: number | null, lon: number | null) {
+  const city = await db.city.findFirst({ where: { live: true }, orderBy: { id: 'asc' } })
+  if (!city) return { mode: 'NO_CITY' as const, city: null, maxKm: DURAME_ORDER_RADIUS_KM, cityKm: 999 }
+  const zones = await db.zone.findMany({ where: { cityId: city.id } })
+  const maxKm = zones.reduce((m, z) => Math.max(m, effectiveRadiusKm(z.maxRadiusKm)), DURAME_ORDER_RADIUS_KM)
+  if (lat == null || lon == null) return { mode: 'UNSET' as const, city, maxKm, cityKm: 0 }
+  const cityKm = haversineKm(lat, lon, city.lat, city.lon)
+  if (cityKm <= maxKm) return { mode: 'LIVE' as const, city, maxKm, cityKm }
+  if (isInEthiopia(lat, lon)) return { mode: 'OBSERVE' as const, city, maxKm, cityKm }
+  return { mode: 'NOT_AVAILABLE' as const, city, maxKm, cityKm }
+}
+
+function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string): BotReply {
+  const t = TXT[s.lang]
+  const lines = []
+  if (extraHeader) lines.push(extraHeader, '')
+  lines.push(t.welcome)
+  if (previewOnly) lines.push('', t.observeNotice)
+  lines.push('', t.chooseCat)
+
+  const buttons: BotButton[][] = [
+    [
+      { text: `🍲 ${t.food}`, callbackData: 'cat:Food' },
+      { text: `🛒 ${t.grocery}`, callbackData: 'cat:Grocery' },
+    ],
+    [
+      { text: `🔧 ${t.construction}`, callbackData: 'cat:Construction Material' },
+      { text: `🎁 ${t.retail}`, callbackData: 'cat:Local Retail' },
+    ],
+    [
+      { text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' },
+      { text: `${t.viewCart}${s.cart?.items.length ? ` (${s.cart.items.reduce((a, b) => a + b.qty, 0)})` : ''}`, callbackData: 'cart' },
+    ],
+  ]
+
+  if (!previewOnly) {
+    buttons.push([
+      { text: `📦 ${t.myOrders}`, callbackData: 'myorders' },
+      { text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' },
+    ])
+  } else {
+    buttons.push([{ text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' }])
+  }
+  if (!previewOnly) {
+    buttons.push([{ text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' }])
+  }
+
+  return { text: lines.join('\n'), buttons }
+}
+
+async function listShopsReply(deps: BotDeps, s: BotSession, vertical: string): Promise<BotReply> {
+  const t = TXT[s.lang]
+  const city = await deps.db.city.findFirst({ where: { live: true }, orderBy: { id: 'asc' } })
+  if (!city) return { text: t.noShops }
+  const where: any = { cityId: city.id, active: true, approved: true }
+  if (vertical && vertical !== 'All') where.vertical = vertical
+  const shops = await deps.db.merchant.findMany({
+    where,
+    include: { zone: { select: { name: true, maxRadiusKm: true, baseFee: true } } },
+    orderBy: { id: 'asc' },
+  })
+  if (!shops.length) {
+    return {
+      text: t.noShops,
+      buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+    }
+  }
+  const fees = await deps.getFees()
+  const lines = [
+    `🏪 *${vertical === 'All' ? t.allShops : vertical}* (${shops.length})`,
+    ...(vertical === 'Construction Material' ? [t.bikeLimit] : []),
+    '',
+  ]
+  const buttons: BotButton[][] = []
+  for (const m of shops.slice(0, 12)) {
+    const startFee = Math.max(MIN_STARTING_FEE, fees.feeBase, m.zone?.baseFee ?? MIN_STARTING_FEE)
+    let kmTxt = `from ETB ${startFee}`
+    if (s.lat != null && s.lon != null) {
+      const km = haversineKm(s.lat, s.lon, m.lat, m.lon)
+      const q = feeBreakdown(km, fees, m.zone?.baseFee ?? MIN_STARTING_FEE)
+      kmTxt = `${km.toFixed(1)} km · ETB ${q.fee}`
+    }
+    lines.push(`• ${m.name} (${m.vertical}) — ${kmTxt}`)
+    buttons.push([{ text: `${m.name} · ${kmTxt}`, callbackData: `shop:${m.id}` }])
+  }
+  buttons.push([{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }])
+  return { text: lines.join('\n'), buttons }
+}
+
+async function shopMenuReply(deps: BotDeps, s: BotSession, merchantId: number, previewOnly: boolean): Promise<BotReply> {
+  const t = TXT[s.lang]
+  const m = await deps.db.merchant.findUnique({
+    where: { id: merchantId },
+    include: {
+      zone: { select: { name: true, maxRadiusKm: true, baseFee: true } },
+      items: { where: { available: true, approved: true }, orderBy: { id: 'asc' } },
+    },
+  })
+  if (!m || !m.active || !m.approved) {
+    return { text: t.shopNotFound, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+  const fees = await deps.getFees()
+  const zStatus = await resolveZoneStatus(deps.db, s.lat, s.lon)
+  const observeLocked = previewOnly || zStatus.mode === 'OBSERVE' || zStatus.mode === 'NOT_AVAILABLE'
+  const startFee = Math.max(MIN_STARTING_FEE, fees.feeBase, m.zone?.baseFee ?? MIN_STARTING_FEE)
+  const lines = [`🏪 ${m.name}`, `📂 ${m.vertical}${m.address ? ` · ${m.address}` : ''}`]
+  if (m.vertical === 'Construction Material') lines.push(t.bikeLimit)
+  if (s.lat != null && s.lon != null && zStatus.mode === 'LIVE') {
+    const d = haversineKm(s.lat, s.lon, m.lat, m.lon)
+    const q = feeBreakdown(d, fees, m.zone?.baseFee ?? MIN_STARTING_FEE)
+    const eta = deps.etaOf(d)
+    lines.push(`🛵 ${d.toFixed(1)} km · ETB ${q.fee} delivery · ${eta.etaMin}–${eta.etaMax} min`)
+  } else {
+    lines.push(`🛵 Delivery from ETB ${startFee} (within ${effectiveRadiusKm(m.zone?.maxRadiusKm)} km)`)
+  }
+  if (observeLocked) lines.push('', t.observeNotice)
+  lines.push('', '📋 Items:')
+  const buttons: BotButton[][] = []
+  for (const it of m.items) {
+    lines.push(`• ${it.name} — ETB ${it.priceEtb}`)
+    if (!observeLocked) {
+      buttons.push([{ text: `+ ${it.name} (ETB ${it.priceEtb})`, callbackData: `add:${m.id}:${it.id}` }])
+    }
+  }
+  if (!m.items.length) lines.push('No items available right now.')
+  const footer: BotButton[] = [{ text: `⬅️ ${t.allShops}`, callbackData: `cat:${m.vertical}` }]
+  if (!observeLocked) footer.push({ text: `🛒 ${t.viewCart}`, callbackData: 'cart' })
+  buttons.push(footer)
+  return { text: lines.join('\n'), buttons }
+}
+
+async function cartReply(deps: BotDeps, s: BotSession, previewOnly: boolean): Promise<BotReply> {
+  const t = TXT[s.lang]
+  if (previewOnly) {
+    return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+  if (!s.cart || !s.cart.items.length) {
+    return {
+      text: t.cartEmpty,
+      buttons: [
+        [{ text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' }],
+        [{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }],
+      ],
+    }
+  }
+  const m = await deps.db.merchant.findUnique({
+    where: { id: s.cart.merchantId },
+    include: { zone: true, city: true },
+  })
+  if (!m) {
+    s.cart = null
+    return { text: t.cartEmpty, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+  const zStatus = await resolveZoneStatus(deps.db, s.lat, s.lon)
+  const fees = await deps.getFees()
+  const sub = s.cart.items.reduce((sum, x) => sum + x.priceEtb * x.qty, 0)
+  const lines = [`🛒 ${s.cart.merchantName}`]
+  for (const it of s.cart.items) {
+    lines.push(`• ${it.qty}× ${it.name} — ETB ${it.priceEtb * it.qty}`)
+  }
+  lines.push('', `Items: ETB ${sub}`)
+  const buttons: BotButton[][] = []
+
+  if (s.lat == null || s.lon == null) {
+    lines.push(`Delivery: from ETB ${Math.max(MIN_STARTING_FEE, fees.feeBase, m.zone.baseFee)}`, '', t.setLocFirst)
+    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' }])
+    buttons.push([{ text: `➕ Add more items`, callbackData: `shop:${m.id}` }, { text: t.clearCartBtn, callbackData: 'clearcart' }])
+    return { text: lines.join('\n'), buttons, requestLocation: true }
+  }
+
+  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
+  const distKm = haversineKm(s.lat, s.lon, m.lat, m.lon)
+  const cityKm = haversineKm(s.lat, s.lon, m.city.lat, m.city.lon)
+  const inZone = distKm <= maxKm && cityKm <= maxKm && zStatus.mode === 'LIVE'
+
+  if (!inZone) {
+    lines.push('', `❌ Out of Durame ${maxKm} km delivery zone (${cityKm.toFixed(1)} km away).`)
+    lines.push(t.observeNotice)
+    buttons.push([{ text: `📍 ${t.shareLoc}`, callbackData: 'loc:durame' }, { text: t.clearCartBtn, callbackData: 'clearcart' }])
+    buttons.push([{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }])
+    return { text: lines.join('\n'), buttons }
+  }
+
+  const q = feeBreakdown(distKm, fees, m.zone.baseFee)
+  lines.push(`Delivery (${distKm.toFixed(1)} km): ETB ${q.fee}`)
+  lines.push(`Total (Cash on Delivery): ETB ${sub + q.fee}`)
+  if (s.deliveryNote) lines.push(`Note: ${s.deliveryNote}`)
+
+  buttons.push([{ text: t.confirmBtn, callbackData: 'confirm_order' }])
+  buttons.push([
+    { text: t.addNoteBtn, callbackData: 'ask_note' },
+    { text: `➕ Shop`, callbackData: `shop:${m.id}` },
+    { text: t.clearCartBtn, callbackData: 'clearcart' },
+  ])
+  return { text: lines.join('\n'), buttons }
+}
+
+async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean): Promise<BotReply> {
+  const t = TXT[s.lang]
+  if (previewOnly) return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  if (!s.phone) {
+    return {
+      text: t.loginNeeded,
+      requestContact: true,
+      buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+    }
+  }
+  const user = await deps.db.user.findUnique({ where: { phone: s.phone } })
+  if (!user) {
+    return {
+      text: '📱 No DurameGO account found for phone ' + s.phone + '. Please sign up in the app first.',
+      buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+    }
+  }
+  if (!s.cart || !s.cart.items.length) return cartReply(deps, s, false)
+  if (s.lat == null || s.lon == null) return cartReply(deps, s, false)
+
+  const m = await deps.db.merchant.findUnique({
+    where: { id: s.cart.merchantId },
+    include: { items: true, zone: true, city: true },
+  })
+  if (!m || !m.active || !m.approved) {
+    return { text: t.shopNotFound, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+
+  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
+  const distanceKm = haversineKm(s.lat, s.lon, m.lat, m.lon)
+  const cityKm = haversineKm(s.lat, s.lon, m.city.lat, m.city.lon)
+  if (distanceKm > maxKm || cityKm > maxKm) {
+    return {
+      text: `${t.observeNotice}\n\nDistance: ${cityKm.toFixed(1)} km (limit ${maxKm} km).`,
+      buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+    }
+  }
+
+  const byId = new Map(m.items.map((i) => [i.id, i]))
+  const lines: { name: string; qty: number; price: number }[] = []
+  for (const item of s.cart.items) {
+    const mi = byId.get(item.menuItemId)
+    if (!mi || !mi.available || !mi.approved) {
+      return {
+        text: `⚠️ "${item.name}" is unavailable right now. Please update your cart.`,
+        buttons: [[{ text: t.clearCartBtn, callbackData: 'clearcart' }]],
+      }
+    }
+    lines.push({ name: mi.name, qty: item.qty, price: mi.priceEtb })
+  }
+
+  if ((await deps.db.order.count({ where: { userId: user.id, status: { in: OPEN_STATUSES } } })) >= 3) {
+    return { text: t.tooManyOpen, buttons: [[{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }]] }
+  }
+
+  const fees = await deps.getFees()
+  const q = feeBreakdown(distanceKm, fees, m.zone.baseFee)
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0)
+  const platformCut = Math.min(fees.platformCut, q.fee)
+  const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
+  const pin = makePin()
+
+  const order = await deps.db.order.create({
+    data: {
+      deliveryPin: pin,
+      platformCut,
+      status: initialStatus,
+      userId: user.id,
+      merchantId: m.id,
+      zoneId: m.zoneId,
+      subtotal,
+      deliveryFee: q.fee,
+      tip: 0,
+      total: subtotal + q.fee,
+      custLat: s.lat,
+      custLon: s.lon,
+      deliveryNote: s.deliveryNote || 'Ordered via Telegram Bot',
+      items: { create: lines },
+    },
+  })
+
+  s.cart = null
+  s.deliveryNote = null
+  deps.emitOrderCreated({ id: order.id, userId: user.id, status: order.status }, m.ownerId, m.name)
+
+  const eta = deps.etaOf(distanceKm)
+  return {
+    orderCreatedId: order.id,
+    text: [
+      `${t.orderPlaced} (#${order.id})`,
+      `🏪 ${m.name}`,
+      lines.map((l) => `• ${l.qty}× ${l.name} — ETB ${l.price * l.qty}`).join('\n'),
+      `Delivery: ETB ${q.fee} (${distanceKm.toFixed(1)} km)`,
+      `Total (COD): ETB ${order.total}`,
+      `ETA: ${eta.etaMin}–${eta.etaMax} min`,
+      `🔐 Delivery PIN: ${pin}`,
+    ].join('\n'),
+    buttons: [
+      [{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }],
+    ],
+  }
+}
+
+async function myOrdersReply(deps: BotDeps, s: BotSession, previewOnly: boolean): Promise<BotReply> {
+  const t = TXT[s.lang]
+  if (previewOnly) return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  if (!s.phone) return { text: t.loginNeeded, requestContact: true, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  const user = await deps.db.user.findUnique({ where: { phone: s.phone } })
+  if (!user) return { text: t.noOrders, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+
+  const orders = await deps.db.order.findMany({
+    where: { userId: user.id },
+    orderBy: { id: 'desc' },
+    take: 5,
+    include: { merchant: { select: { name: true } }, driver: { select: { name: true, vehicle: true } }, items: true },
+  })
+  if (!orders.length) {
+    return {
+      text: t.noOrders,
+      buttons: [[{ text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+    }
+  }
+  const lines = ['📦 *Your Recent Orders*', '']
+  const buttons: BotButton[][] = []
+  for (const o of orders) {
+    const st = STATUS_LABEL[o.status]?.[s.lang] || o.status
+    const drv = o.driver ? ` · 🛵 ${o.driver.name} (${o.driver.vehicle})` : ''
+    lines.push(`#${o.id} · ${o.merchant.name} — ${st}${drv}`)
+    lines.push(`   ${o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')} · ETB ${o.total}`)
+    if (o.status === 'CONFIRMED' || (o.status === 'PREPARING' && !o.driverId)) {
+      buttons.push([{ text: `❌ Cancel #${o.id}`, callbackData: `cancel:${o.id}` }])
+    }
+  }
+  buttons.push([{ text: `🔄 Refresh`, callbackData: 'myorders' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }])
+  return { text: lines.join('\n'), buttons }
+}
+
+async function cancelBotOrder(deps: BotDeps, s: BotSession, orderId: number): Promise<BotReply> {
+  const t = TXT[s.lang]
+  if (!s.phone) return { text: t.loginNeeded }
+  const user = await deps.db.user.findUnique({ where: { phone: s.phone } })
+  if (!user) return { text: t.cannotCancel }
+  const ord = await deps.db.order.findFirst({ where: { id: orderId, userId: user.id } })
+  if (!ord || !(ord.status === 'CONFIRMED' || (ord.status === 'PREPARING' && !ord.driverId))) {
+    return { text: t.cannotCancel, buttons: [[{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }]] }
+  }
+  const updated = await deps.db.order.update({
+    where: { id: ord.id },
+    data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: 'Cancelled via Telegram Bot' },
+  })
+  deps.onOrderCancelled?.(updated)
+  return {
+    text: `❌ Order #${orderId}: ${t.cancelled}`,
+    buttons: [[{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+  }
+}
+
+export async function handleBotInput(
+  deps: BotDeps,
+  opts: {
+    chatId: string
+    text?: string
+    callbackData?: string
+    location?: { lat: number; lon: number }
+    phone?: string | null
+    previewOnly?: boolean
+  }
+): Promise<BotReply> {
+  const s = getOrCreateSession(opts.chatId)
+  if (opts.phone) s.phone = opts.phone
+  if (!s.phone && !opts.chatId.startsWith('web:') && !opts.previewOnly) {
+    const link = await deps.db.telegramLink.findFirst({ where: { chatId: opts.chatId } })
+    if (link) s.phone = link.phone
+  }
+
+  const previewOnly = !!opts.previewOnly
+  const t = TXT[s.lang]
+
+  if (opts.location) {
+    s.lat = opts.location.lat
+    s.lon = opts.location.lon
+    s.awaiting = null
+    const st = await resolveZoneStatus(deps.db, s.lat, s.lon)
+    if (st.mode === 'LIVE') {
+      return homeReply(s, previewOnly, `${t.locLive} (${st.cityKm.toFixed(1)} / ${st.maxKm} km)`)
+    }
+    if (st.mode === 'OBSERVE') {
+      return homeReply(s, true, `${t.locObserve} (${st.cityKm.toFixed(1)} km from Durame)`)
+    }
+    return { text: t.locOutside, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+
+  if (opts.callbackData) {
+    const cb = opts.callbackData
+    s.awaiting = null
+    if (cb === 'home') return homeReply(s, previewOnly)
+    if (cb === 'lang:toggle') {
+      s.lang = s.lang === 'en' ? 'am' : 'en'
+      return homeReply(s, previewOnly)
+    }
+    if (cb === 'loc:durame') {
+      s.lat = 7.236
+      s.lon = 37.902
+      return homeReply(s, previewOnly, TXT[s.lang].locLive)
+    }
+    if (cb === 'loc:addis') {
+      s.lat = 9.03
+      s.lon = 38.74
+      return homeReply(s, true, TXT[s.lang].locObserve)
+    }
+    if (cb.startsWith('cat:')) return listShopsReply(deps, s, cb.slice(4))
+    if (cb.startsWith('shop:')) {
+      const id = Number(cb.slice(5))
+      if (!Number.isInteger(id)) return homeReply(s, previewOnly)
+      return shopMenuReply(deps, s, id, previewOnly)
+    }
+    if (cb.startsWith('add:')) {
+      if (previewOnly) return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+      const [, midStr, iidStr] = cb.split(':')
+      const mid = Number(midStr)
+      const iid = Number(iidStr)
+      const zStatus = await resolveZoneStatus(deps.db, s.lat, s.lon)
+      if (zStatus.mode === 'OBSERVE' || zStatus.mode === 'NOT_AVAILABLE') {
+        return { text: t.observeNotice, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+      }
+      const m = await deps.db.merchant.findUnique({ where: { id: mid }, include: { items: true } })
+      const mi = m?.items.find((x) => x.id === iid && x.available && x.approved)
+      if (!m || !mi) return { text: t.shopNotFound, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+      if (!s.cart || s.cart.merchantId !== m.id) {
+        s.cart = { merchantId: m.id, merchantName: m.name, items: [] }
+      }
+      const existing = s.cart.items.find((x) => x.menuItemId === mi.id)
+      if (existing) existing.qty = Math.min(20, existing.qty + 1)
+      else s.cart.items.push({ menuItemId: mi.id, name: mi.name, priceEtb: mi.priceEtb, qty: 1 })
+      const totalItems = s.cart.items.reduce((sum, x) => sum + x.qty, 0)
+      return {
+        text: `✅ ${t.added}: ${mi.name} (ETB ${mi.priceEtb})\n🛒 ${totalItems} item(s) in cart from ${m.name}.`,
+        buttons: [
+          [{ text: `🛒 ${t.viewCart}`, callbackData: 'cart' }, { text: `➕ More from ${m.name}`, callbackData: `shop:${m.id}` }],
+          [{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }],
+        ],
+      }
+    }
+    if (cb === 'cart') return cartReply(deps, s, previewOnly)
+    if (cb === 'clearcart') {
+      s.cart = null
+      s.deliveryNote = null
+      return { text: `🗑️ ${t.cleared}`, buttons: [[{ text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+    }
+    if (cb === 'ask_note') {
+      s.awaiting = 'note'
+      return { text: t.askNote }
+    }
+    if (cb === 'confirm_order') return placeBotOrder(deps, s, previewOnly)
+    if (cb === 'myorders') return myOrdersReply(deps, s, previewOnly)
+    if (cb.startsWith('cancel:')) {
+      const id = Number(cb.slice(7))
+      if (!Number.isInteger(id)) return myOrdersReply(deps, s, previewOnly)
+      return cancelBotOrder(deps, s, id)
+    }
+    return homeReply(s, previewOnly)
+  }
+
+  const text = (opts.text || '').trim()
+  if (s.awaiting === 'note' && text && !text.startsWith('/')) {
+    s.deliveryNote = text.slice(0, 120)
+    s.awaiting = null
+    return cartReply(deps, s, previewOnly)
+  }
+
+  const lower = text.toLowerCase()
+  if (!text || lower === '/start' || lower.startsWith('/start ') || lower === '/home' || lower === 'menu') {
+    return homeReply(s, previewOnly)
+  }
+  if (lower === '/menu' || lower === '/shops' || lower === '/browse') return listShopsReply(deps, s, 'All')
+  if (lower === '/construction' || lower === '/hardware') return listShopsReply(deps, s, 'Construction Material')
+  if (lower === '/food') return listShopsReply(deps, s, 'Food')
+  if (lower === '/grocery') return listShopsReply(deps, s, 'Grocery')
+  if (lower === '/retail') return listShopsReply(deps, s, 'Local Retail')
+  if (lower === '/cart') return cartReply(deps, s, previewOnly)
+  if (lower === '/orders' || lower === '/track' || lower.startsWith('/track ')) return myOrdersReply(deps, s, previewOnly)
+  if (lower === '/durame') {
+    s.lat = 7.236
+    s.lon = 37.902
+    return homeReply(s, previewOnly, t.locLive)
+  }
+  if (lower === '/observe' || lower === '/addis') {
+    s.lat = 9.03
+    s.lon = 38.74
+    return homeReply(s, true, t.locObserve)
+  }
+  if (lower === '/lang') {
+    s.lang = s.lang === 'en' ? 'am' : 'en'
+    return homeReply(s, previewOnly)
+  }
+  if (lower.startsWith('/cancel ')) {
+    const id = Number(lower.slice(8).trim())
+    if (Number.isInteger(id) && id > 0) return cancelBotOrder(deps, s, id)
+  }
+  if (lower === '/help') {
+    return { text: t.help, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+  }
+
+  // Fallback keyword search across shops & items
+  const matches = await deps.db.merchant.findMany({
+    where: { active: true, approved: true },
+    include: { items: { where: { available: true, approved: true } } },
+  })
+  const hitShops = matches.filter(
+    (m) =>
+      m.name.toLowerCase().includes(lower) ||
+      m.vertical.toLowerCase().includes(lower) ||
+      m.items.some((i) => i.name.toLowerCase().includes(lower))
+  )
+  if (hitShops.length) {
+    const buttons: BotButton[][] = hitShops.slice(0, 8).map((m) => [
+      { text: `🏪 ${m.name} (${m.vertical})`, callbackData: `shop:${m.id}` },
+    ])
+    buttons.push([{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }])
+    return { text: `🔍 Matches for "${text}":`, buttons }
+  }
+
+  return {
+    text: `${t.help}`,
+    buttons: [[{ text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+  }
+}

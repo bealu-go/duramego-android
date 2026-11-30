@@ -47,7 +47,7 @@ model Zone {
   cityId      Int
   city        City       @relation(fields: [cityId], references: [id])
   name        String
-  maxRadiusKm Float      @default(6)
+  maxRadiusKm Float      @default(10)
   baseFee     Int        @default(25)
   merchants   Merchant[]
   drivers     Driver[]

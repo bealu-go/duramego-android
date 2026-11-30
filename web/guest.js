@@ -32,19 +32,18 @@ gate=function(){
  return _gate0();
 };
 async function gPick(k){
- const c=CITIES.find(x=>x.k==k);if(!c)return;S.gc=c;S.gOpen=null;S.gMer=[];S.gErr='';S.gate='guest';S.msg='';
- if(c.live){S.gLoading=true;draw();
-  try{const r=await api(`/cities/resolve?lat=${c.lat}&lon=${c.lon}`);if(r.status=='LIVE')S.gMer=await api('/merchants?cityId='+r.city.id)}
-  catch(e){S.gErr=L('Restaurants could not load. Try again in a minute.')}
-  S.gLoading=false}
- draw();scrollTo(0,0);
+ const c=CITIES.find(x=>x.k==k);if(!c)return;S.gc=c;S.gOpen=null;S.gMer=[];S.gErr='';S.msg='';
+ if(c.live){
+  try{const r=await api(`/cities/resolve?lat=${c.lat}&lon=${c.lon}`);return startObserve(r.city||c,null,r.orderRadiusKm||10)}
+  catch(e){return startObserve({id:1,name:c.name,brand:c.brand},null,10)}
+ }
+ S.gate='guest';draw();scrollTo(0,0);
 }
-/* Guests see restaurants only. The cards are NOT clickable, so no menu is shown. */
 function gCard(m){const img=typeof shopImg=='function'?shopImg(m):'';return `<div class="rc" style="cursor:default"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${m.address?' \u00b7 '+esc(m.address):''}</div></div></div>`}
 function gView(){
  const c=S.gc||CITIES[0];
  const head=`<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button class="alt" onclick="S.gate='gpick';draw()">${L('Change city')}</button><span class="pill">${L('Guest')}</span><span class="mut">${esc(cn(c))}</span></div>`;
- const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="S.guest=false;S.gate='loc';draw()">${L('Want to order? Allow your location in Durame.')}</button></div>`;
+ const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="gPick('durame')">${L('Observe Durame')}</button> <button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Want to order? Allow your location in Durame.')}</button></div>`;
  if(!c.live)return head+`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><h3>${esc(cn(c))} ${L('is coming soon.')}</h3><p class="mut">${L('We launch in Durame first.')}</p></div>`+foot;
  return head+(S.gLoading?'<div class="sk"></div><div class="sk"></div>':S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All restaurants')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${L('No restaurants yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
 }

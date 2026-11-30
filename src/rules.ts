@@ -19,8 +19,30 @@ export const haversineKm = (a: number, b: number, c: number, d: number) => {
   return 12742 * Math.asin(Math.sqrt(h))
 }
 
+export const DURAME_ORDER_RADIUS_KM = 10
+export const effectiveRadiusKm = (zoneMaxKm?: number | null) => Math.max(DURAME_ORDER_RADIUS_KM, zoneMaxKm ?? DURAME_ORDER_RADIUS_KM)
+export const isInEthiopia = (lat: number, lon: number) => lat >= 3.3 && lat <= 15.0 && lon >= 32.9 && lon <= 48.1
+
+export const MIN_STARTING_FEE = 25
 export type Fees = { feeBase: number; feeBaseKm: number; feePerKm: number }
-export const feeFor = (km: number, f: Fees) => f.feeBase + Math.ceil(Math.max(0, km - f.feeBaseKm)) * f.feePerKm
+export const startingFeeOf = (feeBase: number, zoneBaseFee: number = 0) =>
+  Math.max(MIN_STARTING_FEE, Math.round(feeBase || 0), Math.round(zoneBaseFee || 0))
+export const feeFor = (km: number, f: Fees, zoneBaseFee: number = 0) =>
+  startingFeeOf(f.feeBase, zoneBaseFee) + Math.ceil(Math.max(0, km - f.feeBaseKm)) * f.feePerKm
+export const feeBreakdown = (km: number, f: Fees, zoneBaseFee: number = 0) => {
+  const baseFee = startingFeeOf(f.feeBase, zoneBaseFee)
+  const extraKm = Math.ceil(Math.max(0, km - f.feeBaseKm))
+  const extraFee = extraKm * f.feePerKm
+  return {
+    baseFee,
+    baseKm: f.feeBaseKm,
+    perKm: f.feePerKm,
+    extraKm,
+    extraFee,
+    fee: baseFee + extraFee,
+    tier: km > 3.5 ? ('extended' as const) : ('standard' as const),
+  }
+}
 
 /** A driver position is "fresh" when it was reported recently. Seed or old positions must not be used to dispatch. */
 export const GPS_MAX_AGE_MIN = 5

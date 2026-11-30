@@ -9,7 +9,8 @@ import webpush from 'web-push'
 import path from 'path'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
 import { initDatabase } from './mock-db'
-import { adminCanMove, avgStars, cutOf, FailCounter, feeFor, gpsFresh, haversineKm, makePin, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
+import { adminCanMove, avgStars, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MIN_STARTING_FEE, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
+import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
 
@@ -62,7 +63,7 @@ const getFees = async () => {
   const rows = await db.setting.findMany()
   const m: Record<string, number> = Object.fromEntries(rows.map((r) => [r.key, r.value]))
   return {
-    feeBase: m.feeBase ?? 25,
+    feeBase: Math.max(MIN_STARTING_FEE, m.feeBase ?? MIN_STARTING_FEE),
     feeBaseKm: m.feeBaseKm ?? 1,
     feePerKm: m.feePerKm ?? 10,
     platformCut: m.platformCut ?? 0,
@@ -116,6 +117,22 @@ const STATUS_MSG: Record<string, { en: string; am: string }> = {
 }
 const pushUser = async (userId: number, msg: { en: string; am: string }, orderId?: number) => {
   db.notice.create({ data: { userId, en: msg.en, am: msg.am, orderId: orderId ?? null } }).catch(() => {}) // the in-app notification centre
+  if (BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET) {
+    ;(async () => {
+      try {
+        const u = await db.user.findUnique({ where: { id: userId }, select: { phone: true } })
+        if (!u) return
+        const link = await db.telegramLink.findUnique({ where: { phone: u.phone } })
+        if (!link?.chatId || link.chatId.startsWith('web:')) return
+        const tag = orderId ? ` (#${orderId})` : ''
+        await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: link.chatId, text: `🛵 DURAMEGO${tag}\n${msg.en}\n${msg.am}` }),
+        })
+      } catch { /* never fail caller on Telegram push error */ }
+    })()
+  }
   if (!PUSH_ON) return
   const subs = await db.pushSub.findMany({ where: { userId } })
   await Promise.all(subs.map(async (s) => {
@@ -351,15 +368,44 @@ app.post('/auth/login', wrap(async (req, res) => {
 app.get('/cities/resolve', wrap(async (req, res) => {
   const q = z.object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
-  const cities = await db.city.findMany()
+  const [cities, zones] = await Promise.all([db.city.findMany(), db.zone.findMany()])
   let best: (typeof cities)[number] | null = null
   let bd = Infinity
   for (const c of cities) {
     const d = haversineKm(q.data.lat, q.data.lon, c.lat, c.lon)
     if (d < bd) { bd = d; best = c }
   }
-  if (!best || bd > 40) return res.json({ status: 'NOT_AVAILABLE' })
-  res.json({ status: best.live ? 'LIVE' : 'COMING_SOON', city: { id: best.id, name: best.name, brand: best.brand } })
+  const radiusFor = (cityId: number) => {
+    const zs = zones.filter((z) => z.cityId === cityId)
+    return Math.max(DURAME_ORDER_RADIUS_KM, ...zs.map((z) => z.maxRadiusKm))
+  }
+  if (best && bd <= radiusFor(best.id)) {
+    const orderRadiusKm = radiusFor(best.id)
+    return res.json({
+      status: best.live ? 'LIVE' : 'COMING_SOON',
+      canOrder: best.live,
+      observeOnly: !best.live,
+      distanceKm: bd,
+      orderRadiusKm,
+      city: { id: best.id, name: best.name, brand: best.brand },
+    })
+  }
+  if (isInEthiopia(q.data.lat, q.data.lon)) {
+    const liveCity = cities.find((c) => c.live) ?? best
+    if (liveCity) {
+      const orderRadiusKm = radiusFor(liveCity.id)
+      const distanceKm = haversineKm(q.data.lat, q.data.lon, liveCity.lat, liveCity.lon)
+      return res.json({
+        status: 'OBSERVE',
+        canOrder: false,
+        observeOnly: true,
+        distanceKm,
+        orderRadiusKm,
+        city: { id: liveCity.id, name: liveCity.name, brand: liveCity.brand },
+      })
+    }
+  }
+  res.json({ status: 'NOT_AVAILABLE', canOrder: false, observeOnly: false, orderRadiusKm: DURAME_ORDER_RADIUS_KM })
 }))
 
 /* ---------- customer ---------- */
@@ -382,10 +428,12 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), need(), wr
     lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), tip: z.number().int().min(0).max(500).default(0), deliveryNote: z.string().trim().max(200).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
-  const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, items: true } })
+  const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, city: true, items: true } })
   if (!m || !m.active || !m.approved) return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' })
+  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
   const distanceKm = haversineKm(m.lat, m.lon, b.data.lat, b.data.lon)
-  if (distanceKm > m.zone.maxRadiusKm) return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm, maxKm: m.zone.maxRadiusKm })
+  const cityKm = haversineKm(m.city.lat, m.city.lon, b.data.lat, b.data.lon)
+  if (distanceKm > maxKm || cityKm > maxKm) return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(distanceKm, cityKm), maxKm })
   const byId = new Map(m.items.map((i) => [i.id, i]))
   const lines: { name: string; qty: number; price: number }[] = []
   for (const i of b.data.items) {
@@ -396,7 +444,7 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), need(), wr
   }
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
   const fees = await getFees()
-  const deliveryFee = feeFor(distanceKm, fees)
+  const deliveryFee = feeFor(distanceKm, fees, m.zone.baseFee)
   const platformCut = Math.min(fees.platformCut, deliveryFee) // the owner's fixed share, never more than the fee
   if ((await db.order.count({ where: { userId: me(req).id, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
   const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
@@ -629,7 +677,7 @@ app.patch('/admin/merchants/:id', admin, wrap(async (req, res) => {
   res.json(await db.merchant.update({ where: { id: pid(req) }, data: b.data }))
 }))
 app.patch('/admin/zones/:id', admin, wrap(async (req, res) => {
-  const b = z.object({ maxRadiusKm: z.number().min(5).max(8).optional(), baseFee: z.number().int().min(0).max(500).optional() }).safeParse(req.body)
+  const b = z.object({ maxRadiusKm: z.number().min(DURAME_ORDER_RADIUS_KM).max(25).optional(), baseFee: z.number().int().min(MIN_STARTING_FEE).max(500).optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   res.json(await db.zone.update({ where: { id: pid(req) }, data: b.data }))
 }))
@@ -806,7 +854,7 @@ app.use('/merchant/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }))
 app.post('/merchant/register', wrap(async (req, res) => {
   const b = z.object({
     cityId: z.number().int(), ownerName: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100),
-    shopName: z.string().trim().min(2).max(80), vertical: z.enum(['Food', 'Grocery', 'Pharmacy', 'Local Retail']),
+    shopName: z.string().trim().min(2).max(80), vertical: z.enum(['Food', 'Grocery', 'Construction Material', 'Local Retail']),
     address: z.string().trim().min(3).max(200), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
@@ -960,19 +1008,25 @@ app.get('/version', (_req, res) => res.json({ server: APP_VERSION }))
 app.get('/quote', need(), wrap(async (req, res) => {
   const q = z.object({ merchantId: z.coerce.number().int(), lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
-  const m = await db.merchant.findUnique({ where: { id: q.data.merchantId }, include: { zone: true } })
+  const m = await db.merchant.findUnique({ where: { id: q.data.merchantId }, include: { zone: true, city: true } })
   if (!m) return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' })
+  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
   const distanceKm = haversineKm(m.lat, m.lon, q.data.lat, q.data.lon)
-  res.json({ distanceKm, fee: feeFor(distanceKm, await getFees()), inZone: distanceKm <= m.zone.maxRadiusKm, maxKm: m.zone.maxRadiusKm, ...etaOf(distanceKm) })
+  const cityKm = haversineKm(m.city.lat, m.city.lon, q.data.lat, q.data.lon)
+  const bd = feeBreakdown(distanceKm, await getFees(), m.zone.baseFee)
+  res.json({ distanceKm, ...bd, inZone: distanceKm <= maxKm && cityKm <= maxKm, maxKm, ...etaOf(distanceKm) })
 }))
 
 app.get('/quotes', need(), wrap(async (req, res) => {
   const q = z.object({ cityId: z.coerce.number().int(), lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
-  const [ms, fees] = await Promise.all([db.merchant.findMany({ where: { cityId: q.data.cityId, active: true, approved: true }, include: { zone: true } }), getFees()])
+  const [ms, fees] = await Promise.all([db.merchant.findMany({ where: { cityId: q.data.cityId, active: true, approved: true }, include: { zone: true, city: true } }), getFees()])
   res.json(ms.map((m) => {
+    const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
     const d = haversineKm(m.lat, m.lon, q.data.lat, q.data.lon)
-    return { merchantId: m.id, distanceKm: d, fee: feeFor(d, fees), inZone: d <= m.zone.maxRadiusKm, maxKm: m.zone.maxRadiusKm, ...etaOf(d) }
+    const cityKm = haversineKm(m.city.lat, m.city.lon, q.data.lat, q.data.lon)
+    const bd = feeBreakdown(d, fees, m.zone.baseFee)
+    return { merchantId: m.id, distanceKm: d, ...bd, inZone: d <= maxKm && cityKm <= maxKm, maxKm, ...etaOf(d) }
   }))
 }))
 
@@ -1041,7 +1095,7 @@ app.get('/admin/stats', admin, wrap(async (_req, res) => {
 app.get('/admin/settings', admin, wrap(async (_req, res) => res.json(await getFees())))
 app.patch('/admin/settings', admin, wrap(async (req, res) => {
   const b = z.object({
-    feeBase: z.number().int().min(0).max(1000).optional(),
+    feeBase: z.number().int().min(MIN_STARTING_FEE).max(1000).optional(),
     feeBaseKm: z.number().int().min(0).max(20).optional(),
     feePerKm: z.number().int().min(0).max(500).optional(),
     platformCut: z.number().int().min(0).max(500).optional(),
@@ -1157,36 +1211,240 @@ app.post('/auth/otp/request', wrap(async (req, res) => {
   if (link && (b.data.purpose === 'signup' || user)) { await issueCode(row, link.chatId); return res.status(201).json({ requestId: row.id, sent: true }) }
   res.status(201).json({ requestId: row.id, sent: false, linkUrl: "https://t.me/" + BOT_NAME + "?start=" + row.linkToken })
 }))
+const botDeps: BotDeps = {
+  db,
+  getFees,
+  etaOf,
+  emitOrderCreated: (order, merchantOwnerId, merchantName) => {
+    emit('order.created', order, { status: order.status })
+    if (merchantOwnerId) emitUser(merchantOwnerId, 'order.created', { orderId: order.id })
+    if (order.status === 'PREPARING') scheduleDispatch()
+    else tellAdmins({ en: `New order #${order.id} from ${merchantName}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${merchantName}` }, order.id)
+  },
+  onOrderCancelled: (ord) => {
+    emit('order.status', ord, { status: 'CANCELLED', by: 'CUSTOMER', reason: 'Cancelled via Telegram Bot' })
+    const mPromise = db.merchant.findUnique({ where: { id: ord.merchantId }, select: { ownerId: true } })
+    mPromise.then((m) => { if (m?.ownerId) emitUser(m.ownerId, 'order.cancelled', { orderId: ord.id }) }).catch(() => {})
+    if (ord.driverId) {
+      db.driver.update({ where: { id: ord.driverId }, data: { status: 'AVAILABLE' } }).catch(() => {})
+    }
+  },
+}
+
+const sendBotReply = async (chatId: string, reply: BotReply) => {
+  const reply_markup: any = reply.requestContact
+    ? { keyboard: [[{ text: '📱 Share my phone number / ስልኬን አጋራ', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
+    : reply.requestLocation
+      ? { keyboard: [[{ text: '📍 Share my location / አካባቢዬን አጋራ', request_location: true }]], resize_keyboard: true, one_time_keyboard: true }
+      : reply.buttons?.length
+        ? { inline_keyboard: reply.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.callbackData }))) }
+        : reply.removeKeyboard
+          ? { remove_keyboard: true }
+          : undefined
+  await tg('sendMessage', { chat_id: chatId, text: reply.text, ...(reply_markup ? { reply_markup } : {}) })
+}
+
 app.post('/telegram/webhook', wrap(async (req, res) => {
-  if (!TG_ON || req.headers['x-telegram-bot-api-secret-token'] !== process.env.TELEGRAM_WEBHOOK_SECRET) return res.sendStatus(403)
+  if (!TG_ON || !verifySecretHeader(process.env.TELEGRAM_WEBHOOK_SECRET, req.headers['x-telegram-bot-api-secret-token'])) return res.sendStatus(403)
   res.sendStatus(200)
+  const cbq = req.body?.callback_query
+  if (cbq?.message?.chat) {
+    const chatId = String(cbq.message.chat.id)
+    try {
+      await tg('answerCallbackQuery', { callback_query_id: cbq.id })
+      const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || '') })
+      await sendBotReply(chatId, reply)
+    } catch {}
+    return
+  }
   const m = req.body?.message
   if (!m?.chat) return
   const chatId = String(m.chat.id)
   try {
     if (typeof m.text === 'string' && m.text.startsWith('/start')) {
       const token = m.text.split(' ')[1]
-      const row = token ? await db.otpRequest.findUnique({ where: { linkToken: token } }) : null
-      if (!row || row.expiresAt < new Date() || row.usedAt) {
-        await tg('sendMessage', { chat_id: chatId, text: 'This link has expired.' })
+      if (token && token !== 'order') {
+        const row = await db.otpRequest.findUnique({ where: { linkToken: token } })
+        if (!row || row.expiresAt < new Date() || row.usedAt) {
+          await tg('sendMessage', { chat_id: chatId, text: 'This link has expired.' })
+          return
+        }
+        await db.otpRequest.update({ where: { id: row.id }, data: { chatId } })
+        await tg('sendMessage', {
+          chat_id: chatId,
+          text: 'Tap the button below to share your phone number.\nስልክ ቁጥርዎን ለማጋራት ከታች ያለውን ቁልፍ ይጫኑ።',
+          reply_markup: { keyboard: [[{ text: '📱 Share my phone number / ስልኬን አጋራ', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
+        })
         return
       }
-      await db.otpRequest.update({ where: { id: row.id }, data: { chatId } })
-      await tg('sendMessage', {
-        chat_id: chatId,
-        text: 'Tap the button below to share your phone number.\nስልክ ቁጥርዎን ለማጋራት ከታች ያለውን ቁልፍ ይጫኑ።',
-        reply_markup: { keyboard: [[{ text: '📱 Share my phone number / ስልኬን አጋራ', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true },
-      })
+      const reply = await handleBotInput(botDeps, { chatId, text: '/start' })
+      await sendBotReply(chatId, reply)
       return
     }
     if (m.contact) {
-      const row = await db.otpRequest.findFirst({ where: { chatId, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { id: 'desc' } })
       if (m.contact.user_id && m.from?.id && m.contact.user_id !== m.from.id) return // must be the sender's own number
-      if (!row || normPhone(String(m.contact.phone_number)) !== row.phone) return
-      await db.telegramLink.upsert({ where: { phone: row.phone }, update: { chatId }, create: { phone: row.phone, chatId } })
-      await issueCode(row, chatId)
+      const sharedPhone = normPhone(String(m.contact.phone_number))
+      const row = await db.otpRequest.findFirst({ where: { chatId, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { id: 'desc' } })
+      if (row && sharedPhone === row.phone) {
+        await db.telegramLink.upsert({ where: { phone: row.phone }, update: { chatId }, create: { phone: row.phone, chatId } })
+        if (row.purpose === 'link') {
+          await db.otpRequest.update({ where: { id: row.id }, data: { usedAt: new Date() } })
+          const reply = await handleBotInput(botDeps, { chatId, phone: row.phone, text: '/start' })
+          await sendBotReply(chatId, reply)
+        } else {
+          await issueCode(row, chatId)
+        }
+        return
+      }
+      await db.telegramLink.upsert({ where: { phone: sharedPhone }, update: { chatId }, create: { phone: sharedPhone, chatId } })
+      const reply = await handleBotInput(botDeps, { chatId, phone: sharedPhone, text: '/start' })
+      await sendBotReply(chatId, reply)
+      return
+    }
+    if (m.location) {
+      const reply = await handleBotInput(botDeps, {
+        chatId,
+        location: { lat: Number(m.location.latitude), lon: Number(m.location.longitude) },
+      })
+      await sendBotReply(chatId, reply)
+      return
+    }
+    if (typeof m.text === 'string') {
+      const reply = await handleBotInput(botDeps, { chatId, text: m.text })
+      await sendBotReply(chatId, reply)
     }
   } catch (e) {}
+}))
+
+/* ---------- Telegram Bot management & interactive chat ---------- */
+const BOT_COMMANDS = [
+  { command: 'start', description: 'Open DURAMEGO main menu' },
+  { command: 'menu', description: 'Browse Food, Grocery, Construction Material & Retail' },
+  { command: 'construction', description: 'Browse motorbike-sized Construction Material' },
+  { command: 'cart', description: 'View cart and place COD order' },
+  { command: 'orders', description: 'Track or cancel your orders' },
+  { command: 'lang', description: 'Switch English / Amharic' },
+  { command: 'help', description: 'Show all bot commands' },
+]
+
+app.get('/telegram/bot', (_req, res) => {
+  res.json({
+    configured: TG_ON,
+    botUsername: BOT_NAME || null,
+    linkUrl: BOT_NAME ? `https://t.me/${BOT_NAME}` : null,
+    orderRadiusKm: DURAME_ORDER_RADIUS_KM,
+    minStartingFee: MIN_STARTING_FEE,
+    commands: BOT_COMMANDS,
+  })
+})
+
+app.get('/telegram/me', need(), wrap(async (req, res) => {
+  const u = await db.user.findUnique({ where: { id: me(req).id }, select: { phone: true } })
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
+  const link = await db.telegramLink.findUnique({ where: { phone: u.phone } })
+  res.json({
+    linked: !!link,
+    isRealTelegram: !!(link?.chatId && !link.chatId.startsWith('web:')),
+    botUrl: BOT_NAME ? `https://t.me/${BOT_NAME}` : null,
+  })
+}))
+
+app.post('/telegram/link', need(), wrap(async (req, res) => {
+  const u = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, phone: true } })
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
+  if (TG_ON && BOT_NAME) {
+    const linkToken = crypto.randomBytes(12).toString('base64url')
+    await db.otpRequest.create({
+      data: { phone: u.phone, purpose: 'link', linkToken, expiresAt: new Date(Date.now() + 15 * 60000) },
+    })
+    return res.json({ ok: true, linkUrl: `https://t.me/${BOT_NAME}?start=${linkToken}` })
+  }
+  await db.telegramLink.upsert({
+    where: { phone: u.phone },
+    update: { chatId: `web:${u.id}` },
+    create: { phone: u.phone, chatId: `web:${u.id}` },
+  })
+  res.json({ ok: true, linked: true, linkUrl: null })
+}))
+
+app.delete('/telegram/me', need(), wrap(async (req, res) => {
+  const u = await db.user.findUnique({ where: { id: me(req).id }, select: { phone: true } })
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
+  await db.telegramLink.deleteMany({ where: { phone: u.phone } })
+  res.json({ ok: true })
+}))
+
+// Read-only Observe Mode Telegram bot preview for anyone in Ethiopia (no ordering, no mutations).
+app.post('/telegram/preview', rateLimit({ windowMs: 60 * 1000, max: 60 }), wrap(async (req, res) => {
+  const b = z.object({
+    sessionKey: z.string().trim().min(4).max(64).optional(),
+    text: z.string().max(160).optional(),
+    callbackData: z.string().max(64).optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const key = 'pub:' + (b.data.sessionKey || req.ip || 'anon')
+  const reply = await handleBotInput(botDeps, {
+    chatId: key,
+    text: b.data.text,
+    callbackData: b.data.callbackData,
+    location: b.data.lat != null && b.data.lon != null ? { lat: b.data.lat, lon: b.data.lon } : undefined,
+    previewOnly: true,
+  })
+  res.json(reply)
+}))
+
+// Authenticated in-app Telegram Bot interactive console (strictly scoped to caller's user id & phone).
+app.post('/telegram/chat', need(), wrap(async (req, res) => {
+  const b = z.object({
+    text: z.string().max(160).optional(),
+    callbackData: z.string().max(64).optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const u = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, phone: true } })
+  if (!u) return res.status(404).json({ error: 'NOT_FOUND' })
+  const reply = await handleBotInput(botDeps, {
+    chatId: `web:${u.id}`,
+    phone: u.phone,
+    text: b.data.text,
+    callbackData: b.data.callbackData,
+    location: b.data.lat != null && b.data.lon != null ? { lat: b.data.lat, lon: b.data.lon } : undefined,
+    previewOnly: false,
+  })
+  res.json(reply)
+}))
+
+app.get('/admin/telegram', admin, wrap(async (_req, res) => {
+  const links = await db.telegramLink.findMany({ orderBy: { createdAt: 'desc' }, take: 50 })
+  res.json({
+    configured: TG_ON,
+    botUsername: BOT_NAME || null,
+    webhookSecretSet: !!process.env.TELEGRAM_WEBHOOK_SECRET,
+    linkedCount: links.length,
+    links: links.map((l) => ({
+      phone: l.phone,
+      chatType: l.chatId.startsWith('web:') ? 'In-App Bot' : 'Telegram Chat',
+      createdAt: l.createdAt,
+    })),
+    commands: BOT_COMMANDS,
+  })
+}))
+
+app.post('/admin/telegram/set-webhook', admin, wrap(async (req, res) => {
+  const b = z.object({ webhookUrl: z.string().url().max(300) }).safeParse(req.body)
+  if (!b.success || !isValidWebhookUrl(b.data.webhookUrl)) return res.status(400).json({ error: 'INVALID' })
+  if (!TG_ON) return res.status(409).json({ error: 'TELEGRAM_NOT_CONFIGURED' })
+  const ok = await tg('setWebhook', {
+    url: b.data.webhookUrl,
+    secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
+    allowed_updates: ['message', 'callback_query'],
+  })
+  if (!ok) return res.status(502).json({ error: 'TELEGRAM_API_FAILED' })
+  await tg('setMyCommands', { commands: BOT_COMMANDS })
+  res.json({ ok: true })
 }))
 
 app.post('/auth/otp/resend', wrap(async (req, res) => {
@@ -1399,8 +1657,8 @@ async function ensureExtraCatalog() {
         items: [{ name: 'Whole Wheat Bread', priceEtb: 75 }, { name: 'Fresh Milk (1L)', priceEtb: 110 }, { name: 'Organic Honey (500g)', priceEtb: 550 }],
       },
       {
-        name: 'Tena Care Pharmacy', vertical: 'Pharmacy', zoneId: z1, lat: 7.2335, lon: 37.9005, address: 'Health Center Road, Durame',
-        items: [{ name: 'First Aid Kit', priceEtb: 420 }, { name: 'ORS Hydration Pack (5x)', priceEtb: 95 }, { name: 'Baby Diapers Pack', priceEtb: 580 }],
+        name: 'Hambericho Hardware & Tools', vertical: 'Construction Material', zoneId: z1, lat: 7.2335, lon: 37.9005, address: 'Commercial Street, Durame',
+        items: [{ name: 'Heavy-Duty Padlock & Keys', priceEtb: 420 }, { name: 'PVC Pipe Glue (250ml)', priceEtb: 290 }, { name: 'Insulated Electrical Tape (3x)', priceEtb: 165 }, { name: 'Paint Brush & Roller Set', priceEtb: 380 }, { name: 'Work Gloves & Safety Glasses', priceEtb: 310 }],
       },
       {
         name: 'Durame Electronics & Gifts', vertical: 'Local Retail', zoneId: z1, lat: 7.2368, lon: 37.9009, address: 'Main Square, Durame',

@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { adminCanMove, feeFor, gpsFresh, pickDriver, makePin, pinOk, FailCounter, haversineKm, splitOrder, cutOf, avgStars } from './rules'
+import { adminCanMove, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, feeFor, feeBreakdown, gpsFresh, haversineKm, isInEthiopia, makePin, MIN_STARTING_FEE, pickDriver, pinOk, FailCounter, splitOrder, cutOf, avgStars } from './rules'
+
+test('10 km minimum Durame ordering radius and Ethiopia observation bounds', () => {
+  assert.equal(DURAME_ORDER_RADIUS_KM, 10)
+  assert.equal(effectiveRadiusKm(6), 10)
+  assert.equal(effectiveRadiusKm(10), 10)
+  assert.equal(effectiveRadiusKm(14), 14)
+  assert.equal(isInEthiopia(7.236, 37.902), true) // Durame
+  assert.equal(isInEthiopia(9.03, 38.74), true) // Addis Ababa
+  assert.equal(isInEthiopia(7.05, 38.47), true) // Hawassa
+  assert.equal(isInEthiopia(13.5, 39.47), true) // Mekelle
+  assert.equal(isInEthiopia(51.5, -0.12), false) // London
+  assert.equal(isInEthiopia(1.29, 36.82), false) // Nairobi
+})
 
 test('admin can move forward or cancel, never backwards or out of a finished order', () => {
   assert.equal(adminCanMove('CONFIRMED', 'PREPARING'), true)
@@ -13,12 +26,20 @@ test('admin can move forward or cancel, never backwards or out of a finished ord
   assert.equal(adminCanMove('PREPARING', 'PREPARING'), false)
 })
 
-test('delivery fee: base fee plus each started extra km', () => {
+test('delivery fee: base fee (minimum 25 ETB in Durame) plus each started extra km', () => {
+  assert.equal(MIN_STARTING_FEE, 25)
   const f = { feeBase: 25, feeBaseKm: 1, feePerKm: 10 }
   assert.equal(feeFor(0.5, f), 25)
   assert.equal(feeFor(1, f), 25)
   assert.equal(feeFor(1.2, f), 35)
   assert.equal(feeFor(3, f), 45)
+  assert.equal(feeFor(0.5, { feeBase: 10, feeBaseKm: 1, feePerKm: 10 }), 25)
+  assert.equal(feeFor(0.5, { feeBase: 0, feeBaseKm: 1, feePerKm: 10 }), 25)
+  assert.equal(feeFor(0.8, f, 30), 30)
+  assert.equal(feeFor(2.1, f, 30), 50)
+  const bd = feeBreakdown(2.2, f, 25)
+  assert.deepEqual(bd, { baseFee: 25, baseKm: 1, perKm: 10, extraKm: 2, extraFee: 20, fee: 45, tier: 'standard' })
+  assert.equal(feeBreakdown(4.5, f, 25).tier, 'extended')
 })
 
 test('distance helper is about right', () => {
