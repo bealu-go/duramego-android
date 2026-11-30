@@ -7,6 +7,8 @@ import { z } from 'zod'
 import crypto from 'crypto'
 import webpush from 'web-push'
 import path from 'path'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
 import { initDatabase } from './mock-db'
 import { adminCanMove, avgStars, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MIN_STARTING_FEE, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
@@ -1864,10 +1866,147 @@ async function ensureExtraCatalog() {
   }
 }
 
+async function ensureDurameDatabase() {
+  if (!process.env.DATABASE_URL) {
+    await ensureExtraCatalog()
+    return
+  }
+  try {
+    try {
+      await Promise.all([
+        db.setting.findMany(),
+        db.dispatchOffer.count(),
+        db.telegramLink.count(),
+        db.notice.count(),
+        db.review.count(),
+      ])
+    } catch (schemaErr: any) {
+      const code = String(schemaErr?.code || '')
+      const msg = String(schemaErr?.message || '')
+      if (code === 'P2021' || code === 'P2022' || /does not exist|relation .* does not exist/i.test(msg)) {
+        log('info', 'prisma_db_push_start')
+        const execFileAsync = promisify(execFile)
+        const prismaBin = path.resolve(__dirname, '../node_modules/.bin/prisma')
+        await execFileAsync(prismaBin, ['db', 'push', '--skip-generate'], { env: process.env, timeout: 45000 })
+        log('info', 'prisma_db_push_done')
+      } else {
+        throw schemaErr
+      }
+    }
+
+    const defaults: Array<[string, number]> = [
+      ['feeBase', MIN_STARTING_FEE],
+      ['feeBaseKm', 1],
+      ['feePerKm', 10],
+      ['platformCut', 5],
+      ['autoAccept', 1],
+      ['askDriverFirst', 1],
+    ]
+    for (const [key, value] of defaults) {
+      const cur = await db.setting.findUnique({ where: { key } })
+      if (!cur) await db.setting.create({ data: { key, value } })
+      else if (key === 'feeBase' && cur.value < MIN_STARTING_FEE) await db.setting.update({ where: { key }, data: { value: MIN_STARTING_FEE } })
+    }
+
+    const city = await db.city.upsert({
+      where: { name: 'Durame' },
+      update: { brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
+      create: { name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
+    })
+
+    const ensureZone = async (name: string, baseFee: number) => {
+      const existing = await db.zone.findFirst({ where: { cityId: city.id, name } })
+      if (!existing) {
+        return db.zone.create({ data: { cityId: city.id, name, maxRadiusKm: DURAME_ORDER_RADIUS_KM, baseFee } })
+      }
+      const nextRadius = Math.max(DURAME_ORDER_RADIUS_KM, existing.maxRadiusKm)
+      const nextFee = Math.max(MIN_STARTING_FEE, existing.baseFee)
+      if (nextRadius !== existing.maxRadiusKm || nextFee !== existing.baseFee) {
+        return db.zone.update({ where: { id: existing.id }, data: { maxRadiusKm: nextRadius, baseFee: nextFee } })
+      }
+      return existing
+    }
+    const z1 = await ensureZone('Durame Central', 25)
+    const z2 = await ensureZone('Durame North', 30)
+
+    const adminCount = await db.user.count({ where: { role: 'ADMIN' } })
+    if (adminCount === 0) {
+      const initPw = process.env.ADMIN_INIT_PASSWORD || 'demo1234'
+      const hash = await bcrypt.hash(initPw, 10)
+      await db.user.upsert({
+        where: { phone: '0911000001' },
+        update: { role: 'ADMIN' },
+        create: { name: 'Durame Admin', phone: '0911000001', passwordHash: hash, role: 'ADMIN' },
+      })
+      if (!process.env.ADMIN_INIT_PASSWORD) console.warn('[AI Studio] Created starter Admin (0911000001 / demo1234) — change password before going live')
+    }
+
+    const merCount = await db.merchant.count({ where: { cityId: city.id } })
+    if (merCount === 0) {
+      const starterShops = [
+        {
+          name: 'Kambata Kitchen', vertical: 'Food', zoneId: z1.id, lat: 7.2355, lon: 37.9015, address: 'Main Square, Durame',
+          items: [
+            { name: 'Special Kitfo', priceEtb: 450, approved: true },
+            { name: 'Doro Wot', priceEtb: 420, approved: true },
+            { name: 'Shiro Tegamino', priceEtb: 180, approved: true },
+            { name: 'Beyaynetu', priceEtb: 200, approved: true },
+          ],
+        },
+        {
+          name: 'Durame Burger & Grill', vertical: 'Food', zoneId: z1.id, lat: 7.237, lon: 37.903, address: 'Stadium Road, Durame',
+          items: [
+            { name: 'Classic Beef Burger', priceEtb: 320, approved: true },
+            { name: 'Cheese Burger', priceEtb: 360, approved: true },
+            { name: 'Fresh Mango Juice', priceEtb: 110, approved: true },
+            { name: 'Crispy Fries', priceEtb: 140, approved: true },
+          ],
+        },
+        {
+          name: 'Green Valley Grocer', vertical: 'Grocery', zoneId: z1.id, lat: 7.2348, lon: 37.9008, address: 'Market Street, Durame',
+          items: [
+            { name: 'Fresh Tomatoes (1kg)', priceEtb: 90, approved: true },
+            { name: 'Red Onions (1kg)', priceEtb: 110, approved: true },
+            { name: 'Teff Flour (5kg)', priceEtb: 650, approved: true },
+            { name: 'Fresh Avocado (1kg)', priceEtb: 120, approved: true },
+          ],
+        },
+        {
+          name: 'Durame Hardware & Building', vertical: 'Construction Material', zoneId: z2.id, lat: 7.2382, lon: 37.9045, address: 'Market Road, Durame',
+          items: [
+            { name: 'Claw Hammer (16oz)', priceEtb: 480, approved: true },
+            { name: 'Screwdriver Set (6 pcs)', priceEtb: 550, approved: true },
+            { name: 'Measuring Tape (5m)', priceEtb: 220, approved: true },
+            { name: 'Silicone Sealant Tube (280ml)', priceEtb: 360, approved: true },
+          ],
+        },
+      ]
+      for (const s of starterShops) {
+        const m = await db.merchant.create({
+          data: { cityId: city.id, zoneId: s.zoneId, name: s.name, vertical: s.vertical, lat: s.lat, lon: s.lon, address: s.address, commissionPct: 8, active: true, approved: true },
+        })
+        for (const it of s.items) {
+          await db.menuItem.create({ data: { merchantId: m.id, name: it.name, priceEtb: it.priceEtb, available: true, approved: it.approved } })
+        }
+      }
+      const drvCount = await db.driver.count({ where: { cityId: city.id } })
+      if (drvCount === 0) {
+        await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: new Date() } })
+        await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: new Date() } })
+      }
+    }
+
+    await ensureExtraCatalog()
+    log('info', 'postgres_bootstrapped', { city: city.name })
+  } catch (e) {
+    log('error', 'postgres_bootstrap_failed', { err: String(e) })
+  }
+}
+
 const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`DURAMEGO API on :${port}`)
-  void ensureExtraCatalog()
+  void ensureDurameDatabase()
   void initTelegramLive()
 })
 const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }

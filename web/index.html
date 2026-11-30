@@ -300,7 +300,7 @@ function renderDrawer(animate){
  }
  const services=`
   ${botHref?`<a class="dr-item" href="${esc(botHref)}" target="_blank" rel="noopener" onclick="closeDrawerAnim()"><span class="dr-l">${ico('send',17)}<span>${esc(L('Open Telegram Bot'))}</span></span><span class="mut">@${esc(S.tgBot&&S.tgBot.botUsername||'Bot')}</span></a>`:`<button type="button" class="dr-item" onclick="menuAct(()=>tgMissing())"><span class="dr-l">${ico('send',17)}<span>${esc(L('Telegram Bot'))}</span></span></button>`}
-  ${(!u||r=='CUSTOMER')?`<a class="dr-item" href="tel:0974550540" onclick="closeDrawerAnim()"><span class="dr-l">${ico('note',17)}<span>${esc(L('Call to order'))}</span></span><span class="mut mono">0974550540</span></a>`:''}
+  ${(!u||r=='CUSTOMER')?`<a class="dr-item" href="tel:0983058537" onclick="closeDrawerAnim()"><span class="dr-l">${ico('note',17)}<span>${esc(L('Call to order'))}</span></span><span class="mut mono">0983058537</span></a><a class="dr-item" href="tel:0986635784" onclick="closeDrawerAnim()"><span class="dr-l">${ico('note',17)}<span>${esc(L('Call to order'))}</span></span><span class="mut mono">0986635784</span></a>`:''}
   ${!standalone()?drawerBtn('plus',L('Install app'),"installApp()",false):''}
  `;
  const html=`<div id="drawerWrap" class="drawer-wrap${animate?'':' open'}"><div class="drawer-bg" onclick="toggleMenu(false)"></div><aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="${L('Menu')}">
