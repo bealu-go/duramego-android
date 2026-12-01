@@ -41,16 +41,32 @@ app.use((req, res, next) => {
   const host = req.headers['x-forwarded-host'] || req.headers.host
   const sameOrigin = !!origin && !!host && (origin === `https://${host}` || origin === `http://${host}`)
   const allowed = !origin || sameOrigin || allowedOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-  return cors({ origin: allowed ? (origin || false) : false })(req, res, next)
+  return cors({ origin: allowed ? (origin || false) : false, credentials: true })(req, res, next)
 })
 app.use(express.json({ limit: '100kb' }))
 const log = (level: string, msg: string, extra: object = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...extra }))
+const isHttpsReq = (req: Request) => req.secure || req.headers['x-forwarded-proto'] === 'https'
+const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: https:",
+  "connect-src 'self' https://api.telegram.org",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ')
 app.use((req, res, next) => {
   const id = crypto.randomBytes(4).toString('hex')
   const t0 = Date.now()
   res.setHeader('X-Request-Id', id)
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), payment=(), usb=()')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
+  res.setHeader('Content-Security-Policy', CSP_HEADER)
+  if (isHttpsReq(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   res.on('finish', () => {
     const ms = Date.now() - t0
     if (req.path !== '/events' && (res.statusCode >= 500 || ms > 3000)) log(res.statusCode >= 500 ? 'error' : 'warn', 'request', { id, method: req.method, path: req.path, status: res.statusCode, ms })
@@ -66,7 +82,8 @@ app.use(async (_req, _res, next) => {
   }
   next()
 })
-app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 150, skip: (req) => req.path === '/admin-status' }))
+app.use('/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 150, skip: (req) => req.path === '/admin-status' || req.path === '/session' }))
+app.use('/auth/admin-setup', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }))
 app.use('/auth/otp', rateLimit({ windowMs: 60 * 60 * 1000, max: 40 })) // protects Telegram OTP rate while allowing shared mobile CGNAT IPs
 
 /* ---------- helpers ---------- */
@@ -139,13 +156,99 @@ const overlayDriverPos = <T extends { id: number; lat: number; lon: number; last
 const etaOf = (km: number) => { const a = Math.round(12 + km * 4); return { etaMin: a, etaMax: a + 10 } }
 const todayStartEAT = () => { const off = 3 * 3600 * 1000; return Math.floor((Date.now() + off) / 86400000) * 86400000 - off }
 
-type Auth = { id: number; role: Role }
-const sign = (u: { id: number; role: Role }) => jwt.sign({ id: u.id, role: u.role }, JWT_SECRET, { expiresIn: '30d' })
-const authOf = (req: Request): Auth | null => {
+const SESSION_COOKIE = 'dm_sess'
+const SESSION_MAX_AGE_SEC = 7 * 24 * 60 * 60
+const tokenVersionCache = new Map<number, number>()
+const getTokenVersion = (userId: number) => tokenVersionCache.get(userId) ?? 1
+async function loadTokenVersions() {
+  try {
+    const rows = await db.appConfig.findMany()
+    for (const r of rows) {
+      if (r.key.startsWith('tv:')) {
+        const id = Number(r.key.slice(3))
+        const ver = Number(r.value)
+        if (Number.isInteger(id) && id > 0 && Number.isInteger(ver) && ver >= 1) tokenVersionCache.set(id, ver)
+      }
+    }
+  } catch { /* ignore on startup */ }
+}
+async function bumpTokenVersion(userId: number) {
+  const next = getTokenVersion(userId) + 1
+  tokenVersionCache.set(userId, next)
+  await db.appConfig.upsert({
+    where: { key: `tv:${userId}` },
+    update: { value: String(next) },
+    create: { key: `tv:${userId}`, value: String(next) },
+  }).catch(() => {})
+  return next
+}
+function parseCookie(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=')
+    if (idx <= 0) continue
+    if (part.slice(0, idx).trim() === name) {
+      try { return decodeURIComponent(part.slice(idx + 1).trim()) } catch { return part.slice(idx + 1).trim() }
+    }
+  }
+  return undefined
+}
+function setSessionCookie(req: Request, res: Response, token: string) {
+  const https = isHttpsReq(req)
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    `Max-Age=${SESSION_MAX_AGE_SEC}`,
+    https ? 'SameSite=None' : 'SameSite=Lax',
+    ...(https ? ['Secure', 'Partitioned'] : []),
+  ]
+  res.append('Set-Cookie', parts.join('; '))
+}
+function clearSessionCookie(req: Request, res: Response) {
+  const https = isHttpsReq(req)
+  const parts = [
+    `${SESSION_COOKIE}=`,
+    'HttpOnly',
+    'Path=/',
+    'Max-Age=0',
+    https ? 'SameSite=None' : 'SameSite=Lax',
+    ...(https ? ['Secure', 'Partitioned'] : []),
+  ]
+  res.append('Set-Cookie', parts.join('; '))
+}
+const extractToken = (req: Request): { token?: string; viaCookie: boolean } => {
   const h = req.headers.authorization
-  const token = h?.startsWith('Bearer ') ? h.slice(7) : undefined // never read tokens from the web address (it ends up in logs)
+  if (h?.startsWith('Bearer ')) return { token: h.slice(7), viaCookie: false }
+  const c = parseCookie(req.headers.cookie, SESSION_COOKIE)
+  if (c) return { token: c, viaCookie: true }
+  return { viaCookie: false }
+}
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+app.use((req, res, next) => {
+  if (!MUTATING_METHODS.has(req.method) || req.path === '/telegram/webhook') return next()
+  const { viaCookie } = extractToken(req)
+  if (!viaCookie) return next()
+  const origin = req.headers.origin
+  const host = req.headers['x-forwarded-host'] || req.headers.host
+  const sameOrigin = !!origin && !!host && (origin === `https://${host}` || origin === `http://${host}`)
+  const hasAjaxHdr = req.headers['x-requested-with'] === 'fetch'
+  if (!sameOrigin && !hasAjaxHdr) return res.status(403).json({ error: 'CSRF_BLOCKED' })
+  return next()
+})
+
+type Auth = { id: number; role: Role; tv?: number }
+const sign = (u: { id: number; role: Role }) =>
+  jwt.sign({ id: u.id, role: u.role, tv: getTokenVersion(u.id) }, JWT_SECRET, { expiresIn: '7d' })
+const authOf = (req: Request): Auth | null => {
+  const { token } = extractToken(req) // never read tokens from the web address (it ends up in logs)
   if (!token) return null
-  try { return jwt.verify(token, JWT_SECRET) as Auth } catch { return null }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as Auth
+    if (!decoded || typeof decoded.id !== 'number') return null
+    if (typeof decoded.tv !== 'number' || decoded.tv !== getTokenVersion(decoded.id)) return null
+    return decoded
+  } catch { return null }
 }
 const need = (role?: Role) => (req: Request, res: Response, next: NextFunction) => {
   const a = authOf(req)
@@ -311,6 +414,7 @@ const noPin = <T extends { deliveryPin?: string | null; platformCut?: number }>(
 // The owner's share of the delivery fee is private: customers see their PIN but never the cut.
 const noCut = <T extends { platformCut?: number }>(o: T) => { const { platformCut, ...rest } = o; return rest }
 const loginFails = new FailCounter(8, 15 * 60 * 1000)
+const accountFails = new FailCounter(30, 15 * 60 * 1000)
 const pinFails = new FailCounter(5, 30 * 60 * 1000)
 
 const OFFER_TTL_MS = 45000
@@ -456,6 +560,24 @@ app.get('/auth/admin-status', wrap(async (_req, res) => {
   const needsSetup = !envPw && !!adminUser && adminUser.role === 'ADMIN' && !adminUser.passwordHash
   res.json({ phone: ADMIN_PHONE, needsSetup, envManaged: !!envPw })
 }))
+app.get('/auth/session', wrap(async (req, res) => {
+  const a = authOf(req)
+  if (!a) return res.json({ authenticated: false })
+  const u = await db.user.findUnique({ where: { id: a.id }, select: { id: true, name: true, role: true } })
+  if (!u) {
+    clearSessionCookie(req, res)
+    return res.json({ authenticated: false })
+  }
+  const city = await db.city.findFirst({ where: { name: 'Durame' }, select: { id: true, name: true, brand: true } })
+  res.json({ authenticated: true, user: u, city: city || { id: 1, name: 'Durame', brand: 'DURAMEGO' } })
+}))
+app.post('/auth/logout', wrap(async (req, res) => {
+  const all = req.body && (req.body as any).all === true
+  const a = all ? authOf(req) : null
+  if (a) await bumpTokenVersion(a.id)
+  clearSessionCookie(req, res)
+  res.json({ ok: true })
+}))
 app.post('/auth/admin-setup', wrap(async (req, res) => {
   if (cleanEnv(process.env.ADMIN_INIT_PASSWORD)) return res.status(409).json({ error: 'ADMIN_ALREADY_CLAIMED' })
   const b = z.object({ password: z.string().min(6).max(100) }).safeParse(req.body)
@@ -465,7 +587,9 @@ app.post('/auth/admin-setup', wrap(async (req, res) => {
   if (claimed.count === 0) return res.status(409).json({ error: 'ADMIN_ALREADY_CLAIMED' })
   const u = await db.user.findUniqueOrThrow({ where: { phone: ADMIN_PHONE } })
   log('info', 'admin_password_claimed', { admin: u.id })
-  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
+  const token = sign(u)
+  setSessionCookie(req, res, token)
+  res.json({ token, user: { id: u.id, name: u.name, role: u.role } })
 }))
 app.post('/auth/change-password', need(), wrap(async (req, res) => {
   const b = z.object({ currentPassword: z.string().min(1).max(100), newPassword: z.string().min(6).max(100) }).safeParse(req.body)
@@ -475,6 +599,9 @@ app.post('/auth/change-password', need(), wrap(async (req, res) => {
     return res.status(401).json({ error: 'BAD_CREDENTIALS' })
   }
   await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(b.data.newPassword, 10) } })
+  await bumpTokenVersion(u.id)
+  const token = sign(u)
+  setSessionCookie(req, res, token)
   res.json({ ok: true })
 }))
 app.post('/auth/signup', wrap(async (req, res) => {
@@ -483,17 +610,30 @@ app.post('/auth/signup', wrap(async (req, res) => {
   if (await db.user.findUnique({ where: { phone: b.data.phone } })) return res.status(409).json({ error: 'PHONE_TAKEN' })
   if (isOtpOn() && !(await verifyOtp(b.data.phone, 'signup', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
   const u = await db.user.create({ data: { name: b.data.name, phone: b.data.phone, passwordHash: await bcrypt.hash(b.data.password, 10) } })
-  res.status(201).json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
+  const token = sign(u)
+  setSessionCookie(req, res, token)
+  res.status(201).json({ token, user: { id: u.id, name: u.name, role: u.role } })
 }))
 app.post('/auth/login', wrap(async (req, res) => {
   const b = z.object({ phone, password: z.string() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  if (loginFails.blocked(b.data.phone)) return res.status(429).json({ error: 'TOO_MANY' })
+  const ipKey = `${req.ip || 'anon'}:${b.data.phone}`
+  if (loginFails.blocked(ipKey) || accountFails.blocked(b.data.phone)) return res.status(429).json({ error: 'TOO_MANY' })
   const u = await db.user.findUnique({ where: { phone: b.data.phone } })
   if (u && u.role === 'ADMIN' && !u.passwordHash) return res.status(409).json({ error: 'ADMIN_SETUP_REQUIRED' })
-  if (!u || !u.passwordHash || !(await bcrypt.compare(b.data.password, u.passwordHash))) { loginFails.fail(b.data.phone); return res.status(401).json({ error: 'BAD_CREDENTIALS' }) }
-  loginFails.reset(b.data.phone)
-  res.json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
+  if (!u || !u.passwordHash || !(await bcrypt.compare(b.data.password, u.passwordHash))) {
+    loginFails.fail(ipKey)
+    accountFails.fail(b.data.phone)
+    if (b.data.phone === ADMIN_PHONE && loginFails.blocked(ipKey)) {
+      log('warn', 'admin_login_bruteforce_blocked', { ip: req.ip })
+      void notifyAdminTelegram(`⚠️ Multiple failed admin login attempts blocked from IP ${req.ip || 'unknown'}.`).catch(() => {})
+    }
+    return res.status(401).json({ error: 'BAD_CREDENTIALS' })
+  }
+  loginFails.reset(ipKey)
+  const token = sign(u)
+  setSessionCookie(req, res, token)
+  res.json({ token, user: { id: u.id, name: u.name, role: u.role } })
 }))
 
 /* ---------- location: which city is the customer in? ---------- */
@@ -557,12 +697,12 @@ app.get('/merchants', wrap(async (req, res) => {
     : []
   const rm = new Map(rs.map((r) => [r.merchantId, { avg: avgStars(r._avg.shopStars), count: r._count._all }]))
   const data = ms.map((m) => {
-    const { commissionPct: _c, zone, items, ...mRest } = m as any
+    const { commissionPct: _c, zone, items, lat, lon, ...mRest } = m as any
     const safeZone = isAuthed || !zone ? zone : (({ baseFee: _bf, ...zRest }) => zRest)(zone)
     const safeItems = isAuthed
       ? items
       : (items || []).map(({ priceEtb: _p, ...itRest }: any) => itRest)
-    return { ...mRest, zone: safeZone, items: safeItems, rating: rm.get(m.id) ?? { avg: null, count: 0 } }
+    return { ...mRest, ...(isAuthed ? { lat, lon } : {}), zone: safeZone, items: safeItems, rating: rm.get(m.id) ?? { avg: null, count: 0 } }
   })
   merchantsCache.set(cacheKey, { data, exp: Date.now() + 30_000 })
   res.json(data)
@@ -1119,7 +1259,10 @@ app.post('/admin/drivers/:id/account', admin, wrap(async (req, res) => {
   const taken = await db.user.findUnique({ where: { phone: b.data.phone } })
   if (taken && taken.id !== d.userId) return res.status(409).json({ error: 'PHONE_TAKEN' })
   const passwordHash = await bcrypt.hash(b.data.password, 10)
-  if (d.userId) await db.user.update({ where: { id: d.userId }, data: { phone: b.data.phone, passwordHash } })
+  if (d.userId) {
+    await db.user.update({ where: { id: d.userId }, data: { phone: b.data.phone, passwordHash } })
+    await bumpTokenVersion(d.userId)
+  }
   else {
     const u = await db.user.create({ data: { name: d.name, phone: b.data.phone, passwordHash, role: 'DRIVER' } })
     await db.driver.update({ where: { id }, data: { userId: u.id } })
@@ -1128,7 +1271,7 @@ app.post('/admin/drivers/:id/account', admin, wrap(async (req, res) => {
 }))
 
 /* ---------- restaurant app ---------- */
-app.use('/merchant/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 25 }))
+app.use('/merchant/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }))
 app.post('/merchant/register', wrap(async (req, res) => {
   const b = z.object({
     cityId: z.number().int(), ownerName: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100),
@@ -1162,7 +1305,9 @@ app.post('/merchant/register', wrap(async (req, res) => {
       await notifyInquiryChannels(inq, m.id)
     } catch { /* non-blocking */ }
   })()
-  res.status(201).json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
+  const token = sign(u)
+  setSessionCookie(req, res, token)
+  res.status(201).json({ token, user: { id: u.id, name: u.name, role: u.role } })
 }))
 
 const merchantOnly = need('MERCHANT')
@@ -1289,7 +1434,10 @@ app.post('/admin/merchants/:id/account', admin, wrap(async (req, res) => {
   const taken = await db.user.findUnique({ where: { phone: b.data.phone } })
   if (taken && taken.id !== m.ownerId) return res.status(409).json({ error: 'PHONE_TAKEN' })
   const passwordHash = await bcrypt.hash(b.data.password, 10)
-  if (m.ownerId) await db.user.update({ where: { id: m.ownerId }, data: { phone: b.data.phone, passwordHash } })
+  if (m.ownerId) {
+    await db.user.update({ where: { id: m.ownerId }, data: { phone: b.data.phone, passwordHash } })
+    await bumpTokenVersion(m.ownerId)
+  }
   else {
     const u = await db.user.create({ data: { name: m.name, phone: b.data.phone, passwordHash, role: 'MERCHANT' } })
     await db.merchant.update({ where: { id }, data: { ownerId: u.id } })
@@ -1971,6 +2119,7 @@ app.post('/auth/reset', wrap(async (req, res) => {
   const u = await db.user.findUnique({ where: { phone: b.data.phone } })
   if (!u) return res.status(400).json({ error: 'BAD_CODE' })
   await db.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(b.data.password, 10) } })
+  await bumpTokenVersion(u.id)
   res.json({ ok: true })
 }))
 
@@ -2148,6 +2297,7 @@ app.get('/download/go-delivery.apk', wrap(async (_req, res) => {
   } catch { hasFile = false }
   if (hasFile) {
     res.setHeader('Content-Type', 'application/vnd.android.package-archive')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
     return res.download(apkPath, APK_PUBLIC_NAME)
   }
@@ -2177,8 +2327,11 @@ app.post(
   wrap(async (req, res) => {
     const buf = req.body
     if (!Buffer.isBuffer(buf) || buf.length < 128) return res.status(400).json({ error: 'INVALID_APK' })
-    // Every genuine Android APK is a ZIP archive beginning with PK\x03\x04
-    if (buf[0] !== 0x50 || buf[1] !== 0x4b || buf[2] !== 0x03 || buf[3] !== 0x04) {
+    // Every genuine Android APK is a ZIP archive starting with PK\x03\x04, containing ZIP EOCD and AndroidManifest.xml + classes.dex/resources.arsc
+    const hasZipHead = buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04
+    const hasEocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])) > 0
+    const hasAndroidPkgEntries = buf.includes('AndroidManifest.xml') && (buf.includes('classes.dex') || buf.includes('resources.arsc'))
+    if (!hasZipHead || !hasEocd || !hasAndroidPkgEntries) {
       return res.status(400).json({ error: 'INVALID_APK' })
     }
     await fs.mkdir(downloadsDir, { recursive: true })
@@ -2200,7 +2353,7 @@ app.delete('/admin/apk', admin, wrap(async (_req, res) => {
 
 /* ---------- Inquiries & Requests (Feedback, Partner, Rider, Support) ---------- */
 app.use('/inquiries', (req, res, next) => (req.method === 'POST' ? next() : next()))
-const inquiryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15 })
+const inquiryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 8 })
 app.post('/inquiries', inquiryLimiter, wrap(async (req, res) => {
   const b = z.object({
     kind: z.enum(['Customer Support', 'Merchant Partnership', 'Become a Rider', 'General Feedback']),
@@ -2343,6 +2496,7 @@ const isAiStudioPreview = Boolean(process.env.APPLET_ID || process.env.CONTROL_P
 
 async function ensureDurameDatabase() {
   if (isMockDatabase() || !process.env.DATABASE_URL) {
+    await loadTokenVersions()
     await ensureExtraCatalog()
     return
   }
@@ -2378,6 +2532,7 @@ async function ensureDurameDatabase() {
         throw schemaErr
       }
     }
+    await loadTokenVersions()
 
     const defaults: Array<[string, number]> = [
       ['feeBase', MIN_STARTING_FEE],

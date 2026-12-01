@@ -341,9 +341,9 @@ body.dm-web-on #app{padding-top:0}
           'ሙሉ የምግብ ዋጋዎችን እና እንደ አካባቢዎ የሚሰላውን የማድረሻ ክፍያ ለማየት እንዲሁም ለማዘዝ በስልክ ቁጥርዎ መግባት ወይም መመዝገብ ይችላሉ።')
       ],
       [
-        T('How do I download the Android app?', 'የአንድሮይድ መተግበሪያውን እንዴት ማውረድ እችላለሁ?'),
-        T('Tap "Download App" or "Get App" anywhere on this page to download the GO DELIVERY Android app directly to your phone.',
-          'በዚህ ገጽ ላይ «መተግበሪያ» ወይም «መተግበሪያውን ያውርዱ» የሚለውን በመንካት የአንድሮይድ መተግበሪያውን በቀጥታ ማውረድ ይችላሉ።')
+        T('How do I get the mobile app?', 'የሞባይል መተግበሪያውን እንዴት ማግኘት እችላለሁ?'),
+        T('On Android, tap "Download App" or "Get App" anywhere on this page to download the GO DELIVERY app directly. On iPhone/iOS, our app is coming soon — tap "App for iOS soon" to order immediately by phone call or Telegram Bot (@GoDeliveryEtBot).',
+          'በአንድሮይድ ስልክ «መተግበሪያ አውርድ» የሚለውን በመንካት በቀጥታ ማውረድ ይችላሉ። በiPhone/iOS የምትጠቀሙ ከሆነ የiOS መተግበሪያው በቅርቡ ስለሚመጣ «የiOS መተግበሪያ በቅርቡ» የሚለውን ነክተው በስልክ ወይም በቴሌግራም (@GoDeliveryEtBot) ወዲያውኑ ማዘዝ ይችላሉ።')
       ],
       [
         T('How do I pay for my order?', 'ክፍያው እንዴት ይከፈላል?'),
@@ -692,7 +692,7 @@ body.dm-web-on #app{padding-top:0}
       ? { name: T('Your GPS Location', 'አሁን ያሉበት ቦታ'), lat: gps.lat, lon: gps.lon }
       : { name: S.lang === 'am' ? LAND_SPOTS[idx].am : LAND_SPOTS[idx].name, lat: LAND_SPOTS[idx].lat, lon: LAND_SPOTS[idx].lon };
     const distCenter = havKm(7.2333, 37.9000, pt.lat, pt.lon);
-    const sampleShop = (S.merchants && S.merchants[0]) || { lat: 7.2360, lon: 37.9020 };
+    const sampleShop = (S.merchants && S.merchants.find(m => m.lat != null && m.lon != null)) || { lat: 7.2360, lon: 37.9020 };
     const dKm = havKm(sampleShop.lat, sampleShop.lon, pt.lat, pt.lon);
     const inZone = gps && gps.res ? gps.res.status === 'LIVE' : (distCenter <= 10 && dKm <= 10);
 
@@ -742,6 +742,8 @@ body.dm-web-on #app{padding-top:0}
       : `<span class="dm-dev-wrap">Developed by <a class="dm-dev-link" href="${esc(SOCIAL.telegramChannel)}" target="_blank" rel="noopener noreferrer">Bealu Derese</a></span>`;
 
     const wb = webBrand();
+    const ios = typeof isIosDevice === 'function' && isIosDevice();
+    const iosCta = T('App for iOS soon', 'የiOS መተግበሪያ በቅርቡ');
     const heroHeadline = S.lang === 'am'
       ? `ምግብ፣ አስቤዛ እና <span class="ora">የአካባቢ ዕቃዎች</span> በዱራሜ ወደ በርዎ`
       : `FOOD, GROCERY &amp; <span class="ora">LOCAL DELIVERY</span> IN DURAME`;
@@ -782,7 +784,7 @@ body.dm-web-on #app{padding-top:0}
         <p class="dm-lead">${esc(T('Order fresh meals, groceries, compact hardware supplies, and local shop items delivered straight to your door — via web, Android app, or Telegram.', 'ትኩስ ምግብ፣ አስቤዛ፣ ቀላል የግንባታ ዕቃዎችና የአካባቢ ሱቅ ምርቶችን በድረ-ገጽ፣ በአንድሮይድ መተግበሪያ ወይም በቴሌግራም በቀጥታ ወደ ቤትዎ ይዘዙ።'))}</p>
         <div class="dm-cta-row">
           <button type="button" class="dm-btn-pri" onclick="observeDurame()">${esc(T('Browse Shops', 'ሱቆችን ይዩ'))} →</button>
-          <button type="button" class="dm-btn-ora" onclick="installApp()">${ico('download', 16)} ${esc(T('Download App', 'መተግበሪያ አውርድ'))}</button>
+          <button type="button" class="dm-btn-ora" onclick="installApp()">${ico(ios ? 'send' : 'download', 16)} ${esc(ios ? iosCta : T('Download App', 'መተግበሪያ አውርድ'))}</button>
           <button type="button" class="dm-btn-sec" onclick="goLogin()">${esc(L('Log in'))}</button>
         </div>
         ${quickSocialsHeroHtml()}
@@ -866,7 +868,7 @@ body.dm-web-on #app{padding-top:0}
           <div class="dm-icobox ora">${ico('send', 22)}</div>
           <h3>${esc(T('Telegram Ordering', 'በቴሌግራም ማዘዝ'))}</h3>
           <p>${esc(T('Order directly inside Telegram with @' + botUser + ' — quick and easy on any phone.', 'በቀጥታ በቴሌግራም ቦታችን @' + botUser + ' በቀላሉ ይዘዙ።'))}</p>
-          <button type="button" class="dm-act" onclick="${botHref ? `openTgSheet('${esc(botHref)}')` : `tgMissing()`}">${esc(T('Open Telegram', 'ቴሌግራም ክፈት'))} →</button>
+          <button type="button" class="dm-act" ${botHref ? `data-href="${esc(botHref)}" onclick="openTgSheet(this.dataset.href)"` : 'onclick="tgMissing()"'}>${esc(T('Open Telegram', 'ቴሌግራም ክፈት'))} →</button>
         </div>
       </div>
     </section>
@@ -910,7 +912,7 @@ body.dm-web-on #app{padding-top:0}
           </ul>
           <div class="dm-cta-row" style="margin-top:20px;margin-bottom:0">
             <button type="button" class="dm-btn-pri" onclick="S.gate='mreg';draw();scrollTo(0,0)">${esc(T('Register Your Shop', 'ሱቅዎን ያስመዝግቡ'))} →</button>
-            <button type="button" class="dm-btn-sec" onclick="installApp()">${ico('download', 15)} ${esc(T('Download App', 'መተግበሪያውን ያውርዱ'))}</button>
+            <button type="button" class="dm-btn-sec" onclick="installApp()">${ico(ios ? 'send' : 'download', 15)} ${esc(ios ? iosCta : T('Download App', 'መተግበሪያውን ያውርዱ'))}</button>
           </div>
         </div>
         <div class="dm-grid2" style="gap:12px">
@@ -945,18 +947,19 @@ body.dm-web-on #app{padding-top:0}
     <section class="dm-sec" id="dm-app">
       <div class="dm-apk-box">
         <div>
-          <div class="dm-sec-ey">${esc(T('Official Android App', 'ትክክለኛው የአንድሮይድ መተግበሪያ'))}</div>
-          <h2 style="margin:0 0 8px;font-size:clamp(22px,3vw,30px);color:var(--w-ink)">${esc(T('Download ' + wb + ' for Android', wb + ' ን በአንድሮይድ ስልክዎ ያውርዱ'))}</h2>
-          <p style="margin:0 0 16px;font-size:14.5px;color:var(--w-mut);line-height:1.6">${esc(T('Install the dedicated Android app for faster checkout, saved Durame addresses, live rider notifications, and native performance.', 'ፈጣን ትዕዛዝ፣ የተቀመጡ አድራሻዎችና ቀጥታ የአድራሽ ማሳወቂያ ለማግኘት የአንድሮይድ መተግበሪያውን በቀጥታ ያውርዱ።'))}</p>
+          <div class="dm-sec-ey">${esc(ios ? T('iPhone & iPad · Coming Soon', 'ለiPhone እና iPad · በቅርቡ') : T('Official Android App', 'ትክክለኛው የአንድሮይድ መተግበሪያ'))}</div>
+          <h2 style="margin:0 0 8px;font-size:clamp(22px,3vw,30px);color:var(--w-ink)">${esc(ios ? T('App for iOS soon — order via Call or Telegram', 'የiOS መተግበሪያ በቅርቡ — በስልክ ወይም በቴሌግራም ይዘዙ') : T('Download ' + wb + ' for Android', wb + ' ን በአንድሮይድ ስልክዎ ያውርዱ'))}</h2>
+          <p style="margin:0 0 16px;font-size:14.5px;color:var(--w-mut);line-height:1.6">${esc(ios ? T('Our dedicated iPhone app is coming soon. Meanwhile on iOS, you can order anytime on this website, directly through our Telegram Bot, or by calling our Durame dispatch line.', 'ለiPhone የሚሆነው መተግበሪያችን በቅርቡ ይለቀቃል። እስከዚያው ድረስ በዚህ ድረ-ገጽ፣ በቴሌግራም ቦታችን ወይም በስልክ በቀጥታ ወዲያውኑ ማዘዝ ይችላሉ።') : T('Install the dedicated Android app for faster checkout, saved Durame addresses, live rider notifications, and native performance.', 'ፈጣን ትዕዛዝ፣ የተቀመጡ አድራሻዎችና ቀጥታ የአድራሽ ማሳወቂያ ለማግኘት የአንድሮይድ መተግበሪያውን በቀጥታ ያውርዱ።'))}</p>
           <div class="dm-cta-row" style="margin-bottom:0">
-            <button type="button" class="dm-btn-ora" onclick="installApp()">${ico('download', 16)} ${esc(T('Download App', 'መተግበሪያውን ያውርዱ'))}</button>
-            ${botHref ? `<button type="button" class="dm-btn-sec" onclick="openTgSheet('${esc(botHref)}')">${ico('send', 16)} ${esc(T('Telegram Bot', 'ቴሌግራም ቦት'))}</button>` : ''}
+            <button type="button" class="dm-btn-ora" onclick="installApp()">${ico(ios ? 'send' : 'download', 16)} ${esc(ios ? iosCta : T('Download App', 'መተግበሪያውን ያውርዱ'))}</button>
+            ${ios ? `<a class="dm-btn-pri" style="text-decoration:none" href="tel:${SOCIAL.phones[0]}">${ico('headphones', 16)} ${esc(T('Call', 'ይደውሉ'))} ${SOCIAL.phones[0]}</a>` : ''}
+            ${botHref ? `<button type="button" class="dm-btn-sec" data-href="${esc(botHref)}" onclick="openTgSheet(this.dataset.href)">${ico('send', 16)} ${esc(T('Telegram Bot', 'ቴሌግራም ቦት'))}</button>` : ''}
           </div>
         </div>
         <div style="text-align:center">
-          <img src="icon-192.png" alt="${esc(wb)} Android App" width="84" height="84" style="border-radius:20px;border:2px solid rgba(232,113,18,.42);box-shadow:0 10px 26px rgba(15,23,42,.14)">
+          <img src="icon-192.png" alt="${esc(wb)} Mobile App" width="84" height="84" style="border-radius:20px;border:2px solid rgba(232,113,18,.42);box-shadow:0 10px 26px rgba(15,23,42,.14)">
           <div style="margin-top:10px;font-size:13px;font-weight:700;color:var(--w-ink)">${esc(wb)}</div>
-          <div style="font-size:12px;color:var(--w-mut)">${esc(T('Official Android app', 'ኦፊሴላዊ የአንድሮይድ መተግበሪያ'))}</div>
+          <div style="font-size:12px;color:var(--w-mut)">${esc(ios ? iosCta : T('Official Android app', 'ኦፊሴላዊ የአንድሮይድ መተግበሪያ'))}</div>
         </div>
       </div>
     </section>
@@ -1058,7 +1061,7 @@ body.dm-web-on #app{padding-top:0}
             <button type="button" onclick="S.gate='mreg';draw();scrollTo(0,0)">${esc(L('Partner with us'))}</button>
             <button type="button" onclick="landScroll('dm-contact')">${esc(T('Ride With Us', 'ከእኛ ጋር ይስሩ'))}</button>
             <button type="button" onclick="landScroll('dm-faq')">${esc(T('FAQ', 'ጥያቄና መልስ'))}</button>
-            <button type="button" onclick="installApp()">${esc(L('Install app'))}</button>
+            <button type="button" onclick="installApp()">${esc(ios ? iosCta : L('Install app'))}</button>
           </div>
         </div>
         <div>
@@ -1099,6 +1102,8 @@ body.dm-web-on #app{padding-top:0}
     if (old) old.remove();
     if (!S.webMenuOpen || !isWebsiteMode()) return;
     const wb = webBrand();
+    const ios = typeof isIosDevice === 'function' && isIosDevice();
+    const iosCta = T('App for iOS soon', 'የiOS መተግበሪያ በቅርቡ');
     const wrap = document.createElement('div');
     wrap.id = 'dmWebMenu';
     wrap.className = 'dm-webmenu';
@@ -1121,7 +1126,7 @@ body.dm-web-on #app{padding-top:0}
         </div>
         <button type="button" class="dm-webmenu-link" data-act="coverage">${esc(T('Coverage', 'የማድረሻ ክልል'))}</button>
         <button type="button" class="dm-webmenu-link" data-act="partner">${esc(T('Partner', 'አጋር ይሁኑ'))}</button>
-        <button type="button" class="dm-webmenu-link" data-act="app">${esc(T('Download App', 'መተግበሪያ አውርድ'))}</button>
+        <button type="button" class="dm-webmenu-link" data-act="app">${esc(ios ? iosCta : T('Download App', 'መተግበሪያ አውርድ'))}</button>
         <button type="button" class="dm-webmenu-link" data-act="faq">${esc(T('FAQ', 'ጥያቄና መልስ'))}</button>
         <button type="button" class="dm-webmenu-link" data-act="contact">${esc(T('Contact', 'ያግኙን'))}</button>
         <button type="button" class="dm-webmenu-link" data-act="login">${esc(L('Log in'))}</button>
@@ -1181,7 +1186,8 @@ body.dm-web-on #app{padding-top:0}
   viewKey = function () {
     const base = _vk0();
     if (isWebsiteMode()) {
-      return 'web:' + (S.gate || '') + ':' + (S.lang || '') + ':' + webBrand() + ':' + (S.landCat || 'All') + ':' + (S.landFaq ?? -1) + ':' + (S.landFaqAll ? 1 : 0) + ':' + (S.landSpot ?? 0) + ':' + (S.landEstBusy ? 1 : 0) + ':' + (S.landSending ? 1 : 0) + ':' + (S.landSentRes ? S.landSentRes.id : 0) + ':' + ((S.merchants || []).length);
+      const iosTag = typeof isIosDevice === 'function' && isIosDevice() ? 'ios' : 'std';
+      return 'web:' + iosTag + ':' + (S.gate || '') + ':' + (S.lang || '') + ':' + webBrand() + ':' + (S.landCat || 'All') + ':' + (S.landFaq ?? -1) + ':' + (S.landFaqAll ? 1 : 0) + ':' + (S.landSpot ?? 0) + ':' + (S.landEstBusy ? 1 : 0) + ':' + (S.landSending ? 1 : 0) + ':' + (S.landSentRes ? S.landSentRes.id : 0) + ':' + ((S.merchants || []).length);
     }
     return base;
   };

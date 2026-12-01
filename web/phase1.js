@@ -156,7 +156,7 @@ const autoD2=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST
 const _ao=adminOrders;
 adminOrders=function(){return _ao().replace(/onchange="setSt\(/g,'onchange="setSt2(').replace('onclick="autoD()"','onclick="autoD2()"')};
 async function downloadBackup(){
- try{const r=await fetch(API+'/admin/backup',{headers:{Authorization:'Bearer '+S.tok}});if(!r.ok)throw new Error('ERROR');
+ try{const r=await fetch(API+'/admin/backup',{credentials:'same-origin',headers:{'X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})}});if(!r.ok)throw new Error('ERROR');
   const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='go-delivery-backup-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Backup downloaded')}
  catch(e){toast('Backup failed. Try again.')}
