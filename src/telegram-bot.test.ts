@@ -138,3 +138,61 @@ test('Zero-app Telegram stranger confirms order once, shares contact, and immedi
   assert.equal(cust?.role, 'CUSTOMER')
 })
 
+test('Telegram Bot restricts /admin to 0974550540 and lets admin inspect inbox and approve shops', async () => {
+  clearBotSessions()
+  let approvedNotified = 0
+  const { db, deps } = makeDeps()
+  ;(deps as any).onMerchantApproved = () => { approvedNotified++ }
+
+  await db.inquiry.create({
+    data: {
+      kind: 'Become a Rider',
+      name: 'Dawit Bekele',
+      phone: '0912345678',
+      email: 'dawit@example.com',
+      message: 'I have a motorbike in Durame and want to deliver.',
+    },
+  })
+  const z = await db.zone.findFirst({ where: { cityId: 1 } })
+  const pendingShop = await db.merchant.create({
+    data: {
+      cityId: 1,
+      zoneId: z!.id,
+      name: 'Selam Pastry House',
+      vertical: 'Food',
+      lat: 7.236,
+      lon: 37.902,
+      address: 'Stadium Road',
+      approved: false,
+    },
+  })
+
+  // Regular user cannot open /admin or click adm:inbox
+  const custAdmin = await handleBotInput(deps, { chatId: 'cust-1', phone: '0911000002', text: '/admin' })
+  assert.match(custAdmin.text, /Admin access is restricted/)
+  const custCb = await handleBotInput(deps, { chatId: 'cust-1', callbackData: 'adm:inbox' })
+  assert.match(custCb.text, /Admin access is restricted/)
+
+  // Admin 0974550540 gets Admin Panel button on /start
+  const admStart = await handleBotInput(deps, { chatId: 'adm-1', phone: '0974550540', text: '/start' })
+  assert.ok((admStart.buttons || []).flat().some((b) => b.callbackData === 'adm:home'))
+
+  const admHome = await handleBotInput(deps, { chatId: 'adm-1', text: '/admin' })
+  assert.match(admHome.text, /Open Inbox Requests: 1/)
+  assert.match(admHome.text, /Pending Shop Approvals: 1/)
+
+  const admInbox = await handleBotInput(deps, { chatId: 'adm-1', callbackData: 'adm:inbox' })
+  assert.match(admInbox.text, /Dawit Bekele/)
+  const markRev = await handleBotInput(deps, { chatId: 'adm-1', callbackData: 'adm:inq:1:REVIEWED' })
+  assert.match(markRev.text, /marked REVIEWED/)
+  const revRow = await db.inquiry.findUnique({ where: { id: 1 } })
+  assert.equal(revRow?.status, 'REVIEWED')
+
+  const admApprove = await handleBotInput(deps, { chatId: 'adm-1', callbackData: `adm:approve:${pendingShop.id}` })
+  assert.match(admApprove.text, /Approved shop: Selam Pastry House/)
+  assert.equal(approvedNotified, 1)
+  const shopRow = await db.merchant.findUnique({ where: { id: pendingShop.id } })
+  assert.equal(shopRow?.approved, true)
+})
+
+

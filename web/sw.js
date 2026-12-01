@@ -56,6 +56,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  if (u.pathname.startsWith('/download/') || u.pathname.startsWith('/app/')) return;
   if (u.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(e.request).then((m) => m || fetch(e.request).then((r) => {

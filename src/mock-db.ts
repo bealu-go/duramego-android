@@ -211,12 +211,14 @@ export function createMockPrisma() {
       { id: 2, userId: 2, en: 'The restaurant is preparing your order 👨‍🍳', am: 'ምግብ ቤቱ ትዕዛዝዎን እያዘጋጀ ነው 👨‍🍳', orderId: 3, read: false, createdAt: new Date(now.getTime() - 3 * 60000) },
     ] as Row[],
     dispatchOffer: [] as Row[],
+    appConfig: [] as Row[],
+    inquiry: [] as Row[],
   }
 
   const nextId: Record<string, number> = {
     city: 2, zone: 3, user: 5, merchant: 12, menuItem: 45, driver: 3,
     order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
-    payout: 1, review: 2, notice: 3, dispatchOffer: 1,
+    payout: 1, review: 2, notice: 3, dispatchOffer: 1, inquiry: 1,
   }
 
   function applySelect(obj: Row, select?: Row): Row {
@@ -355,11 +357,19 @@ export function createMockPrisma() {
       },
       async create(args: any) {
         const d = { ...args.data }
-        if (model !== 'setting' && model !== 'telegramLink' && d.id === undefined) {
+        if (model !== 'setting' && model !== 'telegramLink' && model !== 'appConfig' && d.id === undefined) {
           d.id = nextId[model]++
         }
-        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer'].includes(model)) {
+        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer', 'inquiry'].includes(model)) {
           d.createdAt = new Date()
+        }
+        if (model === 'appConfig') d.updatedAt = new Date()
+        if (model === 'inquiry') {
+          d.status = d.status ?? 'OPEN'
+          d.emailed = d.emailed ?? false
+          d.telegramSent = d.telegramSent ?? false
+          d.email = d.email ?? null
+          d.adminNote = d.adminNote ?? null
         }
         // defaults
         if (model === 'user' && !d.role) d.role = 'CUSTOMER'
@@ -419,6 +429,7 @@ export function createMockPrisma() {
         const r = findRow(args.where)
         if (r) {
           Object.assign(r, args.update)
+          if (model === 'appConfig') r.updatedAt = new Date()
           return hydrate(model, r, args)
         }
         return this.create({ data: args.create, ...args })
@@ -506,6 +517,8 @@ export function createMockPrisma() {
     review: makeRepo('review'),
     notice: makeRepo('notice'),
     dispatchOffer: makeRepo('dispatchOffer'),
+    appConfig: makeRepo('appConfig', ['key']),
+    inquiry: makeRepo('inquiry'),
     async $transaction(fn: (tx: any) => Promise<any>) {
       return fn(client)
     },

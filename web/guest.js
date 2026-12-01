@@ -1,4 +1,5 @@
-/* guest.js v1.9 - first-open permission screen (location + notifications), quiet auto push subscribe after login, start screen with Log in button, guest mode (restaurants only, no menus, only Durame tappable), city names, new motto, blue/scarlet styling, offline banner. Loaded AFTER the main script in index.html. The 'Outside delivery area' screen and locate() now come from index.html. */
+/* guest.js v2.0 - first-open permission screen (notifications), quiet auto push subscribe after login,
+   distinct standalone app welcome screen vs web, guest mode (shops only, no prices), city names, natural Amharic, offline banner. */
 const CITIES=[
  {k:'durame',name:'Durame',am:'ዱራሜ',brand:'DURAMEGO',live:1,lat:7.236,lon:37.902},
  {k:'hawassa',name:'Hawassa',am:'ሀዋሳ',brand:'Hawassago'},
@@ -9,27 +10,57 @@ const CITIES=[
 ];
 Object.assign(AM,{
 "Choose a city":"ከተማ ይምረጡ","View as guest":"እንደ እንግዳ ይመልከቱ","Guest":"እንግዳ","Change city":"ከተማ ቀይር",
-"Guests can look around, but cannot order.":"እንግዶች ማየት ብቻ ይችላሉ፣ ማዘዝ አይችሉም።",
-"Want to order? Allow your location in Durame.":"ማዘዝ ይፈልጋሉ? በዱራሜ ሆነው አካባቢዎን ይፍቀዱ።",
-"Checking your location…":"አካባቢዎን በመፈተሽ ላይ…",
-"Location was blocked. Allow it in your phone settings, or view as guest.":"አካባቢ ታግዷል። በስልክ ቅንብር ውስጥ ይፍቀዱ፣ ወይም እንደ እንግዳ ይመልከቱ።",
-"This browser cannot share location. Use View as guest.":"ይህ ማሰሻ አካባቢን ማጋራት አይችልም። እንደ እንግዳ ይመልከቱ።",
-"Restaurants could not load. Try again in a minute.":"ምግብ ቤቶች አልተጫኑም። ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።",
+"Guests can look around, but cannot order.":"እንግዶች ሱቆችን መመልከት ይችላሉ፤ ለማዘዝ ግን መግባት ያስፈልጋል።",
+"Want to order? Allow your location in Durame.":"ማዘዝ ይፈልጋሉ? በዱራሜ አካባቢዎን ያጋሩ።",
+"Checking your location…":"ቦታዎን በመፈተሽ ላይ…",
+"Location was blocked. Allow it in your phone settings, or view as guest.":"የቦታ ፈቃድ አልተሰጠም። ከስልክዎ ቅንብር ይፍቀዱ ወይም እንደ እንግዳ ይመልከቱ።",
+"This browser cannot share location. Use View as guest.":"ይህ ብራውዘር አካባቢዎን ማጋራት አይችልም። እንደ እንግዳ ይመልከቱ።",
+"Restaurants could not load. Try again in a minute.":"ሱቆቹን መጫን አልተቻለም። ከደቂቃ በኋላ ይሞክሩ።",
 "Loading…":"በመጫን ላይ…",
-"Anything you need, delivered.":"የሚፈልጉትን ሁሉ እናደርሳለን።",
-"You are offline. Check your internet connection.":"ከመስመር ውጭ ነዎት። የኢንተርኔት ግንኙነትዎን ያረጋግጡ።",
-"Create an account or log in anytime. We ask for your location when you want to order.":"በማንኛውም ጊዜ መለያ መፍጠር ወይም መግባት ይችላሉ። ለማዘዝ ሲፈልጉ አካባቢዎን እንጠይቃለን።"
+"Anything you need, delivered.":"ያዘዙትን ሁሉ በፍጥነት እናደርሳለን።",
+"Explore Durame":"የዱራሜ ሱቆችን ይዩ",
+"Durame, Kembata Zone":"ዱራሜ፣ ከምባታ ዞን",
+"You are offline. Check your internet connection.":"ኢንተርኔትዎ ተቋርጧል። እባክዎ ግንኙነትዎን ያረጋግጡ።",
+"Create an account or log in anytime. We ask for your location when you want to order.":"በማንኛውም ጊዜ መለያ መክፈት ወይም መግባት ይችላሉ። ለማዘዝ ሲፈልጉ ብቻ አካባቢዎን እንጠይቃለን።"
 });
 const cn=c=>S.lang=='am'?c.am:c.name;
 const gWrap=b=>`<div class="hero"><img src="icon-192.png" alt="" width="84" height="84"><h1>GO DELIVERY</h1><p>${L('Anything you need, delivered.')}</p></div><div class="card box">${b}</div>`;
 function gBtn(){return `<button class="alt" onclick="gGuest()">${L('View as guest')}</button>`}
 function gGuest(){S.guest=true;S.gOpen=null;S.gate='gpick';S.msg='';draw()}
+Object.assign(AM,{
+ "Android App":"አንድሮይድ መተግበሪያ"
+});
+function gAppWelcome(){
+ const am=S.lang=='am';
+ return `<div class="view" style="padding-top:10px">
+  <div class="hero" style="padding-bottom:14px">
+   <img src="icon-192.png" alt="" width="76" height="76" style="border:2px solid rgba(245,130,32,.35)">
+   <div style="margin-top:10px"><span class="pill" style="background:rgba(245,130,32,.14);color:#F58220;border:1px solid rgba(245,130,32,.32)">${esc(L('Android App'))} · ${esc(L('Durame, Kembata Zone'))}</span></div>
+   <h1 style="margin-top:8px">GO DELIVERY</h1>
+   <p>${esc(L('Anything you need, delivered.'))}</p>
+  </div>
+  <div class="card box" style="margin-top:4px;border-top:2px solid rgba(245,130,32,.42)">
+   <button onclick="observeDurame()">${ico('compass',16,'si')}${esc(L('Explore Durame'))}</button>
+   <button class="alt" onclick="S.guest=false;goLogin()">${esc(L('Log in'))}</button>
+   <button class="alt" onclick="S.guest=false;goSignup()">${esc(L('Create account'))}</button>
+   <button class="alt" onclick="gGuest()">${esc(L('View as guest'))}</button>
+   <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+    <div class="mut" style="margin-bottom:4px">${L('Language')}</div>
+    <div class="seg" style="margin:0"><button type="button" class="${!am?'on':''}" onclick="setLang('en')">English</button><button type="button" class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div>
+   </div>
+   ${typeof themeToggleRow=='function'?themeToggleRow():''}
+  </div>
+ </div>`;
+}
 const _gate0=gate;
 gate=function(){
- const g=S.gate;
+ const g=S.gate,isApp=typeof standalone==='function'&&standalone();
  if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  if(g=='guest')return gView();
- if(g=='loc')return gWrap(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="S.guest=false;goSignup()">${L('Create account')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
+ if(g=='loc'){
+  if(isApp)return gAppWelcome();
+  return gWrap(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="S.guest=false;goSignup()">${L('Create account')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
+ }
  return _gate0();
 };
 async function gPick(k){
@@ -44,11 +75,11 @@ function gCard(m){const img=typeof shopImg=='function'?shopImg(m):'';return `<di
 function gView(){
  const c=S.gc||CITIES[0];
  const head=`<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button class="alt" onclick="S.gate='gpick';draw()">${L('Change city')}</button><span class="pill">${L('Guest')}</span><span class="mut">${esc(cn(c))}</span></div>`;
- const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="gPick('durame')">${L('Observe Durame')}</button> <button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Want to order? Allow your location in Durame.')}</button></div>`;
+ const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="gPick('durame')">${L('Observe Durame')}</button> <button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Log in')}</button></div>`;
  if(!c.live)return head+`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><h3>${esc(cn(c))} ${L('is coming soon.')}</h3><p class="mut">${L('We launch in Durame first.')}</p></div>`+foot;
  return head+(S.gLoading?'<div class="sk"></div><div class="sk"></div>':S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All restaurants')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${L('No restaurants yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
 }
-/* ---- new motto: replaces the old text anywhere on the screen ---- */
+/* ---- keep motto consistent in English & Amharic ---- */
 function gMotto(){
  const nw=L('Anything you need, delivered.');
  const olds=['Go local. We deliver.',AM['Go local. We deliver.']].filter(Boolean);
@@ -59,7 +90,7 @@ function gMotto(){
 /* ---- softer links and the Partner with us button ---- */
 (function(){
  const st=document.createElement('style');
- st.textContent=['a:not(.btn){color:var(--rt,#D41F00);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}','a.soft{display:inline-block;padding:6px 14px;border-radius:99px}','.soft{background:transparent!important;color:var(--g,#1034A6)!important;border:1.5px solid var(--s,#6D8CA8)!important;font-weight:700}','#offbar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#fdf1d8;color:#6b4a00;text-align:center;font-size:14px;font-weight:600;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}'].join('');
+ st.textContent=['a:not(.btn):not(.dm-dev-link){color:var(--rt,#2589FF);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}','a.soft{display:inline-block;padding:6px 14px;border-radius:99px}','.soft{background:transparent!important;color:var(--g,#2589FF)!important;border:1.5px solid var(--s,#174EA6)!important;font-weight:700}','#offbar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#fdf1d8;color:#6b4a00;text-align:center;font-size:14px;font-weight:600;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}'].join('');
  document.head.appendChild(st);
 })();
 function gSoft(){
@@ -75,10 +106,10 @@ function gOff(){
 }
 addEventListener('offline',gOff);addEventListener('online',gOff);
 Object.assign(AM,{
-"Before we start":"ከመጀመራችን በፊት","Location":"አካባቢ","Allow":"ፍቀድ","Allowed":"ተፈቅዷል","Continue":"ቀጥል","Not now":"አሁን አይደለም",
-"So we can check that we deliver where you are.":"ባሉበት ቦታ እንደምናደርስ ለማረጋገጥ።",
-"So we can tell you when your order changes.":"ትዕዛዝዎ ሲቀየር ለማሳወቅ።",
-"Blocked. You can allow it later in your phone settings.":"ታግዷል። በኋላ በስልክ ቅንብር ውስጥ መፍቀድ ይችላሉ።"
+"Before we start":"ከመጀመራችን በፊት","Location":"ቦታ","Allow":"ፍቀድ","Allowed":"ተፈቅዷል","Continue":"ቀጥል","Not now":"አሁን አይደለም",
+"So we can check that we deliver where you are.":"ያሉበት ቦታ የማድረሻ ክልል ውስጥ መሆኑን ለማረጋገጥ።",
+"So we can tell you when your order changes.":"ትዕዛዝዎ የት እንደደረሰ ወዲያውኑ መልዕክት እንዲደርስዎት።",
+"Blocked. You can allow it later in your phone settings.":"ተከልክሏል። በኋላ በስልክዎ ቅንብር መፍቀድ ይችላሉ።"
 });
 /* ---- first open: ask for notifications once (location is requested when ordering) ---- */
 function gPerm(){
@@ -108,7 +139,7 @@ const _gLoad=load;
 load=async function(){const r=await _gLoad.apply(this,arguments);gAutoPush();return r};
 const _gDraw=draw;
 draw=function(){_gDraw();
- const g=S.gate=='guest'&&S.gc?S.gc.brand:S.city?S.city.brand:'Go Delivery';
+ const g=S.gate=='guest'&&S.gc?S.gc.brand:S.city?S.city.brand:'GO DELIVERY';
  const b=$('#brand');if(b&&S.gate=='guest'&&S.gc)b.innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(g);
  document.title=g;
  gMotto();gSoft();gOff();

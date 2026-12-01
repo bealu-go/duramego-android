@@ -7,6 +7,9 @@ import { z } from 'zod'
 import crypto from 'crypto'
 import webpush from 'web-push'
 import path from 'path'
+import fs from 'fs/promises'
+import fsSync from 'fs'
+import nodemailer from 'nodemailer'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
@@ -512,7 +515,8 @@ app.get('/cities/resolve', wrap(async (req, res) => {
 app.get('/merchants', wrap(async (req, res) => {
   const q = z.object({ cityId: z.coerce.number().int(), vertical: z.string().optional() }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
-  const cacheKey = `${q.data.cityId}:${q.data.vertical || ''}`
+  const isAuthed = !!authOf(req)
+  const cacheKey = `${q.data.cityId}:${q.data.vertical || ''}:${isAuthed ? '1' : '0'}`
   const hit = merchantsCache.get(cacheKey)
   if (hit && hit.exp > Date.now()) return res.json(hit.data)
   const ms = await db.merchant.findMany({
@@ -523,7 +527,14 @@ app.get('/merchants', wrap(async (req, res) => {
     ? await db.review.groupBy({ by: ['merchantId'], where: { merchantId: { in: ms.map((m) => m.id) } }, _avg: { shopStars: true }, _count: { _all: true } })
     : []
   const rm = new Map(rs.map((r) => [r.merchantId, { avg: avgStars(r._avg.shopStars), count: r._count._all }]))
-  const data = ms.map((m) => ({ ...m, rating: rm.get(m.id) ?? { avg: null, count: 0 } }))
+  const data = ms.map((m) => {
+    const { commissionPct: _c, zone, items, ...mRest } = m as any
+    const safeZone = isAuthed || !zone ? zone : (({ baseFee: _bf, ...zRest }) => zRest)(zone)
+    const safeItems = isAuthed
+      ? items
+      : (items || []).map(({ priceEtb: _p, ...itRest }: any) => itRest)
+    return { ...mRest, zone: safeZone, items: safeItems, rating: rm.get(m.id) ?? { avg: null, count: 0 } }
+  })
   merchantsCache.set(cacheKey, { data, exp: Date.now() + 30_000 })
   res.json(data)
 }))
@@ -1102,15 +1113,26 @@ app.post('/merchant/register', wrap(async (req, res) => {
   const zone = await db.zone.findFirst({ where: { cityId: city.id }, orderBy: { id: 'asc' } })
   if (!zone) return res.status(409).json({ error: 'NO_ZONE' })
   const passwordHash = await bcrypt.hash(b.data.password, 10)
-  const u = await db.$transaction(async (tx) => {
+  const created = await db.$transaction(async (tx) => {
     const user = await tx.user.create({ data: { name: b.data.ownerName, phone: b.data.phone, passwordHash, role: 'MERCHANT' } })
-    await tx.merchant.create({
+    const merchant = await tx.merchant.create({
       data: { cityId: city.id, zoneId: zone.id, name: b.data.shopName, vertical: b.data.vertical, lat: b.data.lat, lon: b.data.lon,
         address: b.data.address, approved: false, ownerId: user.id },
     })
-    return user
+    return { user, merchant }
   })
-  adminEmit('merchant.registered', {})
+  const u = created.user
+  const m = created.merchant
+  adminEmit('merchant.registered', { merchantId: m.id })
+  const partnerMsg = `New partner shop application: "${b.data.shopName}" (${b.data.vertical}) at ${b.data.address} · GPS ${b.data.lat.toFixed(4)}, ${b.data.lon.toFixed(4)}`
+  void (async () => {
+    try {
+      const inq = await db.inquiry.create({
+        data: { kind: 'Merchant Partnership', name: b.data.ownerName, phone: b.data.phone, message: partnerMsg },
+      })
+      await notifyInquiryChannels(inq, m.id)
+    } catch { /* non-blocking */ }
+  })()
   res.status(201).json({ token: sign(u), user: { id: u.id, name: u.name, role: u.role } })
 }))
 
@@ -1397,6 +1419,128 @@ const tgJson = async (method: string, body?: object, signal?: AbortSignal): Prom
   }
 }
 const tg = async (method: string, body: object) => !!(await tgJson(method, body))
+const getAdminNotifyEmail = () => cleanEnv(process.env.ADMIN_NOTIFY_EMAIL) || 'godelivery251@gmail.com'
+const escHtml = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+async function sendAdminEmail(subject: string, text: string, html: string): Promise<boolean> {
+  const host = cleanEnv(process.env.SMTP_HOST)
+  const user = cleanEnv(process.env.SMTP_USER)
+  const pass = cleanEnv(process.env.SMTP_PASS)
+  const port = Number(cleanEnv(process.env.SMTP_PORT) || 587)
+  const from = cleanEnv(process.env.SMTP_FROM) || user
+  const to = getAdminNotifyEmail()
+  if (!host || !user || !pass || !from || !to) return false
+  try {
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    })
+    await transporter.sendMail({ from: `"GO DELIVERY" <${from}>`, to, subject, text, html })
+    return true
+  } catch (e: any) {
+    log('warn', 'admin_email_failed', { err: String(e?.message || e) })
+    return false
+  }
+}
+
+async function getAdminTelegramChatIds(): Promise<string[]> {
+  const ids = new Set<string>()
+  const envId = cleanEnv(process.env.TELEGRAM_ADMIN_CHAT_ID)
+  if (envId && !envId.startsWith('web:')) ids.add(envId)
+  try {
+    const link = await db.telegramLink.findUnique({ where: { phone: ADMIN_PHONE } })
+    if (link?.chatId && !link.chatId.startsWith('web:')) ids.add(link.chatId)
+  } catch { /* ignore */ }
+  return [...ids]
+}
+
+async function notifyAdminTelegram(
+  text: string,
+  buttons?: Array<Array<{ text: string; callbackData: string }>>
+): Promise<boolean> {
+  if (!BOT_TOKEN) return false
+  const chatIds = await getAdminTelegramChatIds()
+  if (!chatIds.length) return false
+  let sentAny = false
+  for (const chatId of chatIds) {
+    const ok = await tg('sendMessage', {
+      chat_id: chatId,
+      text,
+      ...(buttons?.length
+        ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.callbackData }))) } }
+        : {}),
+    })
+    if (ok) sentAny = true
+  }
+  return sentAny
+}
+
+async function notifyInquiryChannels(
+  inq: { id: number; kind: string; name: string; phone: string; email?: string | null; message: string },
+  approveMerchantId?: number
+) {
+  tellAdmins({
+    en: `📥 ${inq.kind} from ${inq.name} (${inq.phone}): ${inq.message.slice(0, 90)}`,
+    am: `📥 ${inq.kind} ከ${inq.name} (${inq.phone}): ${inq.message.slice(0, 90)}`,
+  }).catch(() => {})
+
+  const subject = `[GO DELIVERY] ${inq.kind} — ${inq.name}`
+  const textBody = [
+    `New ${inq.kind} (#${inq.id})`,
+    `Name: ${inq.name}`,
+    `Phone: ${inq.phone}`,
+    ...(inq.email ? [`Email: ${inq.email}`] : []),
+    '',
+    'Message:',
+    inq.message,
+  ].join('\n')
+  const htmlBody = `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#f8fafc;color:#0f172a;border-radius:12px">
+      <div style="background:#174EA6;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">
+        <strong style="font-size:16px">GO DELIVERY — ${escHtml(inq.kind)}</strong>
+      </div>
+      <div style="background:#fff;padding:18px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px">
+        <p style="margin:0 0 8px"><strong>Reference:</strong> #${inq.id}</p>
+        <p style="margin:0 0 8px"><strong>Name:</strong> ${escHtml(inq.name)}</p>
+        <p style="margin:0 0 8px"><strong>Phone:</strong> ${escHtml(inq.phone)}</p>
+        ${inq.email ? `<p style="margin:0 0 8px"><strong>Email:</strong> ${escHtml(inq.email)}</p>` : ''}
+        <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0">
+        <p style="margin:0 0 6px"><strong>Details:</strong></p>
+        <p style="margin:0;white-space:pre-wrap;line-height:1.5">${escHtml(inq.message)}</p>
+      </div>
+    </div>`
+
+  const tgLines = [
+    `📥 New ${inq.kind} (#${inq.id})`,
+    `👤 ${inq.name}`,
+    `📞 ${inq.phone}`,
+    ...(inq.email ? [`✉️ ${inq.email}`] : []),
+    `💬 ${inq.message}`,
+  ].join('\n')
+
+  const tgBtns: Array<Array<{ text: string; callbackData: string }>> = []
+  if (approveMerchantId) {
+    tgBtns.push([{ text: `✅ Approve Shop`, callbackData: `adm:approve:${approveMerchantId}` }])
+  }
+  tgBtns.push([
+    { text: `✅ Mark Reviewed`, callbackData: `adm:inq:${inq.id}:REVIEWED` },
+    { text: `✔️ Resolve`, callbackData: `adm:inq:${inq.id}:RESOLVED` },
+  ])
+  tgBtns.push([{ text: `🛡️ Open Admin Panel`, callbackData: 'adm:home' }])
+
+  const [emailed, telegramSent] = await Promise.all([
+    sendAdminEmail(subject, textBody, htmlBody),
+    notifyAdminTelegram(tgLines, tgBtns),
+  ])
+
+  await db.inquiry.update({ where: { id: inq.id }, data: { emailed, telegramSent } }).catch(() => {})
+  adminEmit('inquiry.created', { id: inq.id, kind: inq.kind })
+  return { emailed, telegramSent }
+}
+
 const codeHash = (code: string, id: number) => crypto.createHmac('sha256', JWT_SECRET as string).update(`${code}:${id}`).digest('hex')
 const issueCode = async (row: { id: number }, chatId: string) => {
   const code = String(crypto.randomInt(100000, 1000000))
@@ -1448,6 +1592,9 @@ const botDeps: BotDeps = {
       db.driver.update({ where: { id: ord.driverId }, data: { status: 'AVAILABLE' } }).catch(() => {})
     }
   },
+  onMerchantApproved: () => {
+    invalidateMerchantsCache()
+  },
 }
 
 const sendBotReply = async (chatId: string, reply: BotReply) => {
@@ -1477,10 +1624,11 @@ async function processTelegramUpdate(update: any) {
   const cbq = update?.callback_query
   if (cbq?.message?.chat) {
     const chatId = String(cbq.message.chat.id)
+    const isAdminChat = !!cleanEnv(process.env.TELEGRAM_ADMIN_CHAT_ID) && chatId === cleanEnv(process.env.TELEGRAM_ADMIN_CHAT_ID)
     const contactName = [cbq.from?.first_name, cbq.from?.last_name].filter(Boolean).join(' ') || undefined
     try {
       await tg('answerCallbackQuery', { callback_query_id: cbq.id })
-      const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || ''), contactName })
+      const reply = await handleBotInput(botDeps, { chatId, callbackData: String(cbq.data || ''), contactName, isAdmin: isAdminChat })
       await sendBotReply(chatId, reply)
     } catch (e: any) {
       tgLastError = String(e?.message || e)
@@ -1491,6 +1639,7 @@ async function processTelegramUpdate(update: any) {
   const m = update?.message
   if (!m?.chat) return
   const chatId = String(m.chat.id)
+  const isAdminChat = !!cleanEnv(process.env.TELEGRAM_ADMIN_CHAT_ID) && chatId === cleanEnv(process.env.TELEGRAM_ADMIN_CHAT_ID)
   const senderName = [m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || undefined
   try {
     if (typeof m.text === 'string' && m.text.startsWith('/start')) {
@@ -1509,7 +1658,7 @@ async function processTelegramUpdate(update: any) {
         })
         return
       }
-      const reply = await handleBotInput(botDeps, { chatId, text: '/start', contactName: senderName })
+      const reply = await handleBotInput(botDeps, { chatId, text: '/start', contactName: senderName, isAdmin: isAdminChat })
       await sendBotReply(chatId, reply)
       return
     }
@@ -1522,7 +1671,7 @@ async function processTelegramUpdate(update: any) {
         await db.telegramLink.upsert({ where: { phone: row.phone }, update: { chatId }, create: { phone: row.phone, chatId } })
         if (row.purpose === 'link') {
           await db.otpRequest.update({ where: { id: row.id }, data: { usedAt: new Date() } })
-          const reply = await handleBotInput(botDeps, { chatId, phone: row.phone, contactName, callbackData: 'phone_shared' })
+          const reply = await handleBotInput(botDeps, { chatId, phone: row.phone, contactName, callbackData: 'phone_shared', isAdmin: isAdminChat })
           await sendBotReply(chatId, reply)
         } else {
           await issueCode(row, chatId)
@@ -1530,7 +1679,7 @@ async function processTelegramUpdate(update: any) {
         return
       }
       await db.telegramLink.upsert({ where: { phone: sharedPhone }, update: { chatId }, create: { phone: sharedPhone, chatId } })
-      const reply = await handleBotInput(botDeps, { chatId, phone: sharedPhone, contactName, callbackData: 'phone_shared' })
+      const reply = await handleBotInput(botDeps, { chatId, phone: sharedPhone, contactName, callbackData: 'phone_shared', isAdmin: isAdminChat })
       await sendBotReply(chatId, reply)
       return
     }
@@ -1539,12 +1688,13 @@ async function processTelegramUpdate(update: any) {
         chatId,
         contactName: senderName,
         location: { lat: Number(m.location.latitude), lon: Number(m.location.longitude) },
+        isAdmin: isAdminChat,
       })
       await sendBotReply(chatId, reply)
       return
     }
     if (typeof m.text === 'string') {
-      const reply = await handleBotInput(botDeps, { chatId, text: m.text, contactName: senderName })
+      const reply = await handleBotInput(botDeps, { chatId, text: m.text, contactName: senderName, isAdmin: isAdminChat })
       await sendBotReply(chatId, reply)
     }
   } catch (e: any) {
@@ -1925,15 +2075,166 @@ app.post('/admin/payouts', admin, wrap(async (req, res) => {
   res.status(201).json(p)
 }))
 
+/* ---------- Android APK release & download ---------- */
+const downloadsDir = path.resolve(__dirname, '../downloads')
+const APK_PUBLIC_NAME = 'GO-DELIVERY-Durame.apk'
+const resolveApkPath = () => {
+  const target = path.resolve(downloadsDir, 'go-delivery.apk')
+  if (!target.startsWith(downloadsDir + path.sep)) throw httpErr(400, 'INVALID')
+  return target
+}
+async function getApkInfo() {
+  const apkPath = resolveApkPath()
+  let fileSizeBytes: number | null = null
+  try {
+    const st = fsSync.statSync(apkPath)
+    if (st.isFile() && st.size > 0) fileSizeBytes = st.size
+  } catch { /* no local apk yet */ }
+  const cfg = await db.appConfig.findUnique({ where: { key: 'apkUrl' } }).catch(() => null)
+  const configuredUrl = (cfg?.value && cfg.value.trim()) || cleanEnv(process.env.APK_DOWNLOAD_URL) || null
+  const validExternal = configuredUrl && isValidWebhookUrl(configuredUrl) ? configuredUrl : null
+  const source = fileSizeBytes ? 'file' : validExternal ? 'url' : null
+  const available = !!source
+  return {
+    available,
+    source,
+    downloadUrl: available ? '/download/go-delivery.apk' : null,
+    configuredUrl: validExternal,
+    filename: APK_PUBLIC_NAME,
+    version: APP_VERSION,
+    fileSizeBytes,
+  }
+}
+
+app.get('/app/download-info', wrap(async (_req, res) => {
+  res.json(await getApkInfo())
+}))
+
+app.get('/download/go-delivery.apk', wrap(async (_req, res) => {
+  const apkPath = resolveApkPath()
+  let hasFile = false
+  try {
+    const st = fsSync.statSync(apkPath)
+    hasFile = st.isFile() && st.size > 0
+  } catch { hasFile = false }
+  if (hasFile) {
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive')
+    res.setHeader('Cache-Control', 'no-store')
+    return res.download(apkPath, APK_PUBLIC_NAME)
+  }
+  const info = await getApkInfo()
+  if (info.configuredUrl) {
+    return res.redirect(302, info.configuredUrl)
+  }
+  return res.status(404).json({ error: 'APK_NOT_UPLOADED' })
+}))
+
+app.patch('/admin/apk', admin, wrap(async (req, res) => {
+  const b = z.object({ apkUrl: z.string().trim().max(500) }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  if (!b.data.apkUrl) {
+    await db.appConfig.deleteMany({ where: { key: 'apkUrl' } })
+  } else {
+    if (!isValidWebhookUrl(b.data.apkUrl)) return res.status(400).json({ error: 'INVALID' })
+    await db.appConfig.upsert({ where: { key: 'apkUrl' }, update: { value: b.data.apkUrl }, create: { key: 'apkUrl', value: b.data.apkUrl } })
+  }
+  res.json(await getApkInfo())
+}))
+
+app.post(
+  '/admin/apk/upload',
+  admin,
+  express.raw({ type: ['application/vnd.android.package-archive', 'application/octet-stream'], limit: '85mb' }),
+  wrap(async (req, res) => {
+    const buf = req.body
+    if (!Buffer.isBuffer(buf) || buf.length < 128) return res.status(400).json({ error: 'INVALID_APK' })
+    // Every genuine Android APK is a ZIP archive beginning with PK\x03\x04
+    if (buf[0] !== 0x50 || buf[1] !== 0x4b || buf[2] !== 0x03 || buf[3] !== 0x04) {
+      return res.status(400).json({ error: 'INVALID_APK' })
+    }
+    await fs.mkdir(downloadsDir, { recursive: true })
+    const apkPath = resolveApkPath()
+    const tmpPath = `${apkPath}.tmp`
+    await fs.writeFile(tmpPath, buf)
+    await fs.rename(tmpPath, apkPath)
+    log('info', 'admin_apk_uploaded', { admin: me(req).id, size: buf.length })
+    res.json({ ok: true, ...(await getApkInfo()) })
+  })
+)
+
+app.delete('/admin/apk', admin, wrap(async (_req, res) => {
+  const apkPath = resolveApkPath()
+  await fs.unlink(apkPath).catch(() => {})
+  await db.appConfig.deleteMany({ where: { key: 'apkUrl' } })
+  res.json({ ok: true, ...(await getApkInfo()) })
+}))
+
+/* ---------- Inquiries & Requests (Feedback, Partner, Rider, Support) ---------- */
+app.use('/inquiries', (req, res, next) => (req.method === 'POST' ? next() : next()))
+const inquiryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 15 })
+app.post('/inquiries', inquiryLimiter, wrap(async (req, res) => {
+  const b = z.object({
+    kind: z.enum(['Customer Support', 'Merchant Partnership', 'Become a Rider', 'General Feedback']),
+    name: z.string().trim().min(2).max(80),
+    phone,
+    email: z.string().trim().email().max(120).optional().or(z.literal('')),
+    message: z.string().trim().min(4).max(1500),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
+  const row = await db.inquiry.create({
+    data: {
+      kind: b.data.kind,
+      name: b.data.name,
+      phone: b.data.phone,
+      email: b.data.email || null,
+      message: b.data.message,
+      status: 'OPEN',
+    },
+  })
+  const delivery = await notifyInquiryChannels(row)
+  res.status(201).json({ ok: true, id: row.id, emailed: delivery.emailed, telegramSent: delivery.telegramSent })
+}))
+
+app.get('/admin/inquiries', admin, wrap(async (_req, res) => {
+  const [items, openCount, adminChats] = await Promise.all([
+    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 200 }),
+    db.inquiry.count({ where: { status: 'OPEN' } }),
+    getAdminTelegramChatIds(),
+  ])
+  res.json({
+    items,
+    openCount,
+    notifyEmail: getAdminNotifyEmail(),
+    smtpConfigured: !!(cleanEnv(process.env.SMTP_HOST) && cleanEnv(process.env.SMTP_USER) && cleanEnv(process.env.SMTP_PASS)),
+    adminTelegramLinked: adminChats.length > 0,
+  })
+}))
+
+app.patch('/admin/inquiries/:id', admin, wrap(async (req, res) => {
+  const b = z.object({
+    status: z.enum(['OPEN', 'REVIEWED', 'RESOLVED']).optional(),
+    adminNote: z.string().trim().max(500).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  const data: Record<string, any> = {}
+  if (b.data.status !== undefined) data.status = b.data.status
+  if (b.data.adminNote !== undefined) data.adminNote = b.data.adminNote || null
+  const updated = await db.inquiry.update({ where: { id }, data })
+  adminEmit('inquiry.updated', { id: updated.id, status: updated.status })
+  res.json(updated)
+}))
+
 // A copy of the important data for the admin to download (no password hashes, no push keys, no login codes).
 app.get('/admin/backup', admin, wrap(async (req, res) => {
-  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews] = await Promise.all([
+  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries] = await Promise.all([
     db.city.findMany(), db.zone.findMany(), db.user.findMany({ select: { id: true, name: true, phone: true, role: true, createdAt: true } }),
     db.merchant.findMany(), db.menuItem.findMany(), db.driver.findMany(), db.order.findMany({ orderBy: { id: 'asc' } }), db.orderItem.findMany(), db.setting.findMany(), db.savedAddress.findMany(), db.payout.findMany({ orderBy: { id: 'asc' } }), db.review.findMany({ orderBy: { id: 'asc' } }),
+    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 500 }),
   ])
   log('info', 'admin_backup', { admin: me(req).id })
   res.set('Content-Disposition', `attachment; filename="go-delivery-backup-${new Date().toISOString().slice(0, 10)}.json"`)
-  res.json({ version: APP_VERSION, at: new Date().toISOString(), cities, zones, users, merchants, items, drivers, orders: orders.map(noPin), orderItems, settings, addresses, payouts, reviews })
+  res.json({ version: APP_VERSION, at: new Date().toISOString(), cities, zones, users, merchants, items, drivers, orders: orders.map(noPin), orderItems, settings, addresses, payouts, reviews, inquiries })
 }))
 
 app.get('/health', wrap(async (_req, res) => {
@@ -2027,6 +2328,8 @@ async function ensureDurameDatabase() {
         db.telegramLink.count(),
         db.notice.count(),
         db.review.count(),
+        db.inquiry.count(),
+        db.appConfig.count(),
       ])
     } catch (schemaErr: any) {
       const code = String(schemaErr?.code || '')

@@ -252,8 +252,8 @@ html[data-theme="light"] .adm-seg button.on{
   min-height:8px;
 }
 .adm-bar-fill.peak{
-  background:linear-gradient(180deg, rgba(37,137,255,.78), rgba(37,137,255,.22));
-  border-top-color:#8CC8FF;
+  background:linear-gradient(180deg, rgba(245,130,32,.78), rgba(245,130,32,.20));
+  border-top-color:var(--ora,#F58220);
 }
 .adm-bar-lbl{
   font-size:11px;
@@ -291,6 +291,9 @@ html[data-theme="light"] .adm-seg button.on{
   height:100%;
   border-radius:99px;
   background:linear-gradient(90deg,var(--g),#8CC8FF);
+}
+.adm-prog.ora i{
+  background:linear-gradient(90deg,var(--ora,#F58220),#FFB067);
 }
 .adm-stat-grid{
   display:grid;
@@ -381,7 +384,7 @@ html[data-theme="light"] .adm-seg button.on{
     }).join('');
     const dots = pts.map((p, idx) => {
       const last = idx === pts.length - 1;
-      return `<circle cx="${p.x}" cy="${p.y}" r="${last ? 5 : 3}" fill="${last ? '#2589FF' : '#8CC8FF'}" stroke="#fff" stroke-width="${last ? 2 : 1}" opacity="${p.d.sales > 0 || last ? 1 : .45}"/>`;
+      return `<circle cx="${p.x}" cy="${p.y}" r="${last ? 5.5 : 3}" fill="${last ? '#F58220' : '#8CC8FF'}" stroke="#fff" stroke-width="${last ? 2 : 1}" opacity="${p.d.sales > 0 || last ? 1 : .45}"/>`;
     }).join('');
     return `<div class="adm-chart-wrap"><svg class="adm-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="admAreaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2589FF" stop-opacity=".45"/><stop offset="100%" stop-color="#2589FF" stop-opacity="0"/></linearGradient></defs>
@@ -423,11 +426,11 @@ html[data-theme="light"] .adm-seg button.on{
     const liveShops = (S.mers || []).filter((m) => m.approved && m.active).length;
     const totalShops = (S.mers || []).length || 1;
     const delivRate = s.all.orders ? Math.round((s.all.delivered / s.all.orders) * 100) : 0;
-    const row = (lbl, valTxt, pct) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${valTxt}</b></div><div class="adm-prog"><i style="width:${Math.min(100, Math.max(4, pct))}%"></i></div></div>`;
+    const row = (lbl, valTxt, pct, ora) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${valTxt}</b></div><div class="adm-prog${ora ? ' ora' : ''}"><i style="width:${Math.min(100, Math.max(4, pct))}%"></i></div></div>`;
     return `<div class="adm-ops-list">
-      ${row('Order completion rate', delivRate + '% (' + s.all.delivered + '/' + s.all.orders + ')', delivRate)}
-      ${row('Active restaurants & shops', liveShops + ' / ' + totalShops, Math.round((liveShops / totalShops) * 100))}
-      ${row('Drivers online right now', (free + busy) + ' / ' + (drv.length || 0) + ' (' + free + ' free)', drv.length ? Math.round(((free + busy) / drv.length) * 100) : 0)}
+      ${row('Order completion rate', delivRate + '% (' + s.all.delivered + '/' + s.all.orders + ')', delivRate, false)}
+      ${row('Active restaurants & shops', liveShops + ' / ' + totalShops, Math.round((liveShops / totalShops) * 100), true)}
+      ${row('Drivers online right now', (free + busy) + ' / ' + (drv.length || 0) + ' (' + free + ' free)', drv.length ? Math.round(((free + busy) / drv.length) * 100) : 0, false)}
     </div>`;
   }
 
@@ -485,7 +488,7 @@ html[data-theme="light"] .adm-seg button.on{
       const totCh = Math.max(1, allOrd.length);
       const waitDisp = allOrd.filter((o) => ['CONFIRMED', 'PREPARING'].includes(o.status) && !o.driver).length;
       const pendMenu = (S.appr || []).length;
-      const chRow = (lbl, n) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${n} (${Math.round((n / totCh) * 100)}%)</b></div><div class="adm-prog"><i style="width:${n ? Math.max(6, Math.round((n / totCh) * 100)) : 0}%"></i></div></div>`;
+      const chRow = (lbl, n, ora) => `<div class="adm-ops-row"><div class="adm-ops-head"><span>${lbl}</span><b class="adm-row-val">${n} (${Math.round((n / totCh) * 100)}%)</b></div><div class="adm-prog${ora ? ' ora' : ''}"><i style="width:${n ? Math.max(6, Math.round((n / totCh) * 100)) : 0}%"></i></div></div>`;
 
       const channels = `<div class="card">
         <div class="row" style="margin-bottom:8px">
@@ -493,9 +496,9 @@ html[data-theme="light"] .adm-seg button.on{
           <span class="mut">${allOrd.length} total</span>
         </div>
         <div class="adm-ops-list">
-          ${chRow('App &amp; Web orders', webOrd)}
-          ${chRow('Telegram Bot (@GoDeliveryEtBot)', tgOrd)}
-          ${chRow('Phone Call Orders', phOrd)}
+          ${chRow('App &amp; Web orders', webOrd, false)}
+          ${chRow('Telegram Bot (@GoDeliveryEtBot)', tgOrd, true)}
+          ${chRow('Phone Call Orders', phOrd, false)}
         </div>
         ${(waitDisp || pendMenu) ? `<div class="row" style="justify-content:flex-start;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
           ${waitDisp ? `<button type="button" class="alt" onclick="S.atab='ord';S.admOrdF='need';draw();scrollTo(0,0)">${waitDisp} waiting dispatch →</button>` : ''}

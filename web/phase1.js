@@ -8,19 +8,21 @@ Object.assign(TXT,{
  NOT_FOUND:'Not found.'
 });
 Object.assign(AM,{
-"Delivery PIN":"የማድረሻ ፒን","Give this PIN to your rider when your order arrives.":"ትዕዛዝዎ ሲደርስ ይህን ፒን ለሹፌሩ ይስጡ።",
-"Track rider":"ሹፌሩን ተከታተል","Rider location is out of date.":"የሹፌሩ ቦታ ያረጀ ነው።","Waiting for the rider\u2019s location\u2026":"የሹፌሩን ቦታ በመጠበቅ ላይ…",
-"Updated":"ተዘምኗል","sec ago":"ሰከንድ በፊት","Rejected by the restaurant":"በምግብ ቤቱ ተቀባይነት አላገኘም",
-"You already have 3 orders in progress. Please wait for one to finish.":"አስቀድሞ 3 ትዕዛዞች በሂደት ላይ አሉ። እባክዎ አንዱ እስኪጨርስ ይጠብቁ።",
-"Restaurant":"ምግብ ቤት","You":"እርስዎ","Enter the 4-digit PIN.":"ባለ 4 አሃዝ ፒኑን ያስገቡ።",
-"That status change is not allowed for this order.":"ይህ የሁኔታ ለውጥ ለዚህ ትዕዛዝ አይፈቀድም።"
+"Delivery PIN":"የመረከቢያ ኮድ (PIN)","Give this PIN to your rider when your order arrives.":"ዕቃው ሲደርስዎት ይህን ባለ 4 ቁጥር ኮድ ለአድራሹ ይንገሩት።",
+"Track rider":"አድራሹን በካርታ ይዩ","Rider location is out of date.":"የአድራሹ መገኛ ለጥቂት ጊዜ አልታደሰም።","Waiting for the rider\u2019s location\u2026":"የአድራሹን ቦታ በመጠበቅ ላይ…",
+"Updated":"የታደሰው","sec ago":"ሰከንድ በፊት","Rejected by the restaurant":"ምግብ ቤቱ ትዕዛዙን አልተቀበለውም",
+"You already have 3 orders in progress. Please wait for one to finish.":"አስቀድሞ 3 ትዕዛዞች በመንገድ ላይ አሉ። እባክዎ አንዱ እስኪደርስ ይጠብቁ።",
+"Restaurant":"ምግብ ቤት","You":"እርስዎ","Enter the 4-digit PIN.":"ባለ 4 ቁጥር ኮዱን ያስገቡ።",
+"That status change is not allowed for this order.":"ይህን የትዕዛዝ ሁኔታ መቀየር አይቻልም።",
+"Wrong PIN. Ask the customer for the 4-digit PIN.":"ኮዱ ትክክል አይደለም። ደንበኛውን ባለ 4 ቁጥር ኮዱን ይጠይቁ።",
+"Too many wrong PINs. Wait 30 minutes, then try again.":"ብዙ የተሳሳተ ኮድ አስገብተዋል። 30 ደቂቃ ቆይተው ይሞክሩ።"
 });
 
 /* ---- live updates: a one-time ticket instead of the login token in the web address ---- */
 let esT=0,esTry=0,drvLocAt=0;
 live=function(){
  if(es){try{es.close()}catch{}es=null}clearTimeout(esT);
- const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.offer','driver.offer.closed','merchant.registered','menu.pending'];
+ const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.offer','driver.offer.closed','merchant.registered','menu.pending','inquiry.created','inquiry.updated'];
  const connect=async()=>{
   if(!S.tok)return;
   try{
@@ -28,11 +30,11 @@ live=function(){
    if(!S.tok)return;
    const e=new EventSource(API+'/events?ticket='+encodeURIComponent(t.ticket));es=e;
    types.forEach(k=>e.addEventListener(k,ev=>{
-    if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
-    if(['order.created','order.status','order.assigned','driver.offer','order.cancelled'].includes(k)&&'Notification' in window&&Notification.permission==='granted'){
+    if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT')||(k=='inquiry.created'&&S.user&&S.user.role=='ADMIN'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
+    if(['order.created','order.status','order.assigned','driver.offer','order.cancelled','inquiry.created'].includes(k)&&'Notification' in window&&Notification.permission==='granted'){
      try{
       const d=ev&&ev.data?JSON.parse(ev.data):{};
-      const msg=k=='driver.offer'?'New delivery request — tap to accept':k=='order.assigned'?'New delivery assigned':k=='order.cancelled'?'Order was cancelled':k=='order.created'?'New order received':'Order update'+(d.status?': '+d.status:'');
+      const msg=k=='driver.offer'?'New delivery request — tap to accept':k=='order.assigned'?'New delivery assigned':k=='order.cancelled'?'Order was cancelled':k=='order.created'?'New order received':k=='inquiry.created'?'New feedback / partner request received':'Order update'+(d.status?': '+d.status:'');
       if(!S.pushOn||document.hidden){
        if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>r.showNotification('GO DELIVERY',{body:msg,icon:'icon-192.png',badge:'badge-96.png',tag:'go-order',renotify:true})).catch(()=>{});
       }

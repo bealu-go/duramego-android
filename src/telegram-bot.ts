@@ -12,6 +12,8 @@ import {
   OPEN_STATUSES,
 } from './rules'
 
+export const BOT_ADMIN_PHONE = '0974550540'
+
 export type BotButton = { text: string; callbackData: string }
 export type BotReply = {
   text: string
@@ -51,6 +53,7 @@ export type BotDeps = {
   etaOf: (km: number) => { etaMin: number; etaMax: number }
   emitOrderCreated: (order: { id: number; userId: number; status: OrderStatus }, merchantOwnerId: number | null, merchantName: string) => void
   onOrderCancelled?: (order: { id: number; userId: number; merchantId: number; driverId: number | null }) => void
+  onMerchantApproved?: () => void
 }
 
 const SESSION_TTL_MS = 24 * 3600 * 1000
@@ -219,7 +222,11 @@ async function resolveZoneStatus(db: PrismaClient, lat: number | null, lon: numb
   return { mode: 'NOT_AVAILABLE' as const, city, maxKm, cityKm }
 }
 
-function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string): BotReply {
+function isAdminSession(s: BotSession, optsIsAdmin?: boolean): boolean {
+  return !!optsIsAdmin || s.phone === BOT_ADMIN_PHONE
+}
+
+function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string, isAdmin?: boolean): BotReply {
   const t = TXT[s.lang]
   const lines = []
   if (extraHeader) lines.push(extraHeader, '')
@@ -247,10 +254,13 @@ function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string): B
       { text: `📦 ${t.myOrders}`, callbackData: 'myorders' },
       { text: `📍 ${t.shareLoc}`, callbackData: 'ask_location' },
     ])
-  } else {
-    buttons.push([{ text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' }])
   }
-  if (!previewOnly) {
+  if (isAdmin) {
+    buttons.push([
+      { text: `🛡️ Admin Panel`, callbackData: 'adm:home' },
+      { text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' },
+    ])
+  } else {
     buttons.push([{ text: `🌐 ${t.langBtn}`, callbackData: 'lang:toggle' }])
   }
 
@@ -566,6 +576,130 @@ async function cancelBotOrder(deps: BotDeps, s: BotSession, orderId: number): Pr
   }
 }
 
+async function adminHomeReply(deps: BotDeps, s: BotSession): Promise<BotReply> {
+  const [openOrders, openInquiries, pendingShops, freeDrivers] = await Promise.all([
+    deps.db.order.count({ where: { status: { in: OPEN_STATUSES } } }),
+    deps.db.inquiry.count({ where: { status: 'OPEN' } }),
+    deps.db.merchant.count({ where: { approved: false } }),
+    deps.db.driver.count({ where: { status: 'AVAILABLE' } }),
+  ])
+  return {
+    text: [
+      `🛡️ GO DELIVERY Admin Panel (${BOT_ADMIN_PHONE})`,
+      '',
+      `📥 Open Inbox Requests: ${openInquiries}`,
+      `🏪 Pending Shop Approvals: ${pendingShops}`,
+      `📦 Active Orders: ${openOrders}`,
+      `🛵 Free Drivers: ${freeDrivers}`,
+    ].join('\n'),
+    buttons: [
+      [
+        { text: `📥 Inbox (${openInquiries})`, callbackData: 'adm:inbox' },
+        { text: `🏪 Approvals (${pendingShops})`, callbackData: 'adm:shops' },
+      ],
+      [
+        { text: `📦 Active Orders (${openOrders})`, callbackData: 'adm:orders' },
+        { text: `🔄 Refresh`, callbackData: 'adm:home' },
+      ],
+      [{ text: `⬅️ ${TXT[s.lang].backHome}`, callbackData: 'home' }],
+    ],
+  }
+}
+
+async function adminInboxReply(deps: BotDeps, s: BotSession, notePrefix?: string): Promise<BotReply> {
+  const items = await deps.db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 6 })
+  const lines: string[] = []
+  if (notePrefix) lines.push(notePrefix, '')
+  lines.push(`📥 Customer Feedback, Partner & Driver Requests (${items.length}):`)
+  const buttons: BotButton[][] = []
+  if (!items.length) {
+    lines.push('', 'No requests or feedback yet.')
+  } else {
+    for (const q of items) {
+      lines.push(
+        '',
+        `#${q.id} · ${q.kind} [${q.status}]`,
+        `👤 ${q.name} · 📞 ${q.phone}${q.email ? ` · ✉️ ${q.email}` : ''}`,
+        `💬 ${q.message.slice(0, 180)}`
+      )
+      if (q.status === 'OPEN') {
+        buttons.push([
+          { text: `✅ Reviewed #${q.id}`, callbackData: `adm:inq:${q.id}:REVIEWED` },
+          { text: `✔️ Resolve #${q.id}`, callbackData: `adm:inq:${q.id}:RESOLVED` },
+        ])
+      } else if (q.status === 'REVIEWED') {
+        buttons.push([{ text: `✔️ Resolve #${q.id}`, callbackData: `adm:inq:${q.id}:RESOLVED` }])
+      }
+    }
+  }
+  buttons.push([
+    { text: `🔄 Refresh`, callbackData: 'adm:inbox' },
+    { text: `🛡️ Admin Panel`, callbackData: 'adm:home' },
+  ])
+  return { text: lines.join('\n'), buttons }
+}
+
+async function adminPendingShopsReply(deps: BotDeps, s: BotSession, notePrefix?: string): Promise<BotReply> {
+  const shops = await deps.db.merchant.findMany({
+    where: { approved: false },
+    include: { owner: { select: { phone: true, name: true } } },
+    orderBy: { id: 'desc' },
+    take: 8,
+  })
+  const lines: string[] = []
+  if (notePrefix) lines.push(notePrefix, '')
+  lines.push(`🏪 Pending Partner Shop Approvals (${shops.length}):`)
+  const buttons: BotButton[][] = []
+  if (!shops.length) {
+    lines.push('', 'All partner applications are currently reviewed.')
+  } else {
+    for (const m of shops) {
+      lines.push(
+        '',
+        `#${m.id} · ${m.name} (${m.vertical})`,
+        `📍 ${m.address || 'Durame'} · 👤 ${m.owner?.name || 'Owner'} (${m.owner?.phone || 'no phone'})`
+      )
+      buttons.push([{ text: `✅ Approve ${m.name.slice(0, 22)}`, callbackData: `adm:approve:${m.id}` }])
+    }
+  }
+  buttons.push([
+    { text: `🔄 Refresh`, callbackData: 'adm:shops' },
+    { text: `🛡️ Admin Panel`, callbackData: 'adm:home' },
+  ])
+  return { text: lines.join('\n'), buttons }
+}
+
+async function adminActiveOrdersReply(deps: BotDeps): Promise<BotReply> {
+  const orders = await deps.db.order.findMany({
+    where: { status: { in: OPEN_STATUSES } },
+    orderBy: { id: 'desc' },
+    take: 8,
+    include: {
+      merchant: { select: { name: true } },
+      user: { select: { name: true, phone: true } },
+      driver: { select: { name: true } },
+    },
+  })
+  const lines = [`📦 Active Orders (${orders.length}):`]
+  if (!orders.length) {
+    lines.push('', 'No open orders right now.')
+  } else {
+    for (const o of orders) {
+      const drv = o.driver ? `🛵 ${o.driver.name}` : '⏳ Unassigned'
+      lines.push('', `#${o.id} · ${o.status} · ETB ${o.total}`, `🏪 ${o.merchant.name} · 👤 ${o.user.name} (${o.user.phone}) · ${drv}`)
+    }
+  }
+  return {
+    text: lines.join('\n'),
+    buttons: [
+      [
+        { text: `🔄 Refresh`, callbackData: 'adm:orders' },
+        { text: `🛡️ Admin Panel`, callbackData: 'adm:home' },
+      ],
+    ],
+  }
+}
+
 export async function handleBotInput(
   deps: BotDeps,
   opts: {
@@ -576,6 +710,7 @@ export async function handleBotInput(
     phone?: string | null
     contactName?: string | null
     previewOnly?: boolean
+    isAdmin?: boolean
   }
 ): Promise<BotReply> {
   const s = getOrCreateSession(opts.chatId)
@@ -587,6 +722,7 @@ export async function handleBotInput(
   }
 
   const previewOnly = !!opts.previewOnly
+  const isAdmin = isAdminSession(s, opts.isAdmin)
   const t = TXT[s.lang]
 
   if (opts.location) {
@@ -598,10 +734,10 @@ export async function handleBotInput(
       if (s.cart && s.cart.items.length) {
         return cartReply(deps, s, previewOnly)
       }
-      return homeReply(s, previewOnly, `${t.locLive} (${st.cityKm.toFixed(1)} / ${st.maxKm} km)`)
+      return homeReply(s, previewOnly, `${t.locLive} (${st.cityKm.toFixed(1)} / ${st.maxKm} km)`, isAdmin)
     }
     if (st.mode === 'OBSERVE') {
-      return homeReply(s, true, `${t.locObserve} (${st.cityKm.toFixed(1)} km from Durame)`)
+      return homeReply(s, true, `${t.locObserve} (${st.cityKm.toFixed(1)} km from Durame)`, isAdmin)
     }
     return { text: t.locOutside, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
   }
@@ -610,10 +746,43 @@ export async function handleBotInput(
     const cb = opts.callbackData
     const prevAwaiting = s.awaiting
     s.awaiting = null
-    if (cb === 'home') return homeReply(s, previewOnly)
+    if (cb.startsWith('adm:')) {
+      if (!isAdmin) {
+        return {
+          text: `⛔ Admin access is restricted to ${BOT_ADMIN_PHONE}. Share your linked phone contact first if you are the admin.`,
+          buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+        }
+      }
+      if (cb === 'adm:home') return adminHomeReply(deps, s)
+      if (cb === 'adm:inbox') return adminInboxReply(deps, s)
+      if (cb === 'adm:shops') return adminPendingShopsReply(deps, s)
+      if (cb === 'adm:orders') return adminActiveOrdersReply(deps)
+      if (cb.startsWith('adm:inq:')) {
+        const [, , idStr, nextStatus] = cb.split(':')
+        const id = Number(idStr)
+        if (Number.isInteger(id) && (nextStatus === 'REVIEWED' || nextStatus === 'RESOLVED' || nextStatus === 'OPEN')) {
+          await deps.db.inquiry.update({ where: { id }, data: { status: nextStatus } }).catch(() => null)
+          return adminInboxReply(deps, s, `✅ Request #${id} marked ${nextStatus}.`)
+        }
+        return adminInboxReply(deps, s)
+      }
+      if (cb.startsWith('adm:approve:')) {
+        const id = Number(cb.slice(12))
+        if (Number.isInteger(id)) {
+          const updated = await deps.db.merchant.update({ where: { id }, data: { approved: true } }).catch(() => null)
+          if (updated) {
+            deps.onMerchantApproved?.()
+            return adminPendingShopsReply(deps, s, `✅ Approved shop: ${updated.name}`)
+          }
+        }
+        return adminPendingShopsReply(deps, s)
+      }
+      return adminHomeReply(deps, s)
+    }
+    if (cb === 'home') return homeReply(s, previewOnly, undefined, isAdmin)
     if (cb === 'lang:toggle') {
       s.lang = s.lang === 'en' ? 'am' : 'en'
-      return homeReply(s, previewOnly)
+      return homeReply(s, previewOnly, undefined, isAdmin)
     }
     if (cb === 'ask_location') {
       s.awaiting = 'location'
@@ -628,12 +797,12 @@ export async function handleBotInput(
         return placeBotOrder(deps, s, previewOnly)
       }
       if (s.cart && s.cart.items.length) return cartReply(deps, s, previewOnly)
-      return homeReply(s, previewOnly, s.phone ? `✅ Phone linked: ${s.phone}` : undefined)
+      return homeReply(s, previewOnly, s.phone ? `✅ Phone linked: ${s.phone}` : undefined, isAdmin)
     }
     if (cb.startsWith('cat:')) return listShopsReply(deps, s, cb.slice(4))
     if (cb.startsWith('shop:')) {
       const id = Number(cb.slice(5))
-      if (!Number.isInteger(id)) return homeReply(s, previewOnly)
+      if (!Number.isInteger(id)) return homeReply(s, previewOnly, undefined, isAdmin)
       return shopMenuReply(deps, s, id, previewOnly)
     }
     if (cb.startsWith('add:')) {
@@ -680,7 +849,7 @@ export async function handleBotInput(
       if (!Number.isInteger(id)) return myOrdersReply(deps, s, previewOnly)
       return cancelBotOrder(deps, s, id)
     }
-    return homeReply(s, previewOnly)
+    return homeReply(s, previewOnly, undefined, isAdmin)
   }
 
   const text = (opts.text || '').trim()
@@ -693,7 +862,16 @@ export async function handleBotInput(
 
   const lower = text.toLowerCase()
   if (!text || lower === '/start' || lower.startsWith('/start ') || lower === '/home' || lower === 'menu') {
-    return homeReply(s, previewOnly)
+    return homeReply(s, previewOnly, undefined, isAdmin)
+  }
+  if (lower === '/admin') {
+    if (!isAdmin) {
+      return {
+        text: `⛔ Admin access is restricted to ${BOT_ADMIN_PHONE}.`,
+        buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+      }
+    }
+    return adminHomeReply(deps, s)
   }
   if (lower === '/menu' || lower === '/shops' || lower === '/browse') return listShopsReply(deps, s, 'All')
   if (lower === '/construction' || lower === '/hardware') return listShopsReply(deps, s, 'Construction Material')
@@ -704,14 +882,15 @@ export async function handleBotInput(
   if (lower === '/orders' || lower === '/track' || lower.startsWith('/track ')) return myOrdersReply(deps, s, previewOnly)
   if (lower === '/lang') {
     s.lang = s.lang === 'en' ? 'am' : 'en'
-    return homeReply(s, previewOnly)
+    return homeReply(s, previewOnly, undefined, isAdmin)
   }
   if (lower.startsWith('/cancel ')) {
     const id = Number(lower.slice(8).trim())
     if (Number.isInteger(id) && id > 0) return cancelBotOrder(deps, s, id)
   }
   if (lower === '/help') {
-    return { text: t.help, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
+    const helpTxt = isAdmin ? `${t.help}\n/admin — Admin panel (Inbox, Approvals, Orders)` : t.help
+    return { text: helpTxt, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
   }
 
   // Fallback keyword search across shops & items

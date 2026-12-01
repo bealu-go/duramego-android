@@ -3,15 +3,15 @@
    Loaded AFTER phase2.js. Works with server 1.7.0. */
 Object.assign(TXT,{ALREADY_REVIEWED:'You already rated this order.'});
 (function(){const add={
- 'Notifications':'ማሳወቂያዎች','No notifications yet':'እስካሁን ማሳወቂያ የለም','Order updates will appear here.':'የትዕዛዝ ሁኔታ ዝመናዎች እዚህ ይታያሉ።',
- 'Receipt':'ደረሰኝ','Rate':'ደረጃ ስጥ','You rated':'ደረጃ ሰጥተዋል','Rate your order':'ትዕዛዝዎን ደረጃ ይስጡ',
- 'How was the restaurant?':'ምግብ ቤቱ እንዴት ነበር?','How was the rider?':'ሹፌሩ እንዴት ነበር?','Comment (optional)':'አስተያየት (አማራጭ)','Send':'ላክ',
- 'Please choose stars for the restaurant.':'እባክዎ ለምግብ ቤቱ ኮከብ ይምረጡ።','Thank you for your feedback':'ስለ አስተያየትዎ እናመሰግናለን',
- 'You already rated this order.':'ይህን ትዕዛዝ አስቀድመው ደረጃ ሰጥተዋል።','Receipt no.':'የደረሰኝ ቁጥር','Date':'ቀን','Subtotal':'ንዑስ ድምር',
- 'Delivery fee':'የማድረሻ ክፍያ','Tip':'ጉርሻ','Total':'ጠቅላላ','Paid in cash on delivery':'በማድረሻ ጊዜ በጥሬ ገንዘብ ተከፍሏል','Refunded':'ተመላሽ ተደርጓል',
- 'Share':'አጋራ','Close':'ዝጋ','Receipt copied':'ደረሰኙ ተቀድቷል','Could not share. Take a screenshot instead.':'ማጋራት አልተቻለም። በምትኩ ስክሪን ሾት ያንሱ።',
+ 'Notifications':'ማሳወቂያዎች','No notifications yet':'እስካሁን ማሳወቂያ የለም','Order updates will appear here.':'የትዕዛዝዎ መረጃዎች እዚህ ይታያሉ።',
+ 'Receipt':'ደረሰኝ','Rate':'ደረጃ ስጥ','You rated':'ደረጃ ሰጥተዋል','Rate your order':'ለትዕዛዝዎ ደረጃ ይስጡ',
+ 'How was the restaurant?':'ምግብ ቤቱ ወይም ሱቁ እንዴት ነበር?','How was the rider?':'አድራሹ እንዴት ነበር?','Comment (optional)':'አስተያየት (ካለዎት)','Send':'ላክ',
+ 'Please choose stars for the restaurant.':'እባክዎ ለምግብ ቤቱ ኮከብ ይምረጡ።','Thank you for your feedback':'ስለ አስተያየትዎ እናመሰግናለን!',
+ 'You already rated this order.':'ለዚህ ትዕዛዝ አስቀድመው ደረጃ ሰጥተዋል።','Receipt no.':'የደረሰኝ ቁጥር','Date':'ቀን','Subtotal':'የዕቃዎቹ ዋጋ',
+ 'Delivery fee':'የማድረሻ ዋጋ','Tip':'ጉርሻ','Total':'ጠቅላላ','Paid in cash on delivery':'ሲደርስ በጥሬ ገንዘብ ተከፍሏል','Refunded':'ገንዘብ ተመልሷል',
+ 'Share':'አጋራ','Close':'ዝጋ','Receipt copied':'ደረሰኙ ተቀድቷል','Could not share. Take a screenshot instead.':'ማጋራት አልተቻለም። ስክሪን ሾት ያንሱ።',
  'Loading\u2026':'በመጫን ላይ…','Receipt not found.':'ደረሰኙ አልተገኘም።'};
- for(const k in add)if(!AM[k])AM[k]=add[k]})();
+ for(const k in add)AM[k]=add[k]})();
 
 const starSvg=(on,sz)=>`<svg class="ico" viewBox="0 0 24 24" width="${sz||14}" height="${sz||14}" fill="${on?'#F5B942':'none'}" stroke="${on?'#F5B942':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`;
 const stars=n=>`<span style="display:inline-flex;align-items:center;gap:2px;vertical-align:-.15em">${[1,2,3,4,5].map(i=>starSvg(i<=n,14)).join('')}</span>`;
