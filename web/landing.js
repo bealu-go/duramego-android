@@ -3,7 +3,8 @@
    Coverage Checker, Legal modals, and natural Amharic support. */
 (function () {
   const SOCIAL = {
-    instagram: 'https://www.instagram.com/godelivery___?utm_source=ig_web_button_share_sheet&hvrq=ZDNlZDc0MzIxNw==',
+    instagram: 'https://www.instagram.com/godelivery___/',
+    developerInstagram: 'https://www.instagram.com/bealu.d/',
     telegramChannel: 'https://t.me/Godeliveryet',
     twitter: 'https://x.com/Godeliveryet',
     tiktok: 'https://tiktok.com/@godeliveryet',
@@ -336,9 +337,9 @@ body.dm-web-on #app{padding-top:0}
           'በዱራሜ ከተፈቀዱ ምግብ ቤቶችና ሱቆች የሚያዙ ትዕዛዞች በአቅራቢያ ለሚገኝ አድራሽ ወዲያውኑ ይተላለፋሉ፤ አድራሹ እስከ በርዎ ሲመጣም በካርታ መከታተል ይችላሉ።')
       ],
       [
-        T('How do I see menu prices and delivery fees?', 'የምግብና የማድረሻ ዋጋዎችን እንዴት ማየት እችላለሁ?'),
-        T('Sign up or log in with your phone number to view full item prices, calculate your exact delivery fee based on your Durame location, and place orders.',
-          'ሙሉ የምግብ ዋጋዎችን እና እንደ አካባቢዎ የሚሰላውን የማድረሻ ክፍያ ለማየት እንዲሁም ለማዘዝ በስልክ ቁጥርዎ መግባት ወይም መመዝገብ ይችላሉ።')
+        T('How are delivery fees calculated?', 'የማድረሻ ክፍያ እንዴት ይሰላል?'),
+        T('Delivery fees start from ETB 25 for nearby Durame neighborhoods and adjust fairly based on the distance from the shop to your delivery pin.',
+          'የማድረሻ ክፍያ ከ25 ብር ጀምሮ እንደ ሱቁ እና እንደ አካባቢዎ ርቀት በፍትሃዊነት ይሰላል።')
       ],
       [
         T('How do I get the mobile app?', 'የሞባይል መተግበሪያውን እንዴት ማግኘት እችላለሁ?'),
@@ -372,19 +373,22 @@ body.dm-web-on #app{padding-top:0}
       ],
       [
         T('Which areas do you deliver to?', 'የትኞቹ አካባቢዎች ነው የምታደርሱት?'),
-        T('We cover Durame Center, Unity Square, Commercial Street, Stadium Road, Bus Station Road, and nearby neighborhoods within 10+ km. Hawassa, Wolaita Sodo, Hosaena, Halaba, and Addis Ababa are coming next.',
-          'ዱራሜ መሃል፣ አንድነት አደባባይ፣ ንግድ መንገድ፣ ስታዲየም መንገድ፣ መናኸሪያ መንገድ እና በ10+ ኪ.ሜ ክልል ውስጥ ያሉ ሰፈሮችን እንሸፍናለን። ሀዋሳ፣ ወላይታ ሶዶ፣ ሆሳዕና፣ ሀላባ እና አዲስ አበባ በቅርቡ ይጀምራሉ።')
+        T('We cover Circle, Downtown, German, Hospital, and nearby neighborhoods across Durame within 10+ km. Hawassa, Wolaita Sodo, Hosaena, Halaba, and Addis Ababa are coming next.',
+          'አደባባይ፣ አሮጌ፣ ጀርመን ሰፈር፣ ሆስፒታል ሰፈር እና በ10+ ኪ.ሜ ክልል ውስጥ ያሉ የዱራሜ አካባቢዎችን እንሸፍናለን። ሀዋሳ፣ ወላይታ ሶዶ፣ ሆሳዕና፣ ሀላባ እና አዲስ አበባ በቅርቡ ይጀምራሉ።')
       ]
     ];
   }
 
-  const LAND_SPOTS = [
-    { name: 'Durame Center', am: 'ዱራሜ መሃል', lat: 7.2360, lon: 37.9020 },
-    { name: 'Unity Square', am: 'አንድነት አደባባይ', lat: 7.2363, lon: 37.9024 },
-    { name: 'Commercial Street', am: 'ንግድ መንገድ', lat: 7.2348, lon: 37.9012 },
-    { name: 'Stadium Road', am: 'ስታዲየም መንገድ', lat: 7.2377, lon: 37.9039 },
-    { name: 'Bus Station Road', am: 'መናኸሪያ መንገድ', lat: 7.2389, lon: 37.9012 }
-  ];
+  function getLandSpots() {
+    if (typeof visibleLandmarks === 'function') return visibleLandmarks();
+    return [
+      { id: 'circle', en: 'Circle', am: 'አደባባይ', lat: 7.2360, lon: 37.9020 },
+      { id: 'downtown', en: 'Downtown', am: 'አሮጌ', lat: 7.2348, lon: 37.9012 },
+      { id: 'german', en: 'German', am: 'ጀርመን ሰፈር', lat: 7.2328, lon: 37.9042 },
+      { id: 'hospital', en: 'Hospital', am: 'ሆስፒታል ሰፈር', lat: 7.2392, lon: 37.8986 }
+    ];
+  }
+  const spotLabel = s => (S.lang === 'am' ? s.am : (s.en || s.am));
 
   function isWebsiteMode() {
     return typeof standalone === 'function' && !standalone() && (S.gate === 'webinfo' || (!S.tok && S.gate === 'loc'));
@@ -465,8 +469,8 @@ body.dm-web-on #app{padding-top:0}
   };
 
   window.landPickSpot = function (idx) {
-    const sp = LAND_SPOTS[idx];
-    if (!sp) return;
+    const spots = getLandSpots();
+    if (!spots[idx]) return;
     S.landSpot = idx;
     S.landEstGps = null;
     draw();
@@ -508,8 +512,8 @@ body.dm-web-on #app{padding-top:0}
       ],
       [
         T('2. How Your Information Is Used', '2. መረጃዎ እንዴት ጥቅም ላይ ይውላል'),
-        T('We use your details solely to confirm orders with local partner shops, calculate accurate distance-based delivery fees after login, dispatch nearby riders, and resolve support requests.',
-          'መረጃዎ ጥቅም ላይ የሚውለው ትዕዛዝዎን ከአካባቢ ሱቆች ጋር ለማረጋገጥ፣ ከገቡ በኋላ ትክክለኛ የማድረሻ ዋጋ ለማስላት፣ አድራሽ ለመላክ እና የደንበኛ ድጋፍ ለመስጠት ብቻ ነው።')
+        T('We use your details solely to confirm orders with local partner shops, calculate accurate distance-based delivery fees, dispatch nearby riders, and resolve support requests.',
+          'መረጃዎ ጥቅም ላይ የሚውለው ትዕዛዝዎን ከአካባቢ ሱቆች ጋር ለማረጋገጥ፣ ትክክለኛ የማድረሻ ዋጋ ለማስላት፣ አድራሽ ለመላክ እና የደንበኛ ድጋፍ ለመስጠት ብቻ ነው።')
       ],
       [
         T('3. Location & Live Rider Tracking', '3. የቦታ መረጃ እና የአድራሽ ክትትል'),
@@ -559,9 +563,9 @@ body.dm-web-on #app{padding-top:0}
           webBrand() + ' በዱራሜ የሚገኙ ደንበኞችን በ10+ ኪ.ሜ ክልል ውስጥ ካሉ የአካባቢ ምግብ ቤቶችና ሱቆች ጋር ያገናኛል።')
       ],
       [
-        T('2. Login Required for Prices & Ordering', '2. ዋጋ ለማየትና ለማዘዝ መግባት'),
-        T('Browsing shops is open to all visitors. Exact menu prices, delivery fees, and checkout require signing in with your verified phone account.',
-          'ሱቆችን በነጻ ማየት ይቻላል፤ ሙሉ ዋጋዎችንና የማድረሻ ክፍያን ለማየት እንዲሁም ለማዘዝ ግን በመለያዎ መግባት ያስፈልጋል።')
+        T('2. Verified Account for Ordering', '2. ለማዘዝ የተረጋገጠ መለያ'),
+        T('Browsing shops is open to all visitors. Checkout and live order tracking are handled through your verified phone account.',
+          'ሱቆችን በነጻ ማየት ይቻላል፤ ትዕዛዝ ለማስተላለፍ እና አድራሹን በቀጥታ ለመከታተል ግን የተረጋገጠ መለያ ያስፈልጋል።')
       ],
       [
         T('3. 4-Digit Handover PIN & Cash on Delivery', '3. ባለ 4 ቁጥር ኮድ እና ክፍያ'),
@@ -646,9 +650,9 @@ body.dm-web-on #app{padding-top:0}
       ['Local Retail', T('Retail', 'ሱቆች')]
     ];
     const fallback = [
-      { id: 0, name: 'Kambata Kitchen', vertical: 'Food', address: T('Durame Center', 'ዱራሜ መሃል'), img: IMG.k },
-      { id: 0, name: 'Green Valley Grocer', vertical: 'Grocery', address: T('Unity Square', 'አንድነት አደባባይ'), img: IMG.g },
-      { id: 0, name: 'Hambericho Hardware', vertical: 'Construction Material', address: T('Commercial Street', 'ንግድ መንገድ'), img: IMG.p }
+      { id: 0, name: 'Kambata Kitchen', vertical: 'Food', address: T('Circle', 'አደባባይ'), img: IMG.k },
+      { id: 0, name: 'Green Valley Grocer', vertical: 'Grocery', address: T('Downtown', 'አሮጌ'), img: IMG.g },
+      { id: 0, name: 'Hambericho Hardware', vertical: 'Construction Material', address: T('German', 'ጀርመን ሰፈር'), img: IMG.p }
     ];
     const rows = shown.length ? shown : fallback;
 
@@ -666,7 +670,7 @@ body.dm-web-on #app{padding-top:0}
       <div class="dm-phone-banner">
         <span class="dm-phone-tag">${esc(T('DURAME LIVE', 'በዱራሜ ስራ ላይ'))}</span>
         <b>${esc(T('Fast Doorstep Delivery', 'ፈጣን የቤት ለቤት ማድረስ'))}</b>
-        <span>${esc(T('Live rider map · Log in for prices', 'ቀጥታ የአድራሽ ካርታ · ዋጋ ለማየት ይግቡ'))}</span>
+        <span>${esc(T('Live rider map · Verified local shops', 'ቀጥታ የአድራሽ ካርታ · የተረጋገጡ የአካባቢ ሱቆች'))}</span>
       </div>
       <div class="dm-phone-list">
         ${rows.map(m => {
@@ -686,23 +690,26 @@ body.dm-web-on #app{padding-top:0}
   }
 
   function renderCoverageChecker() {
-    const idx = typeof S.landSpot === 'number' ? S.landSpot : 0;
+    const spots = getLandSpots();
+    const idx = (typeof S.landSpot === 'number' && spots[S.landSpot]) ? S.landSpot : 0;
     const gps = S.landEstGps;
     const pt = gps
       ? { name: T('Your GPS Location', 'አሁን ያሉበት ቦታ'), lat: gps.lat, lon: gps.lon }
-      : { name: S.lang === 'am' ? LAND_SPOTS[idx].am : LAND_SPOTS[idx].name, lat: LAND_SPOTS[idx].lat, lon: LAND_SPOTS[idx].lon };
+      : { name: spotLabel(spots[idx]), lat: spots[idx].lat, lon: spots[idx].lon };
     const distCenter = havKm(7.2333, 37.9000, pt.lat, pt.lon);
     const sampleShop = (S.merchants && S.merchants.find(m => m.lat != null && m.lon != null)) || { lat: 7.2360, lon: 37.9020 };
     const dKm = havKm(sampleShop.lat, sampleShop.lon, pt.lat, pt.lon);
     const inZone = gps && gps.res ? gps.res.status === 'LIVE' : (distCenter <= 10 && dKm <= 10);
+    const etaMin = Math.max(12, Math.round(12 + dKm * 3));
+    const etaMax = etaMin + 10;
 
     return `<div class="dm-est" id="dm-coverage">
       <div>
         <div class="dm-sec-ey">${esc(T('Check Delivery Coverage', 'የማድረሻ ክልልን ያረጋግጡ'))}</div>
         <h3 style="margin:0 0 8px;font-size:22px;color:var(--w-ink)">${esc(T('See if your Durame neighborhood is covered', 'ሰፈርዎ በማድረሻ ክልላችን ውስጥ መሆኑን ይዩ'))}</h3>
-        <p style="margin:0;font-size:14px;color:var(--w-mut);line-height:1.6">${esc(T('Pick a Durame landmark below or test your phone GPS. Sign in with your account to view item prices and delivery fees for your exact address.', 'ከታች አንድ የዱራሜ አካባቢ ይምረጡ ወይም በጂፒኤስ ይፈትሹ። የምግብና የማድረሻ ዋጋዎችን ለማየት መለያዎ ይግቡ።'))}</p>
+        <p style="margin:0;font-size:14px;color:var(--w-mut);line-height:1.6">${esc(T('Select a Durame area below or test your phone GPS to check live rider dispatch and estimated arrival times near you.', 'በአካባቢዎ ንቁ የአድራሽ አገልግሎት መኖሩን እና የሚደርስበትን ግምታዊ ሰዓት ለማየት ከታች አንዱን የዱራሜ አካባቢ ይምረጡ ወይም ጂፒኤስ ይጠቀሙ።'))}</p>
         <div class="dm-spots">
-          ${LAND_SPOTS.map((s, i) => `<button type="button" class="dm-spot ${!gps && idx === i ? 'on' : ''}" onclick="landPickSpot(${i})">${esc(S.lang === 'am' ? s.am : s.name)}</button>`).join('')}
+          ${spots.map((s, i) => `<button type="button" class="dm-spot ${!gps && idx === i ? 'on' : ''}" onclick="landPickSpot(${i})">${esc(spotLabel(s))}</button>`).join('')}
           <button type="button" class="dm-spot ${gps ? 'on' : ''}" onclick="landCheckGps()" ${S.landEstBusy ? 'disabled' : ''}>${ico('pin', 14, 'si m0')} ${esc(S.landEstBusy ? T('Checking…', 'በመፈተሽ ላይ…') : T('Use My GPS', 'ቦታዬን ተጠቀም'))}</button>
         </div>
       </div>
@@ -716,8 +723,14 @@ body.dm-web-on #app{padding-top:0}
           <b class="mono">${distCenter.toFixed(1)} ${esc(L('km'))}</b>
         </div>
         <div class="row" style="padding:6px 0;border-bottom:1px solid var(--w-bdr);font-size:14px">
-          <span style="color:var(--w-mut)">${esc(T('Prices & Delivery Fee', 'ዋጋ እና ማድረሻ ክፍያ'))}</span>
-          <a href="#login" onclick="goLogin();return false" style="font-size:13px">${esc(T('Log in to view', 'ለማየት ይግቡ'))} →</a>
+          <span style="color:var(--w-mut)">${esc(T('Estimated Arrival', 'የሚደርስበት ግምት'))}</span>
+          <b class="mono">${esc(inZone ? `${etaMin}–${etaMax} ${L('min')}` : T('Outside 10+ km zone', 'ከ10+ ኪ.ሜ ክልል ውጭ'))}</b>
+        </div>
+        <div class="row" style="padding:6px 0;border-bottom:1px solid var(--w-bdr);font-size:14px">
+          <span style="color:var(--w-mut)">${esc(T('Rider Dispatch', 'የአድራሽ ስርጭት'))}</span>
+          ${inZone
+            ? `<span style="font-size:13px;font-weight:700;color:var(--ok)">${esc(T('Active · 7:30 AM – 10:00 PM', 'ክፍት ነው · 1:30 – 4:00 (ምሽት)'))}</span>`
+            : `<a href="#browse" onclick="observeDurame();return false" style="font-size:13px">${esc(T('Browse Durame shops', 'የዱራሜ ሱቆችን ይዩ'))} →</a>`}
         </div>
         <div class="row" style="padding:8px 0 0;font-size:13px;color:var(--w-mut)">
           <span>${esc(T('Upcoming cities', 'በቅርቡ የሚከፈቱ ከተሞች'))}</span>
@@ -738,8 +751,8 @@ body.dm-web-on #app{padding-top:0}
       ? `<div style="padding:14px 0 0"><button type="button" class="dm-btn-sec" onclick="S.gate=S.tok?'ok':'loc';draw();scrollTo(0,0)">${ico('arrowLeft', 16)} ${esc(T('Back to App', 'ወደ መተግበሪያው ተመለስ'))}</button></div>`
       : '';
     const devCreditHtml = S.lang === 'am'
-      ? `<span class="dm-dev-wrap">በ<a class="dm-dev-link" href="${esc(SOCIAL.telegramChannel)}" target="_blank" rel="noopener noreferrer">በአሉ ደረሰ (Bealu Derese)</a> የተሰራ</span>`
-      : `<span class="dm-dev-wrap">Developed by <a class="dm-dev-link" href="${esc(SOCIAL.telegramChannel)}" target="_blank" rel="noopener noreferrer">Bealu Derese</a></span>`;
+      ? `<span class="dm-dev-wrap">በ<a class="dm-dev-link" href="${esc(SOCIAL.developerInstagram)}" target="_blank" rel="noopener noreferrer">በአሉ ደረሰ (Bealu Derese)</a> የተሰራ</span>`
+      : `<span class="dm-dev-wrap">Developed by <a class="dm-dev-link" href="${esc(SOCIAL.developerInstagram)}" target="_blank" rel="noopener noreferrer">Bealu Derese</a></span>`;
 
     const wb = webBrand();
     const ios = typeof isIosDevice === 'function' && isIosDevice();
@@ -789,7 +802,7 @@ body.dm-web-on #app{padding-top:0}
         </div>
         ${quickSocialsHeroHtml()}
         <div class="dm-trust">
-          <span>${esc(T('Log in to view menu & delivery prices', 'ዋጋዎችን ለማየት ይግቡ'))}</span>
+          <span>${esc(T('Fast doorstep delivery in Durame', 'በዱራሜ ፈጣን የቤት ለቤት ማድረስ'))}</span>
           <span aria-hidden="true">·</span>
           <span>${esc(T('Live GPS rider map', 'ቀጥታ የአድራሽ ካርታ'))}</span>
           <span aria-hidden="true">·</span>
@@ -810,7 +823,7 @@ body.dm-web-on #app{padding-top:0}
       <div class="dm-sec-hd">
         <div class="dm-sec-ey">${esc(T('What We Deliver', 'የምናደርሳቸው'))}</div>
         <h2>${esc(T('Everything local in Durame, delivered fast', 'በዱራሜ የሚፈልጉትን ሁሉ በፍጥነት እናደርሳለን'))}</h2>
-        <p>${esc(T('Tap any category to explore approved shops across town. Log in anytime to view prices and order.', 'በከተማው ያሉ ሱቆችን ለመመልከት ከታች አንዱን ይምረጡ። ዋጋ ለማየትና ለማዘዝ ይግቡ።'))}</p>
+        <p>${esc(T('Tap any category to explore approved shops across town and order straight to your door.', 'በከተማው ያሉ የተረጋገጡ ሱቆችን ለመመልከት ከታች አንዱን ይምረጡ።'))}</p>
       </div>
       <div class="dm-grid4">
         <button type="button" class="dm-wcard click" onclick="landBrowseCategory('Food')">
@@ -849,7 +862,7 @@ body.dm-web-on #app{padding-top:0}
         <div class="dm-wcard">
           <div class="dm-icobox">${ico('cart', 22)}</div>
           <h3>${esc(T('Customers', 'ደንበኞች'))}</h3>
-          <p>${esc(T('Browse shops, log in to see prices, save delivery pins, track your rider, and pay Cash on Delivery.', 'ሱቆችን ይመልከቱ፣ ዋጋ ለማየት ይግቡ፣ አድራሻዎን ያስቀምጡ፣ አድራሹን በካርታ ይከታተሉ።'))}</p>
+          <p>${esc(T('Browse local shops, save delivery pins, track your rider live, and pay Cash on Delivery.', 'ሱቆችን ይመልከቱ፣ አድራሻዎን ያስቀምጡ፣ አድራሹን በካርታ ይከታተሉ እና በጥሬ ገንዘብ ይክፈሉ።'))}</p>
           <button type="button" class="dm-act" onclick="observeDurame()">${esc(T('Browse Shops', 'ሱቆችን ይዩ'))} →</button>
         </div>
         <div class="dm-wcard">
@@ -882,9 +895,9 @@ body.dm-web-on #app{padding-top:0}
       </div>
       <div class="dm-grid3">
         <div class="dm-wcard">
-          <span class="dm-stepnum">01. ${esc(T('Browse & Log In', 'ይምረጡ እና ይግቡ'))}</span>
+          <span class="dm-stepnum">01. ${esc(T('Browse & Pick', 'ይምረጡ'))}</span>
           <h3>${esc(T('Pick a shop & add items', 'ሱቅ መርጠው ዕቃዎችን ያስገቡ'))}</h3>
-          <p>${esc(T('Explore shops in Durame via web, the mobile app, or @' + botUser + ' on Telegram, and log in to view full menu prices.', 'በዱራሜ ያሉ ሱቆችን ይመልከቱ፤ ዋጋ ለማየትና ለመምረጥ በስልክ ቁጥርዎ ይግቡ።'))}</p>
+          <p>${esc(T('Explore shops in Durame via web, the mobile app, or @' + botUser + ' on Telegram and build your cart in seconds.', 'በዱራሜ ያሉ ሱቆችን በድረ-ገጽ፣ በመተግበሪያ ወይም በቴሌግራም @' + botUser + ' ይመልከቱ።'))}</p>
         </div>
         <div class="dm-wcard">
           <span class="dm-stepnum">02. ${esc(T('Confirm', 'ያረጋግጡ'))}</span>

@@ -169,8 +169,7 @@ html[data-app="standalone"] body{overscroll-behavior:none}
 html[data-app="standalone"] .top,html[data-app="standalone"] .nav,html[data-app="standalone"] .card,html[data-app="standalone"] .item{-webkit-user-select:none;user-select:none}
 html[data-app="browser"] .app-only{display:none!important}
 html[data-app="standalone"] .browser-only{display:none!important}
-.dev-credit{margin-top:6px;font-size:12px;color:var(--mut)}
-.dev-credit a{color:var(--rt);text-decoration:underline;text-underline-offset:3px;padding:6px 4px;display:inline-block}
+#ver:empty{display:none}
 @media(max-width:600px){
 body{font-size:13.5px;line-height:1.48}
 h1{font-size:21px}
@@ -222,7 +221,6 @@ function inDurameReal(){
  return false;
 }
 function brandNow(){return inDurameReal()?'DURAMEGO':'GO DELIVERY'}
-function devCreditHtmlFn(){return '<span class="dev-credit">'+(S.lang=='am'?'በ<a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">በአሉ ደረሰ (Bealu Derese)</a> የተሰራ':'Developed by <a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">Bealu Derese</a>')+'</span>'}
 async function api(p,o={}){let r;try{r=await fetch(API+p,{method:o.m||'GET',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})},body:o.b?JSON.stringify(o.b):undefined})}catch(e){throw Object.assign(new Error('NO_BACKEND'),{})}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'ERROR'),{j});return j}
 const TXT={NO_BACKEND:'Cannot reach the server. Check your internet and try again.',PHONE_TAKEN:'That phone is already registered. Use Log in.',BAD_CREDENTIALS:'Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.',ADMIN_SETUP_REQUIRED:'Admin password is not set yet. Set your password first.',ADMIN_ALREADY_CLAIMED:'Admin password was already set. Use Log in.',OTP_OFF:'Telegram OTP is not configured on the server yet.',INVALID:'Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).',OUT_OF_ZONE:'This shop is outside the delivery zone for your location.',LOGIN_REQUIRED:'Please log in again.',BAD_ITEM:'An item in your cart is not on this shop\u2019s menu. The cart was emptied, please add items again.',MERCHANT_UNAVAILABLE:'This shop is not taking orders right now.',CANNOT_CANCEL:'This order can no longer be cancelled.',ASSIGN_DRIVER_FIRST:'Assign a driver first.',DRIVER_UNAVAILABLE:'That driver was just taken. Pick another.',ORDER_NOT_ASSIGNABLE:'This order already has a driver or is finished.',SERVER_ERROR:'Something went wrong on the server. Try again.',DATABASE_DOWN:'The database is not reachable.',CITY_NOT_LIVE:'This city is not open for restaurants yet.',NO_SHOP_PROFILE:'This login is not linked to a restaurant. Ask the admin.',ITEM_UNAVAILABLE:'An item in your cart just sold out. Please check your cart.',TOO_MANY_ITEMS:'You reached the limit of 100 items.',FINISH_DELIVERY_FIRST:'Finish your current delivery first.',WRONG_STATE:'That order moved on already. Refresh.',NO_DRIVER_PROFILE:'This login is not linked to a driver. Ask the admin.'};
@@ -282,7 +280,7 @@ function draw(){
   hSel.forEach((s,i)=>{const e=document.querySelector(s);if(e&&hs[i]){e.style.scrollBehavior='auto';e.scrollLeft=hs[i];e.style.scrollBehavior=''}});
  }
  animateTrackCards();
- const ve=$('#ver');if(ve){if(typeof standalone=='function'&&standalone()){ve.innerHTML=''}else{ve.innerHTML=devCreditHtmlFn()}}
+ const ve=$('#ver');if(ve)ve.innerHTML='';
  if(S.menuOpen)renderDrawer();
  if(S.msg){const m=S.msg;S.msg='';setTimeout(()=>pop(m),0)}
 }
@@ -367,7 +365,6 @@ function renderDrawer(animate){
   <div class="dr-sec">${esc(L('Theme'))} & ${esc(L('Language'))}</div>
   <div class="seg" style="margin:6px 0"><button type="button" class="ibtn ${!lt?'on':''}" onclick="setTheme('dark')">${ico('moon',15)} ${L('Dark')}</button><button type="button" class="ibtn ${lt?'on':''}" onclick="setTheme('light')">${ico('sun',15)} ${L('Light')}</button></div>
   <div class="seg" style="margin:6px 0"><button type="button" class="${!am?'on':''}" onclick="setLang('en')">English</button><button type="button" class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div>
-  <div class="browser-only" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);text-align:center">${devCreditHtmlFn()}</div>
   ${u?`<div style="margin-top:auto;padding-top:14px"><button type="button" class="alt" style="width:100%" onclick="menuAct(()=>logout())">${esc(L('Log out'))}</button></div>`:''}
  </aside></div>`;
  host.innerHTML=html;
@@ -974,7 +971,7 @@ Object.assign(AM,{
 "Share your location to order":"ለማዘዝ አካባቢዎን ያጋሩ","Allow location access so we can check delivery coverage in Durame and calculate your delivery fee.":"በዱራሜ የማድረሻ ክልል ውስጥ መሆንዎን እና የማድረሻ ዋጋውን ለማስላት አካባቢዎን ይፍቀዱ።",
 "Pin address on map":"አድራሻ በካርታ ላይ ምረጥ","Sign in or create an account to order":"ለማዘዝ ይግቡ ወይም መለያ ይፍጠሩ","You can browse freely, and create an account anytime. Share your Durame location when you are ready to order.":"በነጻ ሱቆችን መመልከት እና መለያ መክፈት ይችላሉ። ለማዘዝ ሲዘጋጁ በዱራሜ አካባቢዎን ያጋሩ።",
 "Send test":"ሙከራ ላክ","Test notification sent.":"የሙከራ ማሳወቂያ ተልኳል።","Set Admin Password":"የአስተዳዳሪ ይለፍ ቃል ያዘጋጁ","Confirm password":"የይለፍ ቃል ያረጋግጡ","Save password & log in":"ይለፍ ቃል አስቀምጠው ይግቡ","Passwords do not match.":"የይለፍ ቃሎቹ አይመሳሰሉም።",
-"Location was blocked.":"የቦታ ፈቃድ አልተሰጠም።","Delete this address?":"ይህን አድራሻ ይሰርዙ?","Yes, cancel order":"አዎ፣ ትዕዛዙ ይሰረዝ","Keep order":"ትዕዛዙ ይቆይ","Just a moment… getting things ready.":"ትንሽ ይጠብቁ… እያዘጋጀን ነው።","Set location":"አድራሻ ይምረጡ","The map could not load. Check your internet and try again.":"ካርታው አልተጫነም። ኢንተርኔትዎን አይተው እንደገና ይሞክሩ።"
+"Location was blocked.":"የቦታ ፈቃድ አልተሰጠም።","Delete this address?":"ይህን አድራሻ ይሰርዙ?","Yes, cancel order":"አዎ፣ ትዕዛዙ ይሰረዝ","Keep order":"ትዕዛዙ ይቆይ","Just a moment… getting things ready.":"ትንሽ ይጠብቁ… እያዘጋጀን ነው።","Set location":"አድራሻ ይምረጡ","The map could not load. Check your internet and try again.":"ካርታው አልተጫነም። ኢንተርኔትዎን አይተው እንደገና ይሞክሩ።","Durame neighborhoods":"የዱራሜ ሰፈሮች","Durame neighborhood (optional)":"የዱራሜ አካባቢ (አማራጭ)"
 });
 Object.assign(TXT,{BAD_CODE:'That code is not right or has expired.',TOO_MANY:'Too many tries. Please wait a while and try again.',OPEN_TELEGRAM_FIRST:'Please open Telegram and share your phone number first.',TOO_MANY_ADDRESSES:'You can save up to 10 addresses.'});
 Object.assign(AM,{
@@ -989,17 +986,39 @@ async function openAuthScreen(mode){try{const r=await api('/cities/resolve?lat=7
 function goLogin(){return openAuthScreen('login')}
 function goSignup(){return openAuthScreen('signup')}
 S.addrs=[];S.pushOn=false;
+const DURAME_LANDMARKS=[
+ {id:'circle',en:'Circle',am:'አደባባይ',web:1,lat:7.2360,lon:37.9020},
+ {id:'downtown',en:'Downtown',am:'አሮጌ',web:1,lat:7.2348,lon:37.9012},
+ {id:'german',en:'German',am:'ጀርመን ሰፈር',web:1,lat:7.2328,lon:37.9042},
+ {id:'hospital',en:'Hospital',am:'ሆስፒታል ሰፈር',web:1,lat:7.2392,lon:37.8986},
+ {id:'menaharia',en:'መናሀሪያ',am:'መናሀሪያ',web:0,lat:7.2389,lon:37.9012},
+ {id:'talyan',en:'ጣልያን መንገድ',am:'ጣልያን መንገድ',web:0,lat:7.2355,lon:37.9031},
+ {id:'kutir1',en:'ቁጥር 1 ሰፈር',am:'ቁጥር 1 ሰፈር',web:0,lat:7.2372,lon:37.8995},
+ {id:'gebeya',en:'ገበያ',am:'ገበያ',web:0,lat:7.2342,lon:37.9006},
+ {id:'gedelgibu',en:'ገደል ግቡ',am:'ገደል ግቡ',web:0,lat:7.2319,lon:37.9018},
+ {id:'kuteba',en:'ቁጠባ',am:'ቁጠባ',web:0,lat:7.2366,lon:37.9048},
+ {id:'bisot',en:'ብሶት Circle',am:'ብሶት አደባባይ',web:0,lat:7.2382,lon:37.9026},
+ {id:'leliso',en:'Leliso',am:'ሌሊሶ',web:0,lat:7.2412,lon:37.9035},
+ {id:'qera',en:'Qera',am:'ቄራ',web:0,lat:7.2314,lon:37.8982},
+ {id:'ambo',en:'Ambo',am:'አምቦ',web:0,lat:7.2295,lon:37.9034},
+ {id:'industrial',en:'Industrial',am:'industrial ሰፈር',web:0,lat:7.2405,lon:37.9062},
+ {id:'stadium',en:'Stadium ሰፈር',am:'ስታዲየም ሰፈር',web:0,lat:7.2377,lon:37.9039}
+];
+const landmarkName=lm=>S.lang=='am'?lm.am:(lm.en||lm.am);
+const visibleLandmarks=()=>S.tok?DURAME_LANDMARKS:DURAME_LANDMARKS.filter(x=>x.web);
 const AL={Home:'ቤት',Work:'ሥራ',Other:'ሌላ'},AEM={Home:ico('home',20),Work:ico('briefcase',20),Other:ico('pin',20)};
 const alabel=l=>S.lang=='am'?(AL[l]||l):l;
 const locNow=()=>S.loc||(S.pos?{lat:S.pos.lat,lon:S.pos.lon,label:'Current location'}:null);
-const locLabel=()=>{const c=locNow();return !c?L('Set location'):c.label=='Current location'?L('Current location'):alabel(c.label)};
-const saveLoc=()=>{try{S.loc&&S.loc.id?localStorage.setItem('dmLoc',JSON.stringify(S.loc)):localStorage.removeItem('dmLoc')}catch{}};
+const locLabel=()=>{const c=locNow();if(!c)return L('Set location');if(c.landmarkId){const lm=DURAME_LANDMARKS.find(x=>x.id==c.landmarkId);if(lm)return landmarkName(lm)}return c.label=='Current location'?L('Current location'):alabel(c.label)};
+const saveLoc=()=>{try{S.loc&&(S.loc.id||S.loc.landmarkId)?localStorage.setItem('dmLoc',JSON.stringify(S.loc)):localStorage.removeItem('dmLoc')}catch{}};
 async function loadAddrs(){try{S.addrs=await api('/addresses');if(S.loc&&S.loc.id&&!S.addrs.find(a=>a.id==S.loc.id)){S.loc=null;saveLoc()}if(!S.loc&&S.addrs.length){const a=S.addrs[0];S.loc={id:a.id,lat:a.lat,lon:a.lon,label:a.label,note:a.note};saveLoc()}}catch(e){}}
 async function selectLoc(id){if(id=='gps')return useGps();else{const a=S.addrs.find(x=>x.id==id);if(!a)return;S.loc={id:a.id,lat:a.lat,lon:a.lon,label:a.label,note:a.note}}saveLoc();await loadQuotes();S.addrOpen=false;draw()}
+async function selectLandmark(id){const lm=visibleLandmarks().find(x=>x.id==id);if(!lm)return;const nm=landmarkName(lm);S.pos={lat:lm.lat,lon:lm.lon};S.loc={landmarkId:lm.id,lat:lm.lat,lon:lm.lon,label:nm,note:nm};saveLoc();await loadQuotes();S.addrOpen=false;draw()}
 async function delAddr(id){if(!await ask(L('Delete this address?'),'',L('Delete'),L('Back'),true))return;try{await api('/addresses/'+id,{m:'DELETE'});if(S.loc&&S.loc.id==id){S.loc=null;saveLoc()}await loadAddrs();await loadQuotes();draw()}catch(e){fail(e)}}
 function useGps(){return new Promise(res=>{if(!navigator.geolocation){toast(L('Location was blocked.'));return res()}
- navigator.geolocation.getCurrentPosition(async p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};S.loc={lat:S.pos.lat,lon:S.pos.lon,label:'Current location'};await loadQuotes();S.addrOpen=false;draw();res()},()=>{toast(L('Location was blocked.'));res()},{enableHighAccuracy:true,timeout:15000})})}
-function openPick(){S.pickOpen=true;S.pickAt=null;S.pickLabel='Home';S.pickNote='';draw();scrollTo(0,0)}
+ navigator.geolocation.getCurrentPosition(async p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};S.loc={lat:S.pos.lat,lon:S.pos.lon,label:'Current location'};saveLoc();await loadQuotes();S.addrOpen=false;draw();res()},()=>{toast(L('Location was blocked.'));res()},{enableHighAccuracy:true,timeout:15000})})}
+function openPick(){S.pickOpen=true;S.pickAt=null;S.pickLandmark=null;S.pickLabel='Home';S.pickNote='';draw();scrollTo(0,0)}
+function pickLandmark(id){const lm=visibleLandmarks().find(x=>x.id==id);if(!lm)return;const inp=document.getElementById('pn'),cur=(inp?inp.value:S.pickNote)||'',known=DURAME_LANDMARKS.some(x=>x.en===cur||x.am===cur),nm=landmarkName(lm);S.pickLandmark=id;S.pickAt={lat:lm.lat,lon:lm.lon};if(!cur||known)S.pickNote=nm;if(lmap&&lmk){lmap.setLatLng([lm.lat,lm.lon]);lmap.setView([lm.lat,lm.lon],16)}if(inp&&(!cur||known))inp.value=nm;document.querySelectorAll('[data-lm-pick]').forEach(b=>b.classList.toggle('on',b.dataset.lmPick===id))}
 function loadLeaflet(){return new Promise((res,rej)=>{if(window.L&&window.L.map)return res();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css';document.head.append(c);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
 let lmap=null,lmk=null;
 async function initMap(){const el=document.getElementById('map');if(!el)return;try{await loadLeaflet()}catch{const e=document.getElementById('maperr');if(e)e.textContent=L('The map could not load. Check your internet and try again.');return}
@@ -1011,13 +1030,15 @@ const _drawBase=draw;draw=function(){_drawBase();if(S.pickOpen)setTimeout(initMa
 function pickGps(){if(!navigator.geolocation)return toast(L('Location was blocked.'));navigator.geolocation.getCurrentPosition(p=>{S.pickAt={lat:p.coords.latitude,lon:p.coords.longitude};if(lmap&&lmk){lmk.setLatLng([S.pickAt.lat,S.pickAt.lon]);lmap.setView([S.pickAt.lat,S.pickAt.lon],17)}},()=>toast(L('Location was blocked.')))}
 async function savePick(){const at=S.pickAt;if(!at)return;const note=(document.getElementById('pn').value||'').trim();
  try{const a=await api('/addresses',{m:'POST',b:{label:S.pickLabel||'Other',note:note||undefined,lat:at.lat,lon:at.lon}});await loadAddrs();S.pickOpen=false;await selectLoc(a.id)}catch(e){fail(e)}}
-function addrPage(){const cur=!!S.loc&&!S.loc.id;return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.addrOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Delivery address')}</h2></div>
+function addrPage(){const cur=!!S.loc&&!S.loc.id&&!S.loc.landmarkId,curLm=S.loc&&S.loc.landmarkId;return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.addrOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Delivery address')}</h2></div>
  <div class="item" role="button" tabindex="0" style="margin-top:12px;cursor:pointer;${cur?'border-color:var(--g);border-width:2px':''}" onclick="selectLoc('gps')"><div class="tile">${ico('pin',22)}</div><div class="tx"><b>${L('Current location')}</b><div class="mut">${L('Uses your phone’s GPS')}</div></div>${cur?`<span style="color:var(--g)">${ico('check',18)}</span>`:''}</div>
  ${S.addrs.map(a=>`<div class="item" role="button" tabindex="0" style="cursor:pointer;${S.loc&&S.loc.id==a.id?'border-color:var(--g);border-width:2px':''}" onclick="selectLoc(${a.id})"><div class="tile">${AEM[a.label]||ico('pin',20)}</div><div class="tx"><b>${alabel(a.label)}</b><div class="mut">${esc(a.note||'')}</div></div>${S.loc&&S.loc.id==a.id?`<span style="color:var(--g)">${ico('check',18)}</span>`:''}<button class="alt" aria-label="${L('Delete')}" onclick="event.stopPropagation();delAddr(${a.id})">${IC.trash}</button></div>`).join('')}
- <button class="ibtn" style="width:100%" onclick="openPick()">${ico('plus',17)} ${L('Add a new address')}</button></div>`}
+ <button class="ibtn" style="width:100%" onclick="openPick()">${ico('plus',17)} ${L('Add a new address')}</button>
+ ${S.tok?`<div class="card" style="margin-top:12px"><b style="display:block;margin-bottom:8px">${L('Durame neighborhoods')}</b><div class="pills">${visibleLandmarks().map(lm=>`<button type="button" class="pill2 ${curLm===lm.id?'on':''}" onclick="selectLandmark('${lm.id}')">${esc(landmarkName(lm))}</button>`).join('')}</div></div>`:''}</div>`}
 function pickPage(){const lab=S.pickLabel||'Home';return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.pickOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Pin your address')}</h2></div>
  <p class="mut">${L('Drag the pin or tap the map where we should deliver.')}</p><div id="map" style="height:46vh;border-radius:18px;overflow:hidden;background:var(--surf)"></div><p class="err" id="maperr"></p>
  <button class="alt ibtn" style="margin:10px 0" onclick="pickGps()">${IC.pin}${L('Use my GPS')}</button>
+ ${S.tok?`<div class="mut" style="margin:4px 0 6px">${L('Durame neighborhood (optional)')}</div><div class="pills" style="margin-bottom:10px">${visibleLandmarks().map(lm=>`<button type="button" class="pill2 ${S.pickLandmark===lm.id?'on':''}" data-lm-pick="${lm.id}" onclick="pickLandmark('${lm.id}')">${esc(landmarkName(lm))}</button>`).join('')}</div>`:''}
  <div class="pills" style="margin-bottom:10px">${['Home','Work','Other'].map(x=>`<button class="pill2 ibtn ${lab==x?'on':''}" onclick="S.pickNote=document.getElementById('pn').value;S.pickLabel='${x}';draw()">${AEM[x]} ${alabel(x)}</button>`).join('')}</div>
  <input id="pn" type="text" style="width:100%" maxlength="120" placeholder="${L('Landmark or note (blue gate, 2nd floor)')}" value="${esc(S.pickNote||'')}">
  <button style="width:100%;margin-top:12px;padding:14px" onclick="savePick()">${L('Save address')}</button></div>`}
