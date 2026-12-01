@@ -1,12 +1,15 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "GO DELIVERY",
   "short_name": "GO Delivery",
-  "description": "Anything you need, delivered.",
+  "description": "Anything you need, delivered in Durame.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
   "orientation": "portrait",
   "lang": "en",
   "dir": "ltr",
@@ -18,5 +21,28 @@
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Browse Shops",
+      "short_name": "Browse",
+      "description": "Explore local food, groceries, pharmacy, and hardware shops",
+      "url": "./?go=home&app=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "My Orders",
+      "short_name": "Orders",
+      "description": "Track your live delivery status and PIN",
+      "url": "./?go=orders&app=1",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Support & Contact",
+      "short_name": "Support",
+      "description": "Send feedback, partner request, or driver inquiry",
+      "url": "./?go=support",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

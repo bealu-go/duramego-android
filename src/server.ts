@@ -177,11 +177,24 @@ const STATUS_MSG: Record<string, { en: string; am: string }> = {
   DELIVERED: { en: 'Delivered! Enjoy 🎉', am: 'ደርሷል! መልካም ምግብ 🎉' },
   CANCELLED: { en: 'Your order was cancelled', am: 'ትዕዛዝዎ ተሰርዟል' },
 }
-const pushUser = async (userId: number, msg: { en: string; am: string }, orderId?: number) => {
+const pushUser = async (
+  userId: number,
+  msg: { en: string; am: string },
+  orderId?: number,
+  opts?: { sendTelegram?: boolean | 'ifBotOrder'; deliveryNote?: string | null }
+) => {
   db.notice.create({ data: { userId, en: msg.en, am: msg.am, orderId: orderId ?? null } }).catch(() => {}) // the in-app notification centre
-  if (TG_ON) {
+  if (TG_ON && opts?.sendTelegram) {
     ;(async () => {
       try {
+        if (opts.sendTelegram === 'ifBotOrder') {
+          let note = opts.deliveryNote
+          if (note === undefined && orderId) {
+            const ord = await db.order.findUnique({ where: { id: orderId }, select: { deliveryNote: true } })
+            note = ord?.deliveryNote ?? null
+          }
+          if (!String(note || '').startsWith('[Telegram Bot]')) return
+        }
         const u = await db.user.findUnique({ where: { id: userId }, select: { phone: true } })
         if (!u) return
         const link = await db.telegramLink.findUnique({ where: { phone: u.phone } })
@@ -190,7 +203,7 @@ const pushUser = async (userId: number, msg: { en: string; am: string }, orderId
         await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: link.chatId, text: `🛵 DURAMEGO${tag}\n${msg.en}\n${msg.am}` }),
+          body: JSON.stringify({ chat_id: link.chatId, text: `🛵 GO DELIVERY${tag}\n${msg.en}\n${msg.am}` }),
         })
       } catch { /* never fail caller on Telegram push error */ }
     })()
@@ -205,18 +218,19 @@ const pushUser = async (userId: number, msg: { en: string; am: string }, orderId
     }
   }))
 }
-const notifyOrder = (type: string, order: { id: number; userId: number }, extra: object) => {
+const notifyOrder = (type: string, order: { id: number; userId: number; deliveryNote?: string | null }, extra: object) => {
   const e = extra as { status?: string; reason?: string; by?: string }
+  const tgOpt = { sendTelegram: 'ifBotOrder' as const, deliveryNote: order.deliveryNote }
   if (type === 'order.created') {
     const msg = e.status === 'PREPARING'
       ? { en: 'Order confirmed & preparing 👨‍🍳', am: 'ትዕዛዝዎ ተቀብሎ እየተዘጋጀ ነው 👨‍🍳' }
       : STATUS_MSG.CONFIRMED
-    pushUser(order.userId, msg, order.id).catch(() => {})
+    pushUser(order.userId, msg, order.id, tgOpt).catch(() => {})
   } else if (type === 'order.status' && e.status === 'CANCELLED') {
     if (e.by === 'CUSTOMER') return // the customer did it themselves
     const why = e.reason ? `: ${e.reason}` : ''
-    pushUser(order.userId, { en: STATUS_MSG.CANCELLED.en + why, am: STATUS_MSG.CANCELLED.am + why }, order.id).catch(() => {})
-  } else if (type === 'order.status' && e.status && STATUS_MSG[e.status]) pushUser(order.userId, STATUS_MSG[e.status], order.id).catch(() => {})
+    pushUser(order.userId, { en: STATUS_MSG.CANCELLED.en + why, am: STATUS_MSG.CANCELLED.am + why }, order.id, tgOpt).catch(() => {})
+  } else if (type === 'order.status' && e.status && STATUS_MSG[e.status]) pushUser(order.userId, STATUS_MSG[e.status], order.id, tgOpt).catch(() => {})
 }
 const notifyUser = (userId: number, type: string) => {
   if (type === 'order.created') pushUser(userId, { en: 'New order received 🍽️', am: 'አዲስ ትዕዛዝ ደርሷል 🍽️' }).catch(() => {})
@@ -224,7 +238,7 @@ const notifyUser = (userId: number, type: string) => {
   else if (type === 'driver.offer') pushUser(userId, { en: 'New delivery request — tap to accept 🛵', am: 'አዲስ የማድረስ ጥያቄ — ለመቀበል ይንኩ 🛵' }).catch(() => {})
   else if (type === 'order.cancelled') pushUser(userId, { en: 'An order was cancelled ❌', am: 'አንድ ትዕዛዝ ተሰርዟል ❌' }).catch(() => {})
 }
-const emit = (type: string, order: { id: number; userId: number }, extra: object = {}) => {
+const emit = (type: string, order: { id: number; userId: number; deliveryNote?: string | null }, extra: object = {}) => {
   const data = `event: ${type}\ndata: ${JSON.stringify({ orderId: order.id, ...extra })}\n\n`
   clients.forEach((c) => { if (c.role === 'ADMIN' || c.userId === order.userId) c.res.write(data) })
   notifyOrder(type, order, extra)
@@ -580,7 +594,7 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator:
 const tellAdmins = async (msg: { en: string; am: string }, orderId?: number) => {
   try {
     const a = await db.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })
-    await Promise.all(a.map((u) => pushUser(u.id, msg, orderId)))
+    await Promise.all(a.map((u) => pushUser(u.id, msg, orderId, { sendTelegram: true })))
   } catch { /* never block an order because of a notification */ }
 }
 app.get('/orders/mine', need(), wrap(async (req, res) => {
@@ -838,7 +852,7 @@ app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
   if (r.count === 0) return res.status(409).json({ error: 'ALREADY_REFUNDED_OR_MISSING' })
   const o = await db.order.findUniqueOrThrow({ where: { id } })
   emit('order.refunded', o)
-  pushUser(o.userId, { en: `Order #${o.id} was refunded`, am: `ትዕዛዝ #${o.id} ተመላሽ ተደርጓል` }, o.id).catch(() => {})
+  pushUser(o.userId, { en: `Order #${o.id} was refunded`, am: `ትዕዛዝ #${o.id} ተመላሽ ተደርጓል` }, o.id, { sendTelegram: 'ifBotOrder', deliveryNote: o.deliveryNote }).catch(() => {})
   log('info', 'admin_refund', { admin: me(req).id, order: id, reason: b.data.reason })
   res.json(noPin(o))
 }))

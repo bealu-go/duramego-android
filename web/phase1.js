@@ -31,12 +31,18 @@ live=function(){
    const e=new EventSource(API+'/events?ticket='+encodeURIComponent(t.ticket));es=e;
    types.forEach(k=>e.addEventListener(k,ev=>{
     if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT')||(k=='inquiry.created'&&S.user&&S.user.role=='ADMIN'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
-    if(['order.created','order.status','order.assigned','driver.offer','order.cancelled','inquiry.created'].includes(k)&&'Notification' in window&&Notification.permission==='granted'){
+    if(['order.created','order.status','order.assigned','driver.offer','order.cancelled','inquiry.created'].includes(k)){
      try{
       const d=ev&&ev.data?JSON.parse(ev.data):{};
-      const msg=k=='driver.offer'?'New delivery request — tap to accept':k=='order.assigned'?'New delivery assigned':k=='order.cancelled'?'Order was cancelled':k=='order.created'?'New order received':k=='inquiry.created'?'New feedback / partner request received':'Order update'+(d.status?': '+d.status:'');
-      if(!S.pushOn||document.hidden){
-       if(navigator.serviceWorker&&navigator.serviceWorker.ready)navigator.serviceWorker.ready.then(r=>r.showNotification('GO DELIVERY',{body:msg,icon:'icon-192.png',badge:'badge-96.png',tag:'go-order',renotify:true})).catch(()=>{});
+      const st=d.status&&typeof L=='function'?L(d.status):d.status;
+      const msg=k=='driver.offer'?L('New delivery request — tap to accept'):k=='order.assigned'?L('New delivery assigned'):k=='order.cancelled'?L('Order was cancelled'):k=='order.created'?L('New order received'):k=='inquiry.created'?L('New feedback / partner request received'):L('Order update')+(st?': '+st:'');
+      if(!document.hidden&&typeof toast=='function')toast(msg);
+      if('Notification' in window&&Notification.permission==='granted'&&(!S.pushOn||document.hidden)){
+       if(navigator.serviceWorker&&navigator.serviceWorker.controller){
+        navigator.serviceWorker.ready.then(r=>r.showNotification('GO DELIVERY',{body:msg,icon:'icon-192.png',badge:'badge-96.png',tag:'go-order',renotify:true})).catch(()=>{try{new Notification('GO DELIVERY',{body:msg,icon:'icon-192.png'})}catch{}});
+       }else{
+        try{new Notification('GO DELIVERY',{body:msg,icon:'icon-192.png'})}catch{}
+       }
       }
      }catch{}
     }

@@ -53,16 +53,19 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+const refreshShellCache = () =>
+  caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))));
+
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
-  if (u.pathname.startsWith('/download/') || u.pathname.startsWith('/app/')) return;
+  if (u.pathname.startsWith('/download/') || u.pathname.startsWith('/app/') || u.pathname.startsWith('/events')) return;
   if (u.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(e.request).then((m) => m || fetch(e.request).then((r) => {
         if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return r;
-      }))
+      }).catch(() => new Response('', { status: 504 })))
     );
     return;
   }
@@ -73,7 +76,7 @@ self.addEventListener('fetch', (e) => {
           if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
           return r;
         })
-        .catch(() => caches.match('./index.html').then((m) => m || caches.match('./')))
+        .catch(async () => (await caches.match('./index.html')) || (await caches.match('./')) || new Response('<!doctype html><meta charset="utf-8"><title>GO DELIVERY</title><body style="margin:0;font-family:system-ui,sans-serif;background:#080D18;color:#EAF1FC;display:grid;place-items:center;min-height:100vh;text-align:center;padding:24px"><div><h2 style="margin:0 0 8px">You are offline</h2><p style="margin:0;color:#93A6C5">Reconnect to browse shops and track deliveries on GO DELIVERY.</p></div></body>', { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
     );
     return;
   }
@@ -83,8 +86,20 @@ self.addEventListener('fetch', (e) => {
         if (canCache(e.request, r)) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
         return r;
       })
-      .catch(() => caches.match(e.request))
+      .catch(async () => (await caches.match(e.request)) || new Response(JSON.stringify({ error: 'OFFLINE' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
   );
+});
+
+self.addEventListener('sync', (e) => {
+  if (e.tag === 'go-shell-sync') {
+    e.waitUntil(refreshShellCache());
+  }
+});
+
+self.addEventListener('periodicsync', (e) => {
+  if (e.tag === 'go-shell-refresh') {
+    e.waitUntil(refreshShellCache());
+  }
 });
 
 // Notifications: one clean notification that is replaced by the newest status (no stack of old ones),
