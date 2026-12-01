@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GO">
 <meta name="description" content="GO DELIVERY - Local food, grocery, construction material, and retail delivery in Durame.">
-<title>DURAMEGO – connected app</title>
+<title>GO DELIVERY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -201,7 +201,7 @@ input,select,textarea{font-size:14px;padding:9px 12px;min-height:38px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="splash"><img src="icon-192.png" alt=""><div class="sp"></div><b>GO DELIVERY</b></div><script>(function(){var h=function(){var s=document.getElementById('splash');if(s){s.classList.add('x');setTimeout(function(){s.remove()},380)}};window.addEventListener('load',function(){setTimeout(h,260)});setTimeout(h,3500)})()</script>
-<div class="top"><div class="top-left"><button type="button" id="menubtn" class="alt iconbtn" aria-label="Menu" aria-expanded="false" aria-controls="drawer" onclick="toggleMenu()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="brand"><img src="icon-192.png" alt="" width="28" height="28">GO DELIVERY</span></div><span class="top-actions"><span id="lg"></span><span id="who"></span></span></div><div id="drawerHost"></div><main id="app"></main><p class="mut" id="ver" style="text-align:center;padding-bottom:24px"></p>
+<div class="top"><div class="top-left"><button type="button" id="menubtn" class="alt iconbtn" aria-label="Menu" aria-expanded="false" aria-controls="drawer" onclick="toggleMenu()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="brand"><img src="icon-192.png" alt="" width="28" height="28">GO DELIVERY</span></div><span class="top-actions"><span id="lg"></span><span id="who"></span></span></div><div id="drawerHost"></div><main id="app"></main><p class="mut browser-only" id="ver" style="text-align:center;font-size:13px;padding:6px 16px calc(92px + env(safe-area-inset-bottom,0px));margin:0"></p>
 <script>
 const API=(location.protocol=='file:')?'http://localhost:3000':'';
 const S={tok:null,user:null,city:null,pos:null,gate:'loc',merchants:[],mer:null,cart:[],cartM:null,orders:[],tab:'shop',adm:[],drv:[],msg:'',busy:false,tip:10,loading:false};
@@ -210,6 +210,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=s=>document.querySelector(s),etb=n=>'ETB '+Math.round(n);
 const ph=s=>{s=s.replace(/[\s-]/g,'');if(s.startsWith('+251'))s='0'+s.slice(4);else if(/^251\d{9}$/.test(s))s='0'+s.slice(3);return s};
 const save=()=>{try{S.tok?localStorage.setItem('dm1',JSON.stringify({tok:S.tok,user:S.user,city:S.city,pos:S.pos})):localStorage.removeItem('dm1')}catch{}};
+function havKmClient(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function inDurameReal(){
+ if(S.observe||S.gate==='observe'||S.gate==='guest')return false;
+ const p=S.pos;
+ if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&havKmClient(7.2333,37.9000,p.lat,p.lon)<=10.5)return true;
+ const g=S.landEstGps;
+ if(g&&g.res&&g.res.status==='LIVE'&&Number.isFinite(g.lat)&&Number.isFinite(g.lon)&&havKmClient(7.2333,37.9000,g.lat,g.lon)<=10.5)return true;
+ return false;
+}
+function brandNow(){return inDurameReal()?'DURAMEGO':'GO DELIVERY'}
+function devCreditHtmlFn(){return '<span class="dev-credit">'+(S.lang=='am'?'በ<a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">በአሉ ደረሰ (Bealu Derese)</a> የተሰራ':'Developed by <a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">Bealu Derese</a>')+'</span>'}
 async function api(p,o={}){let r;try{r=await fetch(API+p,{method:o.m||'GET',headers:{'Content-Type':'application/json',...(S.tok?{Authorization:'Bearer '+S.tok}:{})},body:o.b?JSON.stringify(o.b):undefined})}catch(e){throw Object.assign(new Error('NO_BACKEND'),{})}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'ERROR'),{j});return j}
 const TXT={NO_BACKEND:'Cannot reach the server. Check your internet and try again.',PHONE_TAKEN:'That phone is already registered. Use Log in.',BAD_CREDENTIALS:'Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.',ADMIN_SETUP_REQUIRED:'Admin password is not set yet. Set your password first.',ADMIN_ALREADY_CLAIMED:'Admin password was already set. Use Log in.',OTP_OFF:'Telegram OTP is not configured on the server yet.',INVALID:'Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).',OUT_OF_ZONE:'This shop is outside the delivery zone for your location.',LOGIN_REQUIRED:'Please log in again.',BAD_ITEM:'An item in your cart is not on this shop\u2019s menu. The cart was emptied, please add items again.',MERCHANT_UNAVAILABLE:'This shop is not taking orders right now.',CANNOT_CANCEL:'This order can no longer be cancelled.',ASSIGN_DRIVER_FIRST:'Assign a driver first.',DRIVER_UNAVAILABLE:'That driver was just taken. Pick another.',ORDER_NOT_ASSIGNABLE:'This order already has a driver or is finished.',SERVER_ERROR:'Something went wrong on the server. Try again.',DATABASE_DOWN:'The database is not reachable.',CITY_NOT_LIVE:'This city is not open for restaurants yet.',NO_SHOP_PROFILE:'This login is not linked to a restaurant. Ask the admin.',ITEM_UNAVAILABLE:'An item in your cart just sold out. Please check your cart.',TOO_MANY_ITEMS:'You reached the limit of 100 items.',FINISH_DELIVERY_FIRST:'Finish your current delivery first.',WRONG_STATE:'That order moved on already. Refresh.',NO_DRIVER_PROFILE:'This login is not linked to a driver. Ask the admin.'};
@@ -255,7 +266,9 @@ function draw(){
  const vk=viewKey(),same=vk===_vk,sy=same?window.scrollY:0;_vk=vk;
  const hSel=['.cats','.banners','.hrow','.atabs'];
  const hs=same?hSel.map(s=>{const e=document.querySelector(s);return e?e.scrollLeft:0}):[];
- $('#brand').innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(S.city?S.city.brand:'GO DELIVERY');
+ const brnd=brandNow();
+ $('#brand').innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(brnd);
+ document.title=brnd;
  const instBtn=(!standalone()&&(!S.user||S.user.role=='CUSTOMER'))?`<button type="button" class="alt" style="border-color:rgba(245,130,32,.44);color:var(--ora)" onclick="installApp()">${ico('download',14,'si m0')} ${esc(L('Get App'))}</button>`:'';
  $('#lg').innerHTML=instBtn+((!S.user||S.user.role=='CUSTOMER')?`<button class="alt langbtn" onclick="setLang('${S.lang=='am'?'en':'am'}')">${S.lang=='am'?'EN':'አማ'}</button>`:'');
  $('#who').innerHTML=S.user?`<span class="uname">${esc(S.user.name.split(' ')[0])}</span>`:'';
@@ -267,7 +280,7 @@ function draw(){
   hSel.forEach((s,i)=>{const e=document.querySelector(s);if(e&&hs[i]){e.style.scrollBehavior='auto';e.scrollLeft=hs[i];e.style.scrollBehavior=''}});
  }
  animateTrackCards();
- const ve=$('#ver');if(ve){if(typeof standalone=='function'&&standalone()){ve.innerHTML=''}else{ve.innerHTML='<span class="dev-credit">'+(S.lang=='am'?'በ<a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">ብአሉ ደረሰ (Bealu Derese)</a> የተሰራ':'Developed by <a href="https://t.me/Godeliveryet" target="_blank" rel="noopener noreferrer">Bealu Derese</a>')+'</span>'}}
+ const ve=$('#ver');if(ve){if(typeof standalone=='function'&&standalone()){ve.innerHTML=''}else{ve.innerHTML=devCreditHtmlFn()}}
  if(S.menuOpen)renderDrawer();
  if(S.msg){const m=S.msg;S.msg='';setTimeout(()=>pop(m),0)}
 }
@@ -292,7 +305,7 @@ function renderDrawer(animate){
  const host=document.getElementById('drawerHost');if(!host)return;
  const u=S.user,r=u?u.role:'',lt=S.theme==='light',am=S.lang==='am',botHref=tgBotHref();
  const sub=u?(r=='ADMIN'?'Admin Console':r=='MERCHANT'?'Shop Owner':r=='DRIVER'?'Delivery Partner':(S.city?S.city.name:'Durame')):(S.gate=='observe'?'Observe Mode':S.gate=='guest'?'Guest Mode':'Durame, Ethiopia');
- const title=u?u.name:(S.city?S.city.brand:'GO DELIVERY');
+ const title=u?u.name:brandNow();
  let nav='';
  if(S.gate=='ok'&&r=='ADMIN'){
   const t=S.atab||'over',ni=(S.inq&&S.inq.openCount)||0;
@@ -352,6 +365,7 @@ function renderDrawer(animate){
   <div class="dr-sec">${esc(L('Theme'))} & ${esc(L('Language'))}</div>
   <div class="seg" style="margin:6px 0"><button type="button" class="ibtn ${!lt?'on':''}" onclick="setTheme('dark')">${ico('moon',15)} ${L('Dark')}</button><button type="button" class="ibtn ${lt?'on':''}" onclick="setTheme('light')">${ico('sun',15)} ${L('Light')}</button></div>
   <div class="seg" style="margin:6px 0"><button type="button" class="${!am?'on':''}" onclick="setLang('en')">English</button><button type="button" class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div>
+  <div class="browser-only" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);text-align:center">${devCreditHtmlFn()}</div>
   ${u?`<div style="margin-top:auto;padding-top:14px"><button type="button" class="alt" style="width:100%" onclick="menuAct(()=>logout())">${esc(L('Log out'))}</button></div>`:''}
  </aside></div>`;
  host.innerHTML=html;
@@ -367,7 +381,7 @@ function gate(){
  if(g=='admsetup'){const sh=`<label class="mut"><input type="checkbox" onchange="var a=$('#adm_pw1'),b=$('#adm_pw2'),t=this.checked?'text':'password';if(a)a.type=t;if(b)b.type=t"> ${L('Show password')}</label>`;
   return w(`<h3 style="margin-top:0">${L('Set Admin Password')}</h3><p class="mut">${L('First-time setup for admin login')} <b class="mono">${esc((S.adminStatus&&S.adminStatus.phone)||'0974550540')}</b></p><input id="adm_pw1" type="password" autocomplete="new-password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><input id="adm_pw2" type="password" autocomplete="new-password" aria-label="${L('Confirm password')}" placeholder="${L('Confirm password')}">${sh}<button onclick="adminSetupGo()" ${S.busy?'disabled':''}>${L('Save password & log in')}</button><p class="mut"><a href="#" onclick="S.gate='auth';S.auth='login';S.msg='';draw();return false">${L('Back')}</a></p>${themeToggleRow()}`)}
  if(g=='mreg')return w(`<h3>${L('Register your restaurant')}</h3><p class="mut">${L('We check every new restaurant before it goes live.')}</p><input id="mo" type="text" aria-label="${L('Your name')}" placeholder="${L('Your name')}"><input id="mp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Your phone (this is your login)')}"><input id="mw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}"><input id="ms" type="text" aria-label="${L('Shop name')}" placeholder="${L('Restaurant or shop name')}"><select id="mv" aria-label="${L('Type')}" style="width:100%;margin:4px 0"><option value="Food">${L('Food')}</option><option value="Grocery">${L('Grocery')}</option><option value="Construction Material">${L('Construction Material')}</option><option value="Local Retail">${L('Local Retail')}</option></select><input id="ma" type="text" aria-label="${L('Address')}" placeholder="${L('Address or landmark')}"><button class="alt" onclick="getLoc()">${L('Use my current location (stand at the shop)')}</button><input id="ml" type="text" aria-label="${L('Latitude')}" placeholder="${L('Latitude')}"><input id="mn" type="text" aria-label="${L('Longitude')}" placeholder="${L('Longitude')}"><button onclick="regShop()">${L('Register')}</button><button class="alt" onclick="S.gate='auth';draw()">${L('Back')}</button>`);
- if(g=='auth'){const lg=S.auth!='signup',pf=esc(S.prefill||''),brnd=esc((S.city&&S.city.brand)||'DURAMEGO'),admNeed=!!(S.adminStatus&&S.adminStatus.needsSetup),admPh=esc((S.adminStatus&&S.adminStatus.phone)||'0974550540'),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`;
+ if(g=='auth'){const lg=S.auth!='signup',pf=esc(S.prefill||''),brnd=esc(brandNow()),admNeed=!!(S.adminStatus&&S.adminStatus.needsSetup),admPh=esc((S.adminStatus&&S.adminStatus.phone)||'0974550540'),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`;
   return w(`<h3 style="margin-top:0">${lg?L('Welcome back'):L('Join')+' '+brnd}</h3><div class="seg"><button class="${lg?'on':''}" onclick="setAuth('login')">${L('Log in')}</button><button class="${lg?'':'on'}" onclick="setAuth('signup')">${L('Sign up')}</button></div>`
   +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button onclick="auth('login')">${L('Log in')}</button><p class="mut"><a href="#" onclick="startReset();return false">${L('Forgot password?')}</a></p><p class="mut">${L('New here?')} <a href="#" onclick="setAuth('signup');return false">${L('Create an account')}</a></p>${admNeed?`<p class="mut" style="margin-top:8px"><a href="#" onclick="S.gate='admsetup';S.msg='';draw();return false">${L('Admin')} (${admPh})? ${L('Set admin password')}</a></p>`:''}`
   :`<input id="an" type="text" aria-label="${L('Full name')}" placeholder="${L('Full name')}" autocomplete="name"><input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}">${sh}<button onclick="signupGo()">${L('Create account')}</button><p class="mut">${L('Already have an account?')} <a href="#" onclick="setAuth('login');return false">${L('Log in')}</a></p>`)
@@ -375,14 +389,14 @@ function gate(){
  return w(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${themeToggleRow()}`)}
 
 async function startObserve(city,distKm,radKm){
- S.city=city||{id:1,name:'Durame',brand:'DURAMEGO'};S.observe=true;S.observeKm=distKm||null;S.orderRadiusKm=radKm||10;
+ S.city=city||{id:1,name:'Durame',brand:'GO DELIVERY'};S.observe=true;S.observeKm=distKm||null;S.orderRadiusKm=radKm||10;
  S.gate='observe';S.tab='home';S.mer=null;S.cart=[];S.cartM=null;S.cartOpen=false;S.qs={};S.loading=true;draw();scrollTo(0,0);
  try{S.merchants=await api('/merchants?cityId='+S.city.id)}catch(e){note(errTxt(e))}
  S.loading=false;draw();
 }
 async function observeDurame(){
  try{const r=await api('/cities/resolve?lat=7.236&lon=37.902');if(r.city)return startObserve(r.city,S.observeKm||null,r.orderRadiusKm||10)}catch(e){}
- return startObserve({id:1,name:'Durame',brand:'DURAMEGO'},null,10);
+ return startObserve({id:1,name:'Durame',brand:'GO DELIVERY'},null,10);
 }
 function resolved(r){if(r.status=='LIVE'){S.city=r.city;S.observe=false;S.gate='auth';loadCfg()}else if(r.status=='OBSERVE'){startObserve(r.city,r.distanceKm,r.orderRadiusKm)}else if(r.status=='COMING_SOON'){S.cityName=r.city.name;S.city=null;S.observe=false;S.gate='soon'}else{S.observe=false;S.gate='na'}say('')}
 function getPos(){return new Promise((res,rej)=>{const g=navigator.geolocation;g.getCurrentPosition(res,e=>{if(e.code==1)return rej(e);g.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:15000,maximumAge:0})},{enableHighAccuracy:false,timeout:7000,maximumAge:600000})})}
@@ -457,11 +471,11 @@ function ico(k,sz,cls,fill){const p=SVG_P[k]||SVG_P.utensils,s=sz||18;return `<s
 const IC={pin:ico('pin',16,'si'),trash:ico('trash',16,'si m0'),search:ico('search',16,'si'),chev:ico('chev',15,'si chev')};
 let es=null,tm=0;
 function setAuth(k){S.auth=k;S.msg='';draw()}
-async function auth(kind){if(S.busy)return;S.busy=true;try{if(!S.city)S.city={id:1,name:'Durame',brand:'DURAMEGO'};const b={phone:ph($('#ap').value),password:$('#aw').value};if(kind=='signup')b.name=$('#an').value.trim();
+async function auth(kind){if(S.busy)return;S.busy=true;try{if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};const b={phone:ph($('#ap').value),password:$('#aw').value};if(kind=='signup')b.name=$('#an').value.trim();
  const r=await api('/auth/'+kind,{m:'POST',b});S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}
  catch(e){if(kind=='login'&&e.message=='ADMIN_SETUP_REQUIRED'){S.gate='admsetup';S.msg='';draw();toast(L('Set your admin password first.'))}else if(kind=='signup'&&e.message=='PHONE_TAKEN'){S.prefill=$('#ap').value;S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}else note(errTxt(e))}finally{S.busy=false}}
 function live(){}
-function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;for(const k in _ordSt)delete _ordSt[k];for(const k in _ordCel)delete _ordCel[k];try{localStorage.removeItem('dmLoc')}catch{}Object.assign(S,{tok:null,user:null,gate:'loc',city:null,merchants:[],qs:{},cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:''});save();draw()}
+function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;for(const k in _ordSt)delete _ordSt[k];for(const k in _ordCel)delete _ordCel[k];try{localStorage.removeItem('dmLoc')}catch{}Object.assign(S,{tok:null,user:null,gate:'loc',city:null,pos:null,observe:false,landEstGps:null,merchants:[],qs:{},cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:''});save();draw()}
 async function load(){if(S.user&&S.user.role=='DRIVER')return loadDriver();if(S.user&&S.user.role=='MERCHANT')return loadMerchant();S.loading=true;try{S.merchants=await api('/merchants?cityId='+S.city.id);S.orders=await api('/orders/mine');S.sum=await api('/orders/summary');S.tgBot=await api('/telegram/bot').catch(()=>null);S.tgMe=await api('/telegram/me').catch(()=>null);await loadAddrs();await loadQuotes();
  if(S.user.role=='ADMIN'){S.adm=await api('/admin/orders');S.drv=await api('/admin/drivers');S.mers=await api('/admin/merchants');S.zones=await api('/admin/zones');S.stats=await api('/admin/stats');S.appr=await api('/admin/menu-approvals');S.set=await api('/admin/settings');S.tgAdm=await api('/admin/telegram').catch(()=>null);S.inq=await api('/admin/inquiries').catch(()=>null);S.apkInfo=await api('/app/download-info').catch(()=>null)}S.loading=false;if(!editing())draw()}catch(e){S.loading=false;fail(e)}}
 function main(){if(S.user.role=='DRIVER')return driverView();if(S.user.role=='MERCHANT')return merchantView();if(S.user.role=='ADMIN')return admin();return custMain()}
@@ -529,7 +543,7 @@ function phoneOrderDlg(){
  PO={qty:{}};closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" aria-labelledby="pot" style="max-width:520px;max-height:90vh;overflow:auto">
   <div class="row"><h3 id="pot">📞 Record Phone Call Order</h3><button type="button" class="alt" style="padding:4px 10px" onclick="closeDlg()">✕</button></div>
-  <div class="mut">Log an incoming customer call straight into DurameGO orders & rider dispatch.</div>
+  <div class="mut">Log an incoming customer call straight into GO DELIVERY orders &amp; rider dispatch.</div>
   <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
    <label>Customer name<input id="pon" type="text" placeholder="Full name"></label>
    <label>Customer phone<input id="pop" type="tel" inputmode="numeric" placeholder="09XXXXXXXX"></label>
@@ -726,7 +740,7 @@ const mAdd=()=>act(async()=>{const n=$('#nn').value.trim(),p=Math.round(+$('#np'
 function getLoc(){if(!navigator.geolocation)return note('This phone cannot share location. Type the numbers instead.');navigator.geolocation.getCurrentPosition(p=>{$('#ml').value=p.coords.latitude.toFixed(6);$('#mn').value=p.coords.longitude.toFixed(6);note('Location added.')},()=>note('Location was blocked. Type the numbers from Google Maps instead.'),{enableHighAccuracy:true,timeout:15000})}
 async function regShop(){if(S.busy)return;const v=id=>$(id).value.trim(),lat=Number(v('#ml').replace(',','.')),lon=Number(v('#mn').replace(',','.'));
  if(!v('#ml')||!v('#mn')||isNaN(lat)||isNaN(lon))return note('Please add the shop location with the button, or type latitude and longitude.');
- if(!S.city)S.city={id:1,name:'Durame',brand:'DURAMEGO'};
+ if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
  S.busy=true;try{const r=await api('/merchant/register',{m:'POST',b:{cityId:S.city.id,ownerName:v('#mo'),phone:ph($('#mp').value),password:$('#mw').value,shopName:v('#ms'),vertical:$('#mv').value,address:v('#ma'),lat,lon}});
   S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false}}
 function viewShopMenu(id){
@@ -840,7 +854,7 @@ async function adminSetupGo(){
  if(p1!==p2)return note(L('Passwords do not match.'));
  S.busy=true;draw();
  try{
-  if(!S.city)S.city={id:1,name:'Durame',brand:'DURAMEGO'};
+  if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
   const r=await api('/auth/admin-setup',{m:'POST',b:{password:p1}});
   S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';S.adminStatus=Object.assign({},S.adminStatus,{needsSetup:false});
   try{localStorage.setItem('dmKnown','1')}catch{}
@@ -867,7 +881,7 @@ const saveSet=()=>act(async()=>{const b={feeBase:Number($('#fb').value),feeBaseK
  if(b.feeBase<25)throw new Error('Starting delivery fee in Durame must be at least 25 birr.');
  const r=await api('/admin/settings',{m:'PATCH',b});return `Saved: ${r.feeBase} birr base, first ${r.feeBaseKm} km, then ${r.feePerKm} birr per extra km`});
 function tgPanel(){const a=S.tgAdm||{configured:false,botUsername:null,botTokenSet:false,webhookSecretSet:false,transportMode:'off',webhookUrl:null,lastError:null,linkedCount:0,links:[],commands:[]};const botHref=a.botUsername?`https://t.me/${a.botUsername}?start=order`:'';const modeLbl=a.transportMode=='polling'?'Live Polling (Auto)':a.transportMode=='webhook'?'Webhook':'Offline';
- return `<div class="row" style="margin:6px 0 10px"><div><h2 style="margin:0">Telegram Bot &amp; OTP</h2><div class="mut">Telegram handles phone OTP codes for signup &amp; password resets, plus direct ordering into DurameGO.</div></div>${botHref?`<button type="button" style="background:var(--g);color:#fff;border:0" onclick="openTgSheet('${esc(botHref)}')">${ico('send',15,'si')}Open @${esc(a.botUsername)}</button>`:''}</div>`
+ return `<div class="row" style="margin:6px 0 10px"><div><h2 style="margin:0">Telegram Bot &amp; OTP</h2><div class="mut">Telegram handles phone OTP codes for signup &amp; password resets, plus direct ordering into GO DELIVERY.</div></div>${botHref?`<button type="button" style="background:var(--g);color:#fff;border:0" onclick="openTgSheet('${esc(botHref)}')">${ico('send',15,'si')}Open @${esc(a.botUsername)}</button>`:''}</div>`
  +`<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">Bot status</div><div class="adm-stat-v">${a.configured?'Connected':'Needs env setup'}</div><div class="adm-stat-s">${a.botUsername?'@'+esc(a.botUsername):'Set TELEGRAM_BOT_USERNAME'}</div></div><div class="adm-stat"><div class="adm-stat-k">Connection mode</div><div class="adm-stat-v">${esc(modeLbl)}</div><div class="adm-stat-s">${a.transportMode=='polling'?'No webhook URL needed':a.webhookUrl?esc(a.webhookUrl):'Waiting for bot token'}</div></div><div class="adm-stat"><div class="adm-stat-k">Telegram OTP</div><div class="adm-stat-v">${a.configured?'Active':'Off'}</div><div class="adm-stat-s">${a.configured?'Codes sent via @'+esc(a.botUsername):'Set TELEGRAM_BOT_TOKEN & USERNAME'}</div></div><div class="adm-stat"><div class="adm-stat-k">Linked users</div><div class="adm-stat-v">${a.linkedCount||0}</div><div class="adm-stat-s">Telegram accounts</div></div></div>`
  +(a.lastError?`<div class="card" style="border-color:var(--bad);color:var(--bad)"><b>Telegram notice:</b> ${esc(a.lastError)}${a.transportMode=='webhook'?' — Press "Enable Automatic Live Mode" below so the bot receives orders directly without a webhook URL.':''}</div>`:'')
  +`<div class="card"><b>Zero-App Telegram Ordering (Automatic)</b><div class="mut" style="margin:4px 0 10px">Customers do not need to open or sign up on the web app. They simply open <b>@${esc(a.botUsername||'YourBot')}</b> on Telegram, browse shops, share their Durame GPS (10+ km) & phone number, and confirm Cash on Delivery — the server creates their customer record, places the order in <b>Orders</b>, and notifies drivers automatically.</div><div class="row" style="justify-content:flex-start"><button type="button" onclick="saveTgPolling()" ${!a.botTokenSet||a.transportMode=='polling'?'disabled':''}>${a.transportMode=='polling'?'Automatic Live Mode Active':'Enable Automatic Live Mode (Polling)'}</button></div></div>`
@@ -969,7 +983,7 @@ Object.assign(AM,{
 function needPos(){return new Promise(res=>{if(!navigator.geolocation){note(L('Location was blocked.'));return res(false)}
  getPos().then(async p=>{S.pos={lat:p.coords.latitude,lon:p.coords.longitude};
   try{const r=await api(`/cities/resolve?lat=${S.pos.lat}&lon=${S.pos.lon}`);if(r.status=='LIVE'){S.city=r.city;S.loc={lat:S.pos.lat,lon:S.pos.lon,label:'Current location'};note('');res(true)}else{resolved(r);res(false)}}catch(e){note(errTxt(e));res(false)}}).catch(()=>{note(L('Location was blocked.'));res(false)})})}
-async function openAuthScreen(mode){try{const r=await api('/cities/resolve?lat=7.236&lon=37.902');S.city=(r&&r.city)||{id:1,name:'Durame',brand:'DURAMEGO'}}catch(e){S.city=S.city||{id:1,name:'Durame',brand:'DURAMEGO'}}S.auth=mode;S.gate='auth';S.msg='';draw();loadCfg()}
+async function openAuthScreen(mode){try{const r=await api('/cities/resolve?lat=7.236&lon=37.902');S.city=(r&&r.city)||{id:1,name:'Durame',brand:'GO DELIVERY'}}catch(e){S.city=S.city||{id:1,name:'Durame',brand:'GO DELIVERY'}}S.auth=mode;S.gate='auth';S.msg='';draw();loadCfg()}
 function goLogin(){return openAuthScreen('login')}
 function goSignup(){return openAuthScreen('signup')}
 S.addrs=[];S.pushOn=false;
@@ -1016,8 +1030,17 @@ function profileExtras(){
  +pushCardHtml();
 }
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function getSwReg(){
+ if(!('serviceWorker' in navigator))throw new Error('PUSH_FAILED');
+ let reg=await navigator.serviceWorker.getRegistration();
+ if(!reg)reg=await navigator.serviceWorker.register('sw.js');
+ return await Promise.race([
+  navigator.serviceWorker.ready,
+  new Promise((_,rej)=>setTimeout(()=>rej(new Error('PUSH_FAILED')),8000))
+ ]);
+}
 async function ensurePushSub(key){
- const reg=await navigator.serviceWorker.ready,appKey=b64u(key);
+ const reg=await getSwReg(),appKey=b64u(key);
  let sub=await reg.pushManager.getSubscription();
  if(sub&&sub.options&&sub.options.applicationServerKey){
   const cur=new Uint8Array(sub.options.applicationServerKey);
@@ -1025,16 +1048,17 @@ async function ensurePushSub(key){
  }
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
  const j=sub.toJSON();
+ if(!j||!j.endpoint||!j.keys)throw new Error('PUSH_FAILED');
  await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}});
  S.pushOn=true;
  return sub;
 }
 async function enablePush(){try{const k=await api('/push/key');if(!k.key)return toast(L('Notifications are not set up yet.'));const perm=await Notification.requestPermission();if(perm!='granted')return toast(L('Notifications are blocked in your phone settings.'));
  await ensurePushSub(k.key);toast(L('Notifications are on.'));draw()}catch(e){toast(errTxt(e))}}
-async function disablePush(){try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){await api('/push/unsubscribe',{m:'POST',b:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe()}S.pushOn=false;draw()}catch(e){}}
-async function testPush(){try{await api('/push/test',{m:'POST'});toast(L('Test notification sent.'));if('Notification' in window&&Notification.permission==='granted'){try{const r=await navigator.serviceWorker.ready;await r.showNotification('GO DELIVERY',{body:L('Notifications are on.'),icon:'icon-192.png',badge:'badge-96.png',tag:'go-test'})}catch{try{new Notification('GO DELIVERY',{body:L('Notifications are on.'),icon:'icon-192.png'})}catch{}}}}catch(e){toast(errTxt(e))}}
-async function syncPushLang(){try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub&&S.tok){const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}})}}catch(e){}}
-if('serviceWorker' in navigator&&'PushManager' in window)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{S.pushOn=!!s;if(S.gate=='ok')draw()}).catch(()=>{});
+async function disablePush(){try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/push/unsubscribe',{m:'POST',b:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe()}S.pushOn=false;draw()}catch(e){}}
+async function testPush(){try{if(!('Notification' in window))return toast(L('Notifications are not set up yet.'));if(Notification.permission==='default'){const perm=await Notification.requestPermission();if(perm!=='granted')return toast(L('Notifications are blocked in your phone settings.'))}if(Notification.permission==='denied')return toast(L('Notifications are blocked in your phone settings.'));const k=await api('/push/key');if(k&&k.key&&S.tok)await ensurePushSub(k.key);const res=await api('/push/test',{m:'POST'});if(res&&res.sent>0){toast(L('Test notification sent.'));return}toast(L('Local notification preview shown (device push pending).'));try{const r=await getSwReg();await r.showNotification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png',badge:'./badge-96.png',tag:'go-test'})}catch{try{new Notification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png'})}catch{}}}catch(e){toast(errTxt(e))}}
+async function syncPushLang(){try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub&&S.tok){const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}})}}catch(e){}}
+if('serviceWorker' in navigator&&'PushManager' in window){Promise.all([getSwReg(),fetch(API+'/push/key').then(r=>r.ok?r.json():null).catch(()=>null)]).then(async([r,k])=>{const s=await r.pushManager.getSubscription();if(s&&k&&k.key&&S.tok&&Notification.permission==='granted'){await ensurePushSub(k.key).catch(()=>{S.pushOn=false})}else{S.pushOn=!!s&&Notification.permission==='granted'}if(S.gate=='ok')draw()}).catch(()=>{})}
 function promptOrderAuth(){
  closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true"><h3 style="margin:0">${esc(L('Sign in or create an account to order'))}</h3><p class="mut" style="margin:8px 0 12px">${esc(L('You can browse freely, and create an account anytime. Share your Durame location when you are ready to order.'))}</p><div style="display:grid;gap:8px"><button type="button" id="poa_su">${esc(L('Create account'))}</button><button type="button" class="alt" id="poa_li">${esc(L('Log in'))}</button><button type="button" class="alt" onclick="closeDlg()">${esc(L('Not now'))}</button></div></div>`;
@@ -1081,7 +1105,7 @@ async function signupGo(){if(S.busy)return;const name=$('#an').value.trim(),phon
  S.busy=true;try{const r=await api('/auth/otp/request',{m:'POST',b:{phone,purpose:'signup'}});S.otp={name,phone,password,requestId:r.requestId,sent:r.sent,linkUrl:r.linkUrl,channel:r.channel};S.gate='otp';S.msg='';draw()}
  catch(e){if(e.message=='PHONE_TAKEN'){S.prefill=phone;S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}else note(errTxt(e))}finally{S.busy=false}}
 async function verifySignup(){if(S.busy)return;const code=($('#oc').value||'').trim();if(!/^\d{6}$/.test(code))return note(errTxt({message:'BAD_CODE'}));S.busy=true;
- try{if(!S.city)S.city={id:1,name:'Durame',brand:'DURAMEGO'};const o=S.otp,r=await api('/auth/signup',{m:'POST',b:{name:o.name,phone:o.phone,password:o.password,code,requestId:o.requestId}});S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';S.otp=null;try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false}}
+ try{if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};const o=S.otp,r=await api('/auth/signup',{m:'POST',b:{name:o.name,phone:o.phone,password:o.password,code,requestId:o.requestId}});S.tok=r.token;S.user=r.user;S.gate='ok';S.msg='';S.otp=null;try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false}}
 async function resendCode(){try{await api('/auth/otp/resend',{m:'POST',b:{requestId:(S.gate=='reset'?S.rs:S.otp).requestId}});toast(L('Code sent again.'))}catch(e){note(errTxt(e))}}
 async function startReset(){if(!S.cfgLoaded)await loadCfg();if(!S.cfgLoaded)return note(errTxt({message:'NO_BACKEND'}));if(!S.cfg||!S.cfg.otp)return note(L('Phone codes are not turned on yet. Please contact support to reset your password.'));S.rs={step:'phone'};S.gate='reset';S.msg='';draw()}
 async function resetReq(){if(S.busy)return;const phone=ph($('#rp').value);if(phone.length<9)return note(errTxt({message:'INVALID'}));S.busy=true;
@@ -1092,14 +1116,14 @@ try{S.loc=JSON.parse(localStorage.getItem('dmLoc')||'null')}catch{S.loc=null}
 function custMain(){if(!['home','search','orders','me'].includes(S.tab))S.tab='home';if(S.cartOpen&&(S.cartM==null||!S.cart.length))S.cartOpen=false;
  if(S.pickOpen)return pickPage();if(S.addrOpen)return addrPage();if(S.cartOpen)return cartPage();
  const page=S.mer!=null?shopPage():S.tab=='search'?searchPage():S.tab=='orders'?ordersPage():S.tab=='me'?profilePage():homePage();
- return page+cartBar()+navBar()+'<div style="height:96px"></div>'}
+ return page+cartBar()+navBar()+'<div style="height:16px"></div>'}
 function observeBanner(){const rad=S.orderRadiusKm||10;
  return `<div class="card" style="background:var(--tint-bg,rgba(37,137,255,.12));margin-bottom:12px"><div class="row" style="align-items:flex-start"><div><b>${ico('compass',15,'si')}${L('Observe only')} · ${esc(S.city?S.city.name:'Durame')}</b><div class="mut" style="margin-top:3px">${L('You are viewing the app from outside Durame’s')} ${rad} ${L('km')} ${L('delivery zone. Browsing is open across Ethiopia, and ordering is available within')} ${rad} ${L('km')} ${L('of Durame only.')}</div></div><div class="row" style="gap:6px">${tgBtnHtml('btn alt ibtn','padding:5px 10px;font-size:12px;border-radius:10px',L('Telegram Bot'))}<button class="alt" style="padding:5px 10px;font-size:12px" onclick="S.observe=false;S.gate='loc';draw()">${L('Back')}</button><button class="alt" style="padding:5px 10px;font-size:12px" onclick="S.observe=false;goLogin()">${L('Log in')}</button><button style="padding:5px 10px;font-size:12px" onclick="S.observe=false;goSignup()">${L('Create account')}</button></div></div></div>`}
 function observeMain(){if(!['home','search'].includes(S.tab))S.tab='home';
  const page=S.mer!=null?shopPage():S.tab=='search'?searchPage():homePage();
  const tabs=[['home','home','Home'],['search','search','Search']];
  const nav=`<nav class="nav" aria-label="Main">${tabs.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}</button>`).join('')}<button onclick="S.observe=false;S.gate='gpick';draw()"><span class="i">${ico('pin',21)}</span>${L('Change city')}</button></nav>`;
- return (S.mer==null?observeBanner():'')+page+nav+'<div style="height:96px"></div>'}
+ return (S.mer==null?observeBanner():'')+page+nav+'<div style="height:16px"></div>'}
 function navBar(){const live=S.orders.some(o=>OPEN.includes(o.status));return `<nav class="nav" aria-label="Main">${TABS.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}${t[0]=='orders'&&live?'<span class="dot"></span>':''}</button>`).join('')}</nav>`}
 function rcard(m,h){const authed=!!S.tok,obs=S.gate=='observe'||!authed,q=obs?null:(S.qs||{})[m.id],img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);return `<div class="rc ${h?'h':''}" tabindex="0" onclick="openShop(${m.id})" onkeydown="if(event.key=='Enter')openShop(${m.id})"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${img}" alt="${esc(m.name)}" decoding="sync" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span class="tag">${L('Open now')}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${q?' · '+q.distanceKm.toFixed(1)+' '+L('km'):m.address?' · '+esc(m.address):''}</div><div class="rc-meta">${q?`<span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span>`:authed?`<span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span>`:`<span>${ico('pin',14)} ${maxKm} ${L('km')}</span><span aria-hidden="true">·</span><span>${L('Log in for prices')}</span>`}${q&&!q.inZone?`<span aria-hidden="true">·</span><span style="color:var(--bad)">${L('Too far')}</span>`:''}</div></div></div>`}
 function homePage(){const authed=!!S.tok,obs=S.gate=='observe'||!authed,nm=S.user&&S.user.name?S.user.name.split(' ')[0]:'',qs=S.qs||{},ms=S.merchants.filter(m=>!S.cat||S.cat=='All'||m.vertical==S.cat),
@@ -1209,7 +1233,7 @@ function tgProfileCard(){const tm=S.tgMe||{linked:false,botUrl:null};
  return `<div class="card" style="text-align:left"><div class="row"><b>${ico('send',15,'si')}${L('Telegram Bot')}</b><span class="pill ${tm.linked?'':'w'}">${tm.linked?L('Linked'):L('Not linked')}</span></div><p class="mut" style="margin:4px 0 8px">${L('Open our actual Telegram bot to browse, share location, order directly, and get live status updates.')}</p><div class="row" style="justify-content:flex-start;gap:8px">${tgBtnHtml('btn','background:#229ED9;color:#fff;border:0',S.tgLinkUrl?L('Open Telegram to Link'):L('Open Telegram Bot'),S.tgLinkUrl||undefined)}<button class="alt" onclick="toggleTgLink()">${tm.linked?L('Unlink'):L('Link Telegram')}</button></div></div>`}
 async function toggleTgLink(){try{if(S.tgMe&&S.tgMe.linked){await api('/telegram/me',{m:'DELETE'});S.tgLinkUrl=null;toast(L('Telegram unlinked'))}else{const r=await api('/telegram/link',{m:'POST'});S.tgLinkUrl=r.linkUrl||null;toast(L('Tap "Open Telegram to Link" to finish linking in Telegram'))}S.tgMe=await api('/telegram/me').catch(()=>null);draw()}catch(e){e.message=='TELEGRAM_NOT_CONFIGURED'?tgMissing():fail(e)}}
 function profilePage(){const t=S.sum||{spent:0,count:0},am=S.lang=='am';
- return `<div class="view" style="text-align:center"><div class="avatar">${esc((S.user.name||'?')[0].toUpperCase())}</div><h2 style="margin:0">${esc(S.user.name)}</h2><div class="mut">${esc(S.city?S.city.brand:'')} · ${L('customer')}</div>
+ return `<div class="view" style="text-align:center"><div class="avatar">${esc((S.user.name||'?')[0].toUpperCase())}</div><h2 style="margin:0">${esc(S.user.name)}</h2><div class="mut">${esc(brandNow())} · ${L('customer')}</div>
  <div class="adm-stat-grid" style="margin-top:16px;text-align:left"><div class="adm-stat"><div class="adm-stat-k">${L('Total spent')}</div><div class="adm-stat-v">${br(t.spent)}</div></div><div class="adm-stat"><div class="adm-stat-k">${L('Orders')}</div><div class="adm-stat-v">${t.count}</div></div></div>
  <div class="card" style="text-align:left"><b>${L('Payment')}</b><p class="mut" style="margin:4px 0 0">${L('Cash on delivery today. Telebirr and CBE Birr are coming soon.')}</p></div>
  ${tgProfileCard()}${profileExtras()}${themeCardHtml()}<div class="card" style="text-align:left"><b>${L('Language')}</b><div class="seg"><button class="${am?'':'on'}" onclick="setLang('en')">English</button><button class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div></div>
@@ -1236,8 +1260,8 @@ function renderApkDlgBody(info){
  }
  if(!has){
   return `<div class="card" style="margin:10px 0;border-color:rgba(245,130,32,.36)">
-   <b>${esc(L('APK package is being prepared'))}</b>
-   <p class="mut" style="margin:6px 0 0">${esc(L('The latest GO DELIVERY Android .apk file is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android package is updated.'))}</p>
+   <b>${esc(L('Android app is being prepared'))}</b>
+   <p class="mut" style="margin:6px 0 0">${esc(L('The latest GO DELIVERY Android app is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android app is updated.'))}</p>
   </div>
   <div style="display:grid;gap:8px">
    ${botHref?`<button type="button" style="background:#229ED9" onclick="openTgSheet('${esc(botHref)}')">${ico('send',15,'si')}${esc(L('Open Telegram Bot'))}</button>`:''}
@@ -1246,19 +1270,19 @@ function renderApkDlgBody(info){
  }
  return `<div class="card" style="margin:10px 0;border:1px solid rgba(245,130,32,.38);background:var(--tint-bg)">
   <div class="row" style="margin-bottom:4px">
-   <b>${esc(info.filename||'GO-DELIVERY-Durame.apk')}</b>
+   <b>${esc(brandNow()+' Android App')}</b>
    <span class="pill" style="background:rgba(245,130,32,.16);color:#F58220">${esc('v'+(info.version||'1.0'))}${sz?' · '+esc(sz):''}</span>
   </div>
-  <div class="mut">${esc(L('Official Android installation package (.apk) — standalone app experience, not a browser shortcut.'))}</div>
+  <div class="mut">${esc(L('Official GO DELIVERY Android app for fast ordering and live tracking.'))}</div>
  </div>
- <a class="btn" style="width:100%;min-height:46px;font-size:15px;border:0;color:#fff;background:linear-gradient(135deg,#F58220,#DE6D0B);box-shadow:0 8px 22px rgba(245,130,32,.28)" href="${esc(info.downloadUrl||'/download/go-delivery.apk')}" download="${esc(info.filename||'GO-DELIVERY-Durame.apk')}" onclick="toast('${esc(L('Downloading Android app (.apk)…'))}')">
-  ${ico('download',18,'si')}<span>${esc(L('Download App (.apk)'))}</span>
+ <a class="btn" style="width:100%;min-height:46px;font-size:15px;border:0;color:#fff;background:linear-gradient(135deg,#F58220,#DE6D0B);box-shadow:0 8px 22px rgba(245,130,32,.28)" href="${esc(info.downloadUrl||'/download/go-delivery.apk')}" download="${esc(info.filename||'GO-DELIVERY-Durame.apk')}" onclick="toast('${esc(L('Downloading Android app…'))}')">
+  ${ico('download',18,'si')}<span>${esc(L('Download App'))}</span>
  </a>
  <div class="card" style="margin:12px 0 0;background:var(--surf)">
   <b style="font-size:13px">${esc(L('How to install on Android'))}</b>
   <ol class="mut" style="margin:6px 0 0;padding-left:18px;line-height:1.55">
-   <li>${esc(L('Tap "Download App (.apk)" above to save the Android installer file.'))}</li>
-   <li>${esc(L('Open the downloaded .apk from your notification bar or Downloads folder.'))}</li>
+   <li>${esc(L('Tap "Download App" above to save the Android installer file.'))}</li>
+   <li>${esc(L('Open the downloaded file from your notification bar or Downloads folder.'))}</li>
    <li>${esc(L('If Android prompts once, allow installs from your browser, then tap Install.'))}</li>
   </ol>
  </div>`;
@@ -1270,7 +1294,7 @@ async function openApkDownloadDlg(){
   <div class="row" style="margin-bottom:4px">
    <div style="display:flex;align-items:center;gap:10px">
     <img src="icon-192.png" alt="" width="38" height="38" style="border-radius:10px;border:1.5px solid rgba(245,130,32,.4)">
-    <div><span class="pill" style="background:rgba(245,130,32,.14);color:#F58220;font-size:11px;margin-bottom:2px">Android .apk</span><h3 id="apkt" style="margin:0">${esc(L('Download Android App'))}</h3></div>
+    <div><span class="pill" style="background:rgba(245,130,32,.14);color:#F58220;font-size:11px;margin-bottom:2px">${esc(L('Android App'))}</span><h3 id="apkt" style="margin:0">${esc(L('Download Android App'))}</h3></div>
    </div>
    <button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">✕</button>
   </div>
@@ -1300,6 +1324,6 @@ try{S.auth=localStorage.getItem('dmKnown')?'login':'signup'}catch{S.auth='signup
 try{S.lang=localStorage.getItem('dmLang')||((navigator.language||'').startsWith('am')?'am':'en')}catch{S.lang='en'}
 try{applyTheme(localStorage.getItem('dmTheme')==='light'?'light':'dark')}catch{applyTheme('dark')}
 document.documentElement.lang=S.lang=='am'?'am':'en';
-Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያ አውርድ (.apk)','Get App':'መተግበሪያ','Install':'አውርድ','Download Android App':'የአንድሮይድ መተግበሪያ ያውርዱ','Download App (.apk)':'መተግበሪያውን ያውርዱ (.apk)','Checking Android app package…':'የአንድሮይድ ፋይል በመፈተሽ ላይ…','Downloading Android app (.apk)…':'መተግበሪያው (.apk) እየወረደ ነው…','APK package is being prepared':'የአንድሮይድ መተግበሪያ እየተዘጋጀ ነው','The latest GO DELIVERY Android .apk file is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android package is updated.':'የአንድሮይድ .apk ፋይል ገና አልተጫነም። እስከዚያው በድረ-ገጹ ወይም በቴሌግራም ቦታችን ማዘዝ ይችላሉ።','Official Android installation package (.apk) — standalone app experience, not a browser shortcut.':'ትክክለኛ የአንድሮይድ መተግበሪያ (.apk) — ራሱን የቻለ መተግበሪያ።','How to install on Android':'በአንድሮይድ ስልክ ላይ እንዴት ይጫናል','Tap "Download App (.apk)" above to save the Android installer file.':'ከላይ «መተግበሪያውን ያውርዱ (.apk)» የሚለውን ይንኩ።','Open the downloaded .apk from your notification bar or Downloads folder.':'የወረደውን .apk ፋይል ከማሳወቂያ ወይም Downloads ይክፈቱ።','If Android prompts once, allow installs from your browser, then tap Install.':'ስልክዎ ከጠየቀ ፈቃድ ሰጥተው Install የሚለውን ይንኩ።','Close':'ዝጋ','Refresh app':'መተግበሪያውን አድስ','Open Telegram App':'ቴሌግራም ክፈት','Open in Browser (t.me)':'በብራውዘር ክፈት (t.me)','Clear':'ባዶ አድርግ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ አሳይ','is coming soon.':'በቅርቡ ይጀምራል።','We launch in Durame first.':'መጀመሪያ በዱራሜ ጀምረናል።','Asking rider':'አድራሽ እየተጠየቀ ነው','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'መመልከቻ ብቻ','View only':'ለማየት ብቻ','Observe Durame':'የዱራሜ ሱቆችን ይዩ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ትዕዛዝ የሚቀበለው ከዱራሜ በ10 ኪ.ሜ ክልል ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያሉ ሁሉ መመልከት ይችላሉ፤ ለማዘዝ ግን ከዱራሜ 10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ሱቆችን ለማየት፣ ቦታዎን ለመላክ እና በቀጥታ ለማዘዝ የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.':'TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN በሰርቨሩ ላይ ያስገቡ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይንኩ','Open Telegram':'ቴሌግራም ክፈት','Choose how to open':'እንዴት መክፈት ይፈልጋሉ',' — tap Start (/start) in Telegram to browse & order.':' — ለማዘዝ በቴሌግራም Start (/start) ይንኩ።'});
+Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያ አውርድ','Get App':'መተግበሪያ','Install':'አውርድ','Download Android App':'የአንድሮይድ መተግበሪያ ያውርዱ','Download App':'መተግበሪያውን ያውርዱ','Checking Android app package…':'የአንድሮይድ መተግበሪያ በመፈተሽ ላይ…','Downloading Android app…':'መተግበሪያው እየወረደ ነው…','Android app is being prepared':'የአንድሮይድ መተግበሪያ እየተዘጋጀ ነው','The latest GO DELIVERY Android app is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android app is updated.':'የአንድሮይድ መተግበሪያው ገና አልተጫነም። እስከዚያው በድረ-ገጹ ወይም በቴሌግራም ቦታችን ማዘዝ ይችላሉ።','Official GO DELIVERY Android app for fast ordering and live tracking.':'ኦፊሴላዊ የGO DELIVERY አንድሮይድ መተግበሪያ።','How to install on Android':'በአንድሮይድ ስልክ ላይ እንዴት ይጫናል','Tap "Download App" above to save the Android installer file.':'ከላይ «መተግበሪያውን ያውርዱ» የሚለውን ይንኩ።','Open the downloaded file from your notification bar or Downloads folder.':'የወረደውን ፋይል ከማሳወቂያ ወይም Downloads ይክፈቱ።','If Android prompts once, allow installs from your browser, then tap Install.':'ስልክዎ ከጠየቀ ፈቃድ ሰጥተው Install የሚለውን ይንኩ።','Local notification preview shown (device push pending).':'ማሳወቂያ በስክሪኑ ላይ ታይቷል።','Close':'ዝጋ','Refresh app':'መተግበሪያውን አድስ','Open Telegram App':'ቴሌግራም ክፈት','Open in Browser (t.me)':'በብራውዘር ክፈት (t.me)','Clear':'ባዶ አድርግ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ አሳይ','is coming soon.':'በቅርቡ ይጀምራል።','We launch in Durame first.':'መጀመሪያ በዱራሜ ጀምረናል።','Asking rider':'አድራሽ እየተጠየቀ ነው','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'መመልከቻ ብቻ','View only':'ለማየት ብቻ','Observe Durame':'የዱራሜ ሱቆችን ይዩ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ትዕዛዝ የሚቀበለው ከዱራሜ በ10 ኪ.ሜ ክልል ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያሉ ሁሉ መመልከት ይችላሉ፤ ለማዘዝ ግን ከዱራሜ 10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ሱቆችን ለማየት፣ ቦታዎን ለመላክ እና በቀጥታ ለማዘዝ የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.':'TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN በሰርቨሩ ላይ ያስገቡ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይንኩ','Open Telegram':'ቴሌግራም ክፈት','Choose how to open':'እንዴት መክፈት ይፈልጋሉ',' — tap Start (/start) in Telegram to browse & order.':' — ለማዘዝ በቴሌግራም Start (/start) ይንኩ።'});
 (function boot(){loadCfg();api('/telegram/bot').then(r=>{S.tgBot=r;draw()}).catch(()=>{});try{const d=JSON.parse(localStorage.getItem('dm1')||'null');if(d&&d.tok&&d.city){Object.assign(S,{tok:d.tok,user:d.user,city:d.city,pos:d.pos,gate:'ok'});load()}}catch{}const go=new URLSearchParams(location.search).get('go');if(go==='orders'&&S.tok){S.tab='orders'}else if(go==='support'){setTimeout(()=>{const el=document.getElementById('dm-contact');if(el)el.scrollIntoView({behavior:'smooth'})},350)}draw();wake()})();
 </script><script src="guest.js"></script><script src="phase1.js"></script><script src="phase2.js"></script><script src="phase3.js"></script><script src="glass.js"></script><script src="landing.js"></script></body></html>

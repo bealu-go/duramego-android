@@ -159,13 +159,21 @@ const me = (req: Request) => (req as any).auth as Auth
 /* ---------- real-time (SSE) ---------- */
 type Client = { res: Response; userId: number; role: Role }
 const clients = new Set<Client>()
-const envVapidPub = cleanEnv(process.env.VAPID_PUBLIC_KEY)
-const envVapidPriv = cleanEnv(process.env.VAPID_PRIVATE_KEY)
+const cleanVapid = (v?: string) => cleanEnv(v)?.replace(/\s+/g, '').replace(/=+$/, '')
+const envVapidPub = cleanVapid(process.env.VAPID_PUBLIC_KEY)
+const envVapidPriv = cleanVapid(process.env.VAPID_PRIVATE_KEY)
 const runtimeVapid = (!envVapidPub || !envVapidPriv) ? webpush.generateVAPIDKeys() : null
 const VAPID_PUB = envVapidPub || runtimeVapid!.publicKey
 const VAPID_PRIV = envVapidPriv || runtimeVapid!.privateKey
-const PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
-if (PUSH_ON) webpush.setVapidDetails(cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:admin@duramego.app', VAPID_PUB, VAPID_PRIV)
+let PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
+if (PUSH_ON) {
+  try {
+    webpush.setVapidDetails(cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:godelivery251@gmail.com', VAPID_PUB, VAPID_PRIV)
+  } catch (e: any) {
+    PUSH_ON = false
+    log('warn', 'vapid_invalid', { err: String(e?.message || e) })
+  }
+}
 const BOT_TOKEN = cleanToken(process.env.TELEGRAM_BOT_TOKEN)
 let BOT_NAME = cleanEnv(process.env.TELEGRAM_BOT_USERNAME)?.replace(/^@/, '') || undefined
 const OTP_DAILY_LIMIT = Number(process.env.OTP_DAILY_LIMIT || process.env.SMS_DAILY_LIMIT) || 200
@@ -208,15 +216,22 @@ const pushUser = async (
       } catch { /* never fail caller on Telegram push error */ }
     })()
   }
-  if (!PUSH_ON) return
+  if (!PUSH_ON) return { sent: 0, failed: 0 }
   const subs = await db.pushSub.findMany({ where: { userId } })
+  let sent = 0
+  let failed = 0
   await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: 'GO DELIVERY', body: s.lang === 'am' ? msg.am : msg.en }))
+      sent++
     } catch (e: any) {
-      if (e?.statusCode === 404 || e?.statusCode === 410) await db.pushSub.delete({ where: { id: s.id } }).catch(() => {})
+      failed++
+      const sc = Number(e?.statusCode || 0)
+      log('warn', 'webpush_failed', { userId, statusCode: sc, err: String(e?.message || e) })
+      if ([400, 401, 403, 404, 410].includes(sc)) await db.pushSub.delete({ where: { id: s.id } }).catch(() => {})
     }
   }))
+  return { sent, failed }
 }
 const notifyOrder = (type: string, order: { id: number; userId: number; deliveryNote?: string | null }, extra: object) => {
   const e = extra as { status?: string; reason?: string; by?: string }
@@ -1625,7 +1640,7 @@ const sendBotReply = async (chatId: string, reply: BotReply) => {
 }
 
 const BOT_COMMANDS = [
-  { command: 'start', description: 'Open DURAMEGO main menu' },
+  { command: 'start', description: 'Open GO DELIVERY main menu' },
   { command: 'menu', description: 'Browse Food, Grocery, Construction Material & Retail' },
   { command: 'construction', description: 'Browse motorbike-sized Construction Material' },
   { command: 'cart', description: 'View cart and place COD order' },
@@ -1992,8 +2007,8 @@ app.post('/push/unsubscribe', need(), wrap(async (req, res) => {
 }))
 app.post('/push/test', need(), wrap(async (req, res) => {
   const subs = await db.pushSub.findMany({ where: { userId: me(req).id } })
-  await pushUser(me(req).id, { en: 'Push notifications are active 🔔', am: 'የማሳወቂያ መልዕክቶች በትክክል እየሰሩ ናቸው 🔔' })
-  res.json({ ok: true, subscriptions: subs.length })
+  const r = await pushUser(me(req).id, { en: 'Push notifications are active 🔔', am: 'የማሳወቂያ መልዕክቶች በትክክል እየሰሩ ናቸው 🔔' })
+  res.json({ ok: PUSH_ON && r.sent > 0, pushOn: PUSH_ON, subscriptions: subs.length, sent: r.sent, failed: r.failed })
 }))
 
 /* ---------- money records (Phase 2): who earned what, who handed in cash, who was paid ---------- */
@@ -2257,6 +2272,11 @@ app.get('/health', wrap(async (_req, res) => {
 const assetsDir = path.resolve(__dirname, 'assets')
 app.use('/assets', express.static(assetsDir, { maxAge: '365d', immutable: true }))
 const webDir = path.resolve(__dirname, '../web')
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'public, max-age=300')
+  res.sendFile(path.join(webDir, '.well-known', 'assetlinks.json'))
+})
 app.use(express.static(webDir))
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   log('error', 'unhandled', { method: req.method, path: req.path, err: String(err?.message || err), stack: String(err?.stack || '').split('\n').slice(0, 4).join(' | ') })
@@ -2478,7 +2498,7 @@ async function ensureDurameDatabase() {
 
 const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
 const server = app.listen(port, '0.0.0.0', () => {
-  console.log(`DURAMEGO API on :${port}`)
+  console.log(`GO DELIVERY API on :${port}`)
   dbReadyPromise = ensureDurameDatabase()
   void initTelegramLive()
 })

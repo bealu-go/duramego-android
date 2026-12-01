@@ -59,7 +59,7 @@ const refreshShellCache = () =>
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
-  if (u.pathname.startsWith('/download/') || u.pathname.startsWith('/app/') || u.pathname.startsWith('/events')) return;
+  if (u.pathname.startsWith('/download/') || u.pathname.startsWith('/app/') || u.pathname.startsWith('/events') || u.pathname.startsWith('/.well-known/')) return;
   if (u.pathname.startsWith('/assets/')) {
     e.respondWith(
       caches.match(e.request).then((m) => m || fetch(e.request).then((r) => {
@@ -105,12 +105,17 @@ self.addEventListener('periodicsync', (e) => {
 // Notifications: one clean notification that is replaced by the newest status (no stack of old ones),
 // with a plain white badge for the phone's status bar.
 self.addEventListener('push', (e) => {
-  let d = {}; try { d = e.data.json() } catch (err) {}
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch (err) {
+    try { d = { body: e.data ? e.data.text() : '' }; } catch (e2) {}
+  }
   const title = d.title || 'GO DELIVERY';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
-    icon: 'icon-192.png',
-    badge: 'badge-96.png',
+    icon: './icon-192.png',
+    badge: './badge-96.png',
     tag: 'go-order',
     renotify: true,
     vibrate: [200, 100, 200],

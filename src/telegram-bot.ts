@@ -96,7 +96,7 @@ export function clearBotSessions() {
 
 const TXT = {
   en: {
-    welcome: '👋 Welcome to DURAMEGO (GO DELIVERY)!\nBrowse local Food, Grocery, Construction Material (motorbike-ready tools & supplies), and Retail in Durame.',
+    welcome: '👋 Welcome to GO DELIVERY!\nBrowse local Food, Grocery, Construction Material (motorbike-ready tools & supplies), and Retail in Durame.',
     chooseCat: 'Choose a category or command:',
     allShops: 'All Shops',
     food: 'Food',
@@ -130,10 +130,10 @@ const TXT = {
     orderPlaced: '🎉 Order confirmed!',
     cancelled: 'Order cancelled.',
     cannotCancel: 'This order can no longer be cancelled.',
-    help: '🤖 DURAMEGO Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/construction — Browse Construction Material\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/lang — Switch English / Amharic\n/help — Show help',
+    help: '🤖 GO DELIVERY Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/construction — Browse Construction Material\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/lang — Switch English / Amharic\n/help — Show help',
   },
   am: {
-    welcome: '👋 ወደ DURAMEGO (GO DELIVERY) እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ በሞተር የሚጫኑ የግንባታ ዕቃዎች እና የአካባቢ ሱቆችን ይመልከቱ።',
+    welcome: '👋 ወደ GO DELIVERY እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ በሞተር የሚጫኑ የግንባታ ዕቃዎች እና የአካባቢ ሱቆችን ይመልከቱ።',
     chooseCat: 'ምድብ ወይም ትዕዛዝ ይምረጡ:',
     allShops: 'ሁሉም ሱቆች',
     food: 'ምግብ',
@@ -167,7 +167,7 @@ const TXT = {
     orderPlaced: '🎉 ትዕዛዝዎ ተልኳል!',
     cancelled: 'ትዕዛዙ ተሰርዟል።',
     cannotCancel: 'ይህን ትዕዛዝ መሰረዝ አይቻልም።',
-    help: '🤖 የDURAMEGO ቦት ትዕዛዞች:\n/start — ዋና ማውጫ\n/menu — ሱቆችን ይመልከቱ\n/cart — ጋሪን ይመልከቱ\n/orders — ትዕዛዞችን ይከታተሉ\n/cancel <ቁጥር> — ትዕዛዝ ይሰርዙ\n/lang — ቋንቋ ቀይር\n/help — እርዳታ',
+    help: '🤖 የGO DELIVERY ቦት ትዕዛዞች:\n/start — ዋና ማውጫ\n/menu — ሱቆችን ይመልከቱ\n/cart — ጋሪን ይመልከቱ\n/orders — ትዕዛዞችን ይከታተሉ\n/cancel <ቁጥር> — ትዕዛዝ ይሰርዙ\n/lang — ቋንቋ ቀይር\n/help — እርዳታ',
   },
 }
 

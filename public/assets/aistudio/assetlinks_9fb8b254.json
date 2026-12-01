@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.godelivery.test",
+        "sha256_cert_fingerprints": ["A3:42:17:F3:70:83:09:65:46:F2:F0:BD:A3:C8:79:0C:35:C6:89:A4:DD:39:38:FB:14:BE:AF:89:14:8A:0C:29"]
+      }
+    }]

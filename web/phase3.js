@@ -216,13 +216,17 @@ api=async function(p){const slow=typeof p=='string'&&/^\/auth\/(login|signup|res
 async function autoPush(){
  try{
   if(!S.tok||S.gate!='ok'||!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return;
+  const k=await api('/push/key').catch(()=>null);
+  if(!k||!k.key)return;
   if(Notification.permission=='granted'){
-   const k=await api('/push/key');if(!k.key)return;
    await ensurePushSub(k.key);
+   if(!editing())draw();
   }else if(Notification.permission=='default'){
    let asked=null;try{asked=localStorage.getItem('go_askpush')}catch(e){}
-   if(asked)return;try{localStorage.setItem('go_askpush','1')}catch(e){}
-   if(await ask(L('Turn on notifications?'),L('Get a message when your order changes status.'),L('Turn on'),L('Not now')))enablePush();
+   if(asked)return;
+   const yes=await ask(L('Turn on notifications?'),L('Get a message when your order changes status.'),L('Turn on'),L('Not now'));
+   try{localStorage.setItem('go_askpush','1')}catch(e){}
+   if(yes)await enablePush();
   }
  }catch(e){}
 }

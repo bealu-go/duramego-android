@@ -28,7 +28,7 @@ test('Telegram Bot browses Construction Material with motorbike notice and block
 
   // Welcome menu includes Construction Material
   const start = await handleBotInput(deps, { chatId: 'test-1', text: '/start' })
-  assert.match(start.text, /DURAMEGO/)
+  assert.match(start.text, /GO DELIVERY/)
   const flatBtns = (start.buttons || []).flat().map((b) => b.callbackData)
   assert.ok(flatBtns.includes('cat:Construction Material'))
 

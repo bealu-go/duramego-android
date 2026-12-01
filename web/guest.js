@@ -67,7 +67,7 @@ async function gPick(k){
  const c=CITIES.find(x=>x.k==k);if(!c)return;S.gc=c;S.gOpen=null;S.gMer=[];S.gErr='';S.msg='';
  if(c.live){
   try{const r=await api(`/cities/resolve?lat=${c.lat}&lon=${c.lon}`);return startObserve(r.city||c,null,r.orderRadiusKm||10)}
-  catch(e){return startObserve({id:1,name:c.name,brand:c.brand},null,10)}
+  catch(e){return startObserve({id:1,name:c.name,brand:'GO DELIVERY'},null,10)}
  }
  S.gate='guest';draw();scrollTo(0,0);
 }
@@ -139,8 +139,8 @@ const _gLoad=load;
 load=async function(){const r=await _gLoad.apply(this,arguments);gAutoPush();return r};
 const _gDraw=draw;
 draw=function(){_gDraw();
- const g=S.gate=='guest'&&S.gc?S.gc.brand:S.city?S.city.brand:'GO DELIVERY';
- const b=$('#brand');if(b&&S.gate=='guest'&&S.gc)b.innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(g);
+ const g=typeof brandNow==='function'?brandNow():'GO DELIVERY';
+ const b=$('#brand');if(b)b.innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(g);
  document.title=g;
  gMotto();gSoft();gOff();
 };
