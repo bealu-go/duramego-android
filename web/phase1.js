@@ -65,7 +65,7 @@ live=function(){
    e.addEventListener('driver.location',()=>{
     const n=Date.now();
     if(S.user&&S.user.role=='ADMIN'&&(S.atab||'over')=='drv'&&!document.hidden&&n-drvLocAt>20000){
-     drvLocAt=n;api('/admin/drivers').then(r=>{S.drv=r;if((S.atab||'over')=='drv'&&!editing())draw()}).catch(()=>{});
+     drvLocAt=n;api('/admin/drivers').then(r=>{S.drv=r;if((S.atab||'over')=='drv'&&!editing())(typeof deferDraw==='function'?deferDraw:draw)()}).catch(()=>{});
     }
    });
    e.addEventListener('driver.track',ev=>{try{trackMove(JSON.parse(ev.data))}catch{}});

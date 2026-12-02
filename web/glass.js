@@ -2,84 +2,97 @@
    Remove <script src="glass.js"></script> from index.html to revert cleanly. */
 (function(){
   const css = `
-/* Ambient subtle backdrop depth so frosted glass catches light */
+/* Ambient subtle backdrop depth on a GPU-composited fixed layer so page scrolling never triggers full-screen repaints */
 body{
+  position:relative;
+  background-color:var(--bg);
+}
+body::before{
+  content:'';
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
   background-image:
     radial-gradient(620px 380px at 10% -4%, rgba(37,137,255,.16), transparent 65%),
     radial-gradient(520px 360px at 92% 6%, rgba(14,165,233,.11), transparent 60%),
     radial-gradient(560px 420px at 50% 100%, rgba(23,78,166,.12), transparent 65%);
-  background-attachment:fixed;
+  transform:translateZ(0);
 }
-html[data-theme="light"] body{
+html[data-theme="light"] body::before{
   background-image:
     radial-gradient(620px 380px at 8% -4%, rgba(37,137,255,.13), transparent 65%),
     radial-gradient(520px 360px at 92% 4%, rgba(56,189,248,.11), transparent 60%),
     radial-gradient(560px 420px at 50% 100%, rgba(148,163,184,.12), transparent 65%);
 }
+body.dm-web-on::before{display:none!important}
 
-/* Gentle liquid-glass surfaces */
+/* Gentle liquid-glass surfaces tuned for 60fps mobile & WebView scrolling */
 :root{
-  --glass-bg:rgba(16,27,48,.68);
-  --glass-bg2:rgba(22,37,63,.56);
+  --glass-bg:rgba(16,27,48,.88);
+  --glass-bg2:rgba(22,37,63,.86);
   --glass-bdr:rgba(140,200,255,.16);
   --glass-hi:rgba(255,255,255,.12);
-  --glass-sh:0 10px 30px rgba(2,6,18,.38),inset 0 1px 0 rgba(255,255,255,.08);
+  --glass-sh:0 8px 24px rgba(2,6,18,.34),inset 0 1px 0 rgba(255,255,255,.08);
   --glass-seg:rgba(255,255,255,.06);
   --glass-seg-on:#FFFFFF;
   --glass-seg-ink:#080D18;
 }
 html[data-theme="light"]{
-  --glass-bg:rgba(255,255,255,.76);
-  --glass-bg2:rgba(234,240,247,.72);
-  --glass-bdr:rgba(255,255,255,.85);
+  --glass-bg:rgba(255,255,255,.94);
+  --glass-bg2:rgba(234,240,247,.92);
+  --glass-bdr:rgba(255,255,255,.88);
   --glass-hi:rgba(255,255,255,.95);
-  --glass-sh:0 10px 28px rgba(15,23,42,.07),inset 0 1px 0 rgba(255,255,255,.9);
+  --glass-sh:0 8px 24px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.9);
   --glass-seg:rgba(15,23,42,.06);
   --glass-seg-on:#FFFFFF;
   --glass-seg-ink:#0F172A;
 }
 
 .top{
-  background:rgba(12,21,38,.74);
-  backdrop-filter:blur(18px) saturate(145%);
-  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  background:rgba(12,21,38,.84);
+  backdrop-filter:blur(10px) saturate(135%);
+  -webkit-backdrop-filter:blur(10px) saturate(135%);
   border-bottom:1px solid var(--glass-bdr);
+  transform:translateZ(0);
 }
 html[data-theme="light"] .top{
-  background:rgba(255,255,255,.8);
+  background:rgba(255,255,255,.88);
   border-bottom:1px solid rgba(15,23,42,.08);
 }
 
 .nav{
-  background:rgba(12,21,38,.78);
-  backdrop-filter:blur(18px) saturate(145%);
-  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  background:rgba(12,21,38,.86);
+  backdrop-filter:blur(10px) saturate(135%);
+  -webkit-backdrop-filter:blur(10px) saturate(135%);
   border-top:1px solid var(--glass-bdr);
 }
 html[data-theme="light"] .nav{
-  background:rgba(255,255,255,.82);
+  background:rgba(255,255,255,.90);
   border-top:1px solid rgba(15,23,42,.08);
 }
 
-.card,.item,.rc,.dbox,.search,.wkc,.shop-sheet,.drawer,.cat .ic,.chipbtn,.adm-filter input[type=search],.pill2:not(.on){
+.card,.item,.rc,.dbox,.search,.wkc,.shop-sheet,.cat .ic,.chipbtn,.adm-filter input[type=search],.pill2:not(.on){
   background:var(--glass-bg);
-  backdrop-filter:blur(16px) saturate(140%);
-  -webkit-backdrop-filter:blur(16px) saturate(140%);
   border-color:var(--glass-bdr);
   box-shadow:var(--glass-sh);
 }
+.dbox,.wkc{
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
 .drawer{
-  background:rgba(12,21,38,.86);
-  backdrop-filter:blur(22px) saturate(155%);
-  -webkit-backdrop-filter:blur(22px) saturate(155%);
+  background:rgba(12,21,38,.92);
+  backdrop-filter:blur(12px) saturate(140%);
+  -webkit-backdrop-filter:blur(12px) saturate(140%);
+  border-color:var(--glass-bdr);
+  box-shadow:var(--glass-sh);
 }
 html[data-theme="light"] .drawer{
-  background:rgba(255,255,255,.88);
+  background:rgba(255,255,255,.94);
 }
 .seg{
   background:var(--glass-bg2);
-  backdrop-filter:blur(14px) saturate(140%);
-  -webkit-backdrop-filter:blur(14px) saturate(140%);
   border-color:var(--glass-bdr);
 }
 html[data-theme="light"] .card,
@@ -103,13 +116,14 @@ html[data-theme="light"] .pill2:not(.on){
 /* Admin segmented glass dock */
 .atabs{
   background:var(--glass-bg2);
-  backdrop-filter:blur(16px) saturate(150%);
-  -webkit-backdrop-filter:blur(16px) saturate(150%);
+  backdrop-filter:blur(10px) saturate(135%);
+  -webkit-backdrop-filter:blur(10px) saturate(135%);
   border:1px solid var(--glass-bdr);
   border-radius:99px;
   padding:5px;
   gap:4px;
   box-shadow:var(--glass-sh);
+  transform:translateZ(0);
 }
 .atabs button{
   border-radius:99px;
@@ -140,14 +154,12 @@ html[data-theme="light"] .atabs button:not(.alt){
   border-radius:22px;
   padding:18px;
   margin-bottom:12px;
-  background:linear-gradient(155deg, rgba(37,137,255,.16) 0%, var(--glass-bg) 55%, rgba(16,27,48,.82) 100%);
+  background:linear-gradient(155deg, rgba(37,137,255,.16) 0%, var(--glass-bg) 55%, rgba(16,27,48,.92) 100%);
   border:1px solid var(--glass-bdr);
   box-shadow:var(--glass-sh);
-  backdrop-filter:blur(18px) saturate(150%);
-  -webkit-backdrop-filter:blur(18px) saturate(150%);
 }
 html[data-theme="light"] .adm-glass-hero{
-  background:linear-gradient(155deg, rgba(25,113,229,.10) 0%, rgba(255,255,255,.86) 55%, rgba(234,242,255,.88) 100%);
+  background:linear-gradient(155deg, rgba(25,113,229,.10) 0%, rgba(255,255,255,.94) 55%, rgba(234,242,255,.95) 100%);
   border-color:rgba(191,219,254,.9);
 }
 .adm-seg{
@@ -306,8 +318,6 @@ html[data-theme="light"] .adm-seg button.on{
 }
 .adm-stat{
   background:var(--glass-bg);
-  backdrop-filter:blur(14px) saturate(135%);
-  -webkit-backdrop-filter:blur(14px) saturate(135%);
   border:1px solid var(--glass-bdr);
   border-radius:18px;
   padding:14px;
