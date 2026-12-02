@@ -69,14 +69,30 @@ test('dispatch picks the nearest fresh driver and ignores stale or far ones', ()
   assert.equal(pickDriver([drivers[3]], shop, now)?.id, 4) // other zone is allowed when nobody is in the zone
 })
 
-test('delivery PIN', () => {
+import { buildCustomerPinSms, maskPhone, MAX_PIN_ATTEMPTS, PIN_SMS_STATUSES } from './rules'
+
+test('delivery PIN & manual SMS helpers', () => {
   assert.match(makePin(), /^\d{4}$/)
   assert.equal(makePin(() => 1234), '1234')
   assert.equal(pinOk('1234', '1234'), true)
   assert.equal(pinOk('1234', '1235'), false)
   assert.equal(pinOk('1234', undefined), false)
   assert.equal(pinOk('1234', '123'), false)
-  assert.equal(pinOk(null, undefined), true)
+  assert.equal(pinOk(null, undefined), false)
+  assert.equal(pinOk(undefined, '1234'), false)
+  assert.equal(pinOk('', '1234'), false)
+
+  assert.equal(MAX_PIN_ATTEMPTS, 5)
+  assert.deepEqual(PIN_SMS_STATUSES, ['PIN_GENERATED', 'SMS_PENDING', 'SMS_SENT', 'CUSTOMER_CONFIRMED'])
+
+  const sms = buildCustomerPinSms(42, '7391')
+  assert.equal(
+    sms,
+    'GO Delivery: Your driver has been assigned for order 42.\nYour delivery verification PIN is 7391.\nPlease share this PIN with your driver only after receiving your order.\nThank you for choosing GO Delivery!'
+  )
+
+  assert.equal(maskPhone('0911223344'), '0911***344')
+  assert.equal(maskPhone('0912'), '0912')
 })
 
 test('fail counter blocks after too many failures and resets', () => {

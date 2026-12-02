@@ -64,11 +64,35 @@ export const pickDriver = (drivers: DriverLite[], shop: { lat: number; lon: numb
   return pool[0].d
 }
 
-/** 4-digit delivery PIN. The customer reads it to the rider; the rider types it to finish the delivery. */
+/** 4-digit delivery PIN. Generated manually by an authorized admin after driver assignment and verified by the driver at handover. */
+export const MAX_PIN_ATTEMPTS = 5
+export type PinSmsStatus = 'PIN_GENERATED' | 'SMS_PENDING' | 'SMS_SENT' | 'CUSTOMER_CONFIRMED'
+export const PIN_SMS_STATUSES: PinSmsStatus[] = ['PIN_GENERATED', 'SMS_PENDING', 'SMS_SENT', 'CUSTOMER_CONFIRMED']
+export const PIN_SMS_LABEL: Record<PinSmsStatus, string> = {
+  PIN_GENERATED: 'PIN Generated',
+  SMS_PENDING: 'SMS Pending',
+  SMS_SENT: 'SMS Sent',
+  CUSTOMER_CONFIRMED: 'Customer Confirmed PIN Received',
+}
+
+export const buildCustomerPinSms = (orderId: number | string, pin: string) =>
+  [
+    `GO Delivery: Your driver has been assigned for order ${orderId}.`,
+    `Your delivery verification PIN is ${pin}.`,
+    `Please share this PIN with your driver only after receiving your order.`,
+    `Thank you for choosing GO Delivery!`,
+  ].join('\n')
+
+export const maskPhone = (phoneNo: string | null | undefined) => {
+  const s = String(phoneNo || '').trim()
+  if (s.length <= 4) return s || '****'
+  if (s.length <= 7) return s.slice(0, 2) + '*'.repeat(s.length - 4) + s.slice(-2)
+  return s.slice(0, 4) + '*'.repeat(Math.max(3, s.length - 7)) + s.slice(-3)
+}
+
 export const makePin = (randomInt: (min: number, max: number) => number = crypto.randomInt) => String(randomInt(1000, 10000))
 export const pinOk = (expected: string | null | undefined, given: string | undefined) => {
-  if (!expected) return true // old orders made before PINs existed
-  if (!given || given.length !== expected.length) return false
+  if (!expected || !given || given.length !== expected.length) return false
   return crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))
 }
 

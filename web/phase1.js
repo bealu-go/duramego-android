@@ -1,21 +1,36 @@
-/* phase1.js v1.14 - safer live updates (one-time ticket), live rider tracking, delivery PIN, cancel reasons,
+/* phase1.js v1.15 - safer live updates (one-time ticket), live rider tracking, manual admin PIN & SMS workflow, cancel reasons,
    admin backup. Loaded AFTER guest.js. Works with server 1.5.0. */
 Object.assign(TXT,{
  INVALID_TRANSITION:'That status change is not allowed for this order.',
  BAD_PIN:'Wrong PIN. Ask the customer for the 4-digit PIN.',
- TOO_MANY_PIN:'Too many wrong PINs. Wait 30 minutes, then try again.',
+ TOO_MANY_PIN:'Too many wrong PINs. Wait 30 minutes or ask admin.',
  TOO_MANY_OPEN_ORDERS:'You already have 3 orders in progress. Please wait for one to finish.',
- NOT_FOUND:'Not found.'
+ NOT_FOUND:'Not found.',
+ ORDER_NOT_ACTIVE:'PIN actions are only allowed on active orders.',
+ NO_DRIVER_ASSIGNED:'Assign a driver first before generating a delivery PIN.',
+ PIN_NOT_GENERATED:'Delivery PIN has not been generated yet. Ask admin to generate and SMS the PIN.',
+ PIN_REQUIRED:'Enter the 4-digit PIN from the customer.',
+ PIN_ALREADY_EXISTS:'An active delivery PIN already exists for this order.'
 });
 Object.assign(AM,{
-"Delivery PIN":"የመረከቢያ ኮድ (PIN)","Give this PIN to your rider when your order arrives.":"ዕቃው ሲደርስዎት ይህን ባለ 4 ቁጥር ኮድ ለአድራሹ ይንገሩት።",
-"Track rider":"አድራሹን በካርታ ይዩ","Rider location is out of date.":"የአድራሹ መገኛ ለጥቂት ጊዜ አልታደሰም።","Waiting for the rider\u2019s location\u2026":"የአድራሹን ቦታ በመጠበቅ ላይ…",
-"Updated":"የታደሰው","sec ago":"ሰከንድ በፊት","Rejected by the restaurant":"ምግብ ቤቱ ትዕዛዙን አልተቀበለውም",
-"You already have 3 orders in progress. Please wait for one to finish.":"አስቀድሞ 3 ትዕዛዞች በመንገድ ላይ አሉ። እባክዎ አንዱ እስኪደርስ ይጠብቁ።",
-"Restaurant":"ምግብ ቤት","You":"እርስዎ","Enter the 4-digit PIN.":"ባለ 4 ቁጥር ኮዱን ያስገቡ።",
-"That status change is not allowed for this order.":"ይህን የትዕዛዝ ሁኔታ መቀየር አይቻልም።",
-"Wrong PIN. Ask the customer for the 4-digit PIN.":"ኮዱ ትክክል አይደለም። ደንበኛውን ባለ 4 ቁጥር ኮዱን ይጠይቁ።",
-"Too many wrong PINs. Wait 30 minutes, then try again.":"ብዙ የተሳሳተ ኮድ አስገብተዋል። 30 ደቂቃ ቆይተው ይሞክሩ።"
+ "Delivery PIN":"የመረከቢያ ኮድ (PIN)",
+ "Delivery PIN via SMS":"የመረከቢያ ኮድ በSMS",
+ "Your 4-digit verification PIN is sent via SMS once a rider is assigned. Share it with your rider only after receiving your order.":"አድራሽ ከተመደበ በኋላ ባለ 4 ቁጥር የመረከቢያ ኮድዎ በSMS ይላክልዎታል። ትዕዛዝዎን ከተቀበሉ በኋላ ብቻ ለአድራሹ ይንገሩት።",
+ "Verification PIN SMS sent — check your phone messages.":"የመረከቢያ ኮድ በSMS ተልኳል — የስልክ መልዕክትዎን ይመልከቱ።",
+ "Track rider":"አድራሹን በካርታ ይዩ","Rider location is out of date.":"የአድራሹ መገኛ ለጥቂት ጊዜ አልታደሰም።","Waiting for the rider\u2019s location\u2026":"የአድራሹን ቦታ በመጠበቅ ላይ…",
+ "Updated":"የታደሰው","sec ago":"ሰከንድ በፊት","Rejected by the restaurant":"ምግብ ቤቱ ትዕዛዙን አልተቀበለውም",
+ "You already have 3 orders in progress. Please wait for one to finish.":"አስቀድሞ 3 ትዕዛዞች በመንገድ ላይ አሉ። እባክዎ አንዱ እስኪደርስ ይጠብቁ።",
+ "Restaurant":"ምግብ ቤት","You":"እርስዎ","Enter the 4-digit PIN.":"ባለ 4 ቁጥር ኮዱን ያስገቡ።",
+ "That status change is not allowed for this order.":"ይህን የትዕዛዝ ሁኔታ መቀየር አይቻልም።",
+ "Wrong PIN. Ask the customer for the 4-digit PIN.":"ኮዱ ትክክል አይደለም። ደንበኛውን ባለ 4 ቁጥር ኮዱን ይጠይቁ።",
+ "Too many wrong PINs. Wait 30 minutes or ask admin.":"ብዙ የተሳሳተ ኮድ ገብቷል። 30 ደቂቃ ይጠብቁ ወይም አስተዳዳሪውን ያግኙ።",
+ "attempts remaining":"ሙከራ ቀርቷል",
+ "PIN actions are only allowed on active orders.":"PIN ማዘጋጀት የሚቻለው በሂደት ላይ ላሉ ትዕዛዞች ብቻ ነው።",
+ "Assign a driver first before generating a delivery PIN.":"የመረከቢያ PIN ከመፍጠርዎ በፊት መጀመሪያ አድራሽ ይመድቡ።",
+ "Delivery PIN has not been generated yet. Ask admin to generate and SMS the PIN.":"የመረከቢያ PIN ገና አልተፈጠረም። አስተዳዳሪው ኮዱን በSMS እንዲልክ ይጠይቁ።",
+ "Enter the 4-digit PIN from the customer.":"ከደንበኛው የተቀበሉትን ባለ 4 ቁጥር ኮድ ያስገቡ።",
+ "An active delivery PIN already exists for this order.":"ለዚህ ትዕዛዝ ቀድሞውኑ PIN ተፈጥሯል።",
+ "Delivered!":"ትዕዛዙ ደርሷል!"
 });
 
 /* ---- live updates: a one-time ticket instead of the login token in the web address ---- */
@@ -35,7 +50,7 @@ live=function(){
      try{
       const d=ev&&ev.data?JSON.parse(ev.data):{};
       const st=d.status&&typeof L=='function'?L(d.status):d.status;
-      const msg=k=='driver.offer'?L('New delivery request — tap to accept'):k=='order.assigned'?L('New delivery assigned'):k=='order.cancelled'?L('Order was cancelled'):k=='order.created'?L('New order received'):k=='inquiry.created'?L('New feedback / partner request received'):L('Order update')+(st?': '+st:'');
+      const msg=k=='driver.offer'?L('New delivery request \u2014 tap to accept'):k=='order.assigned'?L('New delivery assigned'):k=='order.cancelled'?L('Order was cancelled'):k=='order.created'?L('New order received'):k=='inquiry.created'?L('New feedback / partner request received'):L('Order update')+(st?': '+st:'');
       if(!document.hidden&&typeof toast=='function')toast(msg);
       if('Notification' in window&&Notification.permission==='granted'&&(!S.pushOn||document.hidden)){
        if(navigator.serviceWorker&&navigator.serviceWorker.controller){
@@ -73,29 +88,44 @@ function askInput(title,msg,ph,ok,no,o){o=o||{};
   document.getElementById('ano3').onclick=()=>end(null);document.getElementById('aok3').onclick=()=>end(val());
   setTimeout(()=>{const i=document.getElementById('ai3');if(i)i.focus()},50)})}
 
-/* ---- driver: finish a delivery with the customer's PIN ---- */
+/* ---- driver: finish a delivery with the customer's SMS PIN ---- */
 async function dDeliver(id){
- const pin=await askInput('Delivery PIN','Ask the customer for the 4-digit PIN to finish this delivery.','0000','Confirm delivery','Back',{numeric:1,max:4,big:1});
+ const pin=await askInput('Delivery PIN','Ask the customer for the 4-digit PIN sent via SMS to finish this delivery.','0000','Confirm delivery','Back',{numeric:1,max:4,big:1});
  if(pin===null)return;
  if(!/^\d{4}$/.test(pin))return toast(L('Enter the 4-digit PIN.'));
- act(()=>api(`/driver/orders/${id}/status`,{m:'PATCH',b:{status:'DELIVERED',pin}}));
+ try{
+  await api(`/driver/orders/${id}/status`,{m:'PATCH',b:{status:'DELIVERED',pin}});
+  S.msg='';
+  toast(L('Delivered!'));
+  await load();
+ }catch(e){
+  if(e.message=='BAD_PIN'&&e.j&&typeof e.j.remainingAttempts==='number'){
+   pop(`${L(TXT.BAD_PIN)} (${e.j.remainingAttempts} ${L('attempts remaining')})`,'Delivery PIN');
+  }else{
+   fail(e);
+  }
+  load();
+ }
 }
 const _dov=driverOrdersView;
 driverOrdersView=function(){return _dov().replace(/dStatus\((\d+),'DELIVERED'\)/g,'dDeliver($1)').replace(/>Delivered<\/button>/g,'>Delivered \u00b7 enter PIN</button>')};
 
-/* ---- customer: PIN card, Track rider button, cancel reason ---- */
+/* ---- customer: SMS verification notice & Track rider button (never displays PIN) ---- */
 const _tc=trackCard;
 trackCard=function(o){
  let h=_tc(o),extra='';
  const on=o.status=='ASSIGNED'||o.status=='ON_THE_WAY';
- if(on&&o.deliveryPin)extra+=`<div class="card" style="margin:10px 0 0;text-align:center;background:var(--tint-bg,rgba(37,137,255,.12))"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:30px;letter-spacing:8px;font-weight:800">${esc(o.deliveryPin)}</div><div class="mut">${L('Give this PIN to your rider when your order arrives.')}</div></div>`;
+ if(on){
+  const smsSent=o.pinSmsStatus=='SMS_SENT'||o.pinSmsStatus=='CUSTOMER_CONFIRMED';
+  extra+=`<div class="card" style="margin:10px 0 0;background:var(--tint-bg,rgba(37,137,255,.12))"><div style="font-weight:700">${L('Delivery PIN via SMS')}</div><div class="mut" style="margin-top:4px">${smsSent?L('Verification PIN SMS sent — check your phone messages.'):L('Your 4-digit verification PIN is sent via SMS once a rider is assigned. Share it with your rider only after receiving your order.')}</div></div>`;
+ }
  if(on&&o.driver)extra+=`<p><button class="ibtn" onclick="openTrack(${o.id})">${ico('pin',16)} ${L('Track rider')}</button></p>`;
  return h.replace(/<\/div>\s*$/,extra+'</div>');
 };
 const _pc=pastCard;
 pastCard=function(o){let h=_pc(o);if(o.status=='CANCELLED'&&o.cancelReason)h=h.replace(/(<div class="pr">[\s\S]*?)<\/div>/,(m,a)=>a+' \u00b7 '+esc(L(o.cancelReason))+'</div>');return h};
 
-/* ---- live tracking page ---- */
+/* ---- live tracking page (never renders PIN) ---- */
 let tmap=null,tmkR=null,tpoll=0,tlast=0;
 function openTrack(id){S.trackOpen=id;S.trackData=null;S.trackReady=false;draw();scrollTo(0,0);loadTrack(true)}
 function closeTrack(){S.trackOpen=null;clearInterval(tpoll);tpoll=0;if(tmap){try{tmap.remove()}catch{}tmap=null}tmkR=null;draw()}
@@ -104,8 +134,9 @@ custMain=function(){if(S.trackOpen!=null)return trackPage();return _cm()};
 function trackInfo(){const d=S.trackData;if(!d)return `<p class="mut">${L('Loading\u2026')}</p>`;
  const r=d.driver;if(!r)return `<p class="mut">${L('Waiting for the rider\u2019s location\u2026')}</p>`;
  const ago=r.lastSeen?Math.max(0,Math.round((Date.now()-new Date(r.lastSeen))/1000)):null,old=ago==null||ago>180;
+ const smsSent=d.pinSmsStatus=='SMS_SENT'||d.pinSmsStatus=='CUSTOMER_CONFIRMED';
  return `<div class="row"><b style="display:inline-flex;align-items:center;gap:6px">${ico('bike',16)} ${esc(r.name)}</b><span class="mut">${esc(r.vehicle)}</span></div>${old?`<p class="mut" style="margin:6px 0 0">${L('Rider location is out of date.')}</p>`:(ago!=null?`<p class="mut" style="margin:6px 0 0">${L('Updated')} ${ago} ${L('sec ago')}</p>`:'')}`
- +(d.pin?`<div style="text-align:center;margin-top:10px"><div class="mut">${L('Delivery PIN')}</div><div class="disp" style="font-size:28px;letter-spacing:8px;font-weight:800">${esc(d.pin)}</div></div>`:'')}
+ +`<p class="mut" style="margin:8px 0 0">${smsSent?L('Verification PIN SMS sent — check your phone messages.'):L('Your 4-digit verification PIN is sent via SMS once a rider is assigned. Share it with your rider only after receiving your order.')}</p>`}
 function trackPage(){return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="closeTrack()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Track rider')}</h2></div><div id="tmap" style="height:52vh;border-radius:18px;overflow:hidden;background:var(--card);margin-top:12px"></div><p class="err" id="tmerr"></p><div class="card" id="tinfo">${trackInfo()}</div></div>`}
 async function loadTrack(force){
  const id=S.trackOpen;if(id==null)return;
@@ -144,7 +175,183 @@ draw=function(){_d3();if(S.trackOpen!=null)setTimeout(initTrack,0)};
 const _lo=logout;
 logout=function(){S.trackOpen=null;clearInterval(tpoll);tpoll=0;return _lo.apply(this,arguments)};
 
-/* ---- admin: cancel with a reason, clearer dispatch result, backup download ---- */
+/* ---- admin: manual delivery PIN generation, SMS copy/tracking, audit history ---- */
+const PIN_SMS_META={
+ PIN_GENERATED:{label:'PIN Generated',cls:''},
+ SMS_PENDING:{label:'SMS Pending',cls:'w'},
+ SMS_SENT:{label:'SMS Sent',cls:''},
+ CUSTOMER_CONFIRMED:{label:'Customer Confirmed PIN Received',cls:''}
+};
+const PIN_SMS_OPTIONS=[
+ ['PIN_GENERATED','PIN Generated'],
+ ['SMS_PENDING','SMS Pending'],
+ ['SMS_SENT','SMS Sent'],
+ ['CUSTOMER_CONFIRMED','Customer Confirmed PIN Received']
+];
+function pinSmsBadge(status){
+ if(!status||!PIN_SMS_META[status])return '';
+ const m=PIN_SMS_META[status];
+ return `<span class="pill ${m.cls}" style="margin-left:4px;font-size:11px">${esc(m.label)}</span>`;
+}
+function copySmsText(text,msg){
+ const done=()=>toast(msg||'SMS message copied');
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));
+ }else{
+  fallbackCopy(text,done);
+ }
+}
+function fallbackCopy(text,done){
+ try{
+  const ta=document.createElement('textarea');
+  ta.value=text;
+  ta.setAttribute('readonly','');
+  ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+  done();
+ }catch{toast('Copy manually from the text box')}
+}
+function smsAppHref(phone,body){
+ const num=String(phone||'').replace(/[^\d+]/g,'');
+ const sep=typeof isIosDevice=='function'&&isIosDevice()?'&':'?';
+ return `sms:${num}${sep}body=${encodeURIComponent(body||'')}`;
+}
+let _admPinCache=null;
+async function openGeneratePinPrompt(){
+ const raw=await askInput('Generate Delivery PIN','Enter Order ID.','Order ID (e.g. 12)','Continue','Cancel',{numeric:1,max:10});
+ if(raw===null)return;
+ const id=parseInt(raw,10);
+ if(!Number.isInteger(id)||id<=0){toast('Enter a valid numeric Order ID.');return}
+ return openAdminPinDlg(id);
+}
+async function openAdminPinDlg(id){
+ closeDlg();
+ const d=document.createElement('div');d.id='dlg';d.className='dlg';
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:520px"><div class="row"><h3 style="margin:0">Delivery PIN · #${esc(id)}</h3><button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">\u2715</button></div><p class="mut" style="margin:12px 0 0">Loading order details\u2026</p></div>`;
+ d.addEventListener('click',e=>{if(e.target===d)closeDlg()});
+ document.body.append(d);
+ try{
+  const data=await api(`/admin/orders/${id}/pin`);
+  _admPinCache=data;
+  renderAdminPinDlg(id,data);
+ }catch(e){
+  closeDlg();
+  pop(errTxt(e),'Generate Delivery PIN');
+ }
+}
+function renderAdminPinDlg(id,data){
+ const d=document.getElementById('dlg');
+ if(!d)return;
+ const o=data.order,c=data.customer,st=data.smsStatus,hist=data.history||[];
+ const itemsTxt=(o.items||[]).map(i=>`${i.qty}\u00d7 ${i.name}`).join(', ');
+ const smsMsg=data.smsMessage||'';
+ const stInfo=PIN_SMS_META[st]||{label:data.hasPin?'PIN Generated':'Not Generated',cls:'w'};
+ const historyHtml=hist.length
+  ?hist.slice(0,12).map(h=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px"><div class="row"><b>${esc(h.action)}</b><span class="mut">${new Date(h.createdAt).toLocaleString()}</span></div><div class="mut">${esc(h.actorName||h.actorRole||'System')} \u00b7 ${esc(h.channel||'')}${h.note?' \u2014 '+esc(h.note):''}</div></div>`).join('')
+  :'<div class="mut" style="font-size:13px">No PIN actions recorded yet.</div>';
+
+ const pinSection=data.hasPin?`
+  <div class="card" style="margin:10px 0;border:1px solid rgba(245,130,32,.45);background:var(--tint-bg,rgba(245,130,32,.1))">
+   <div class="row" style="margin-bottom:4px"><span class="mut" style="font-weight:700">ADMIN-ONLY 4-DIGIT PIN</span><span class="pill ${stInfo.cls}">${esc(stInfo.label)}</span></div>
+   <div class="disp mono" style="font-size:34px;letter-spacing:10px;font-weight:800;text-align:center;margin:4px 0">${esc(data.pin)}</div>
+   <div class="mut" style="text-align:center;font-size:12.5px">Send manually via SMS to the customer only. Never share with the driver.</div>
+   ${(data.pinAttempts>0||data.pinLocked)?`<div class="err" style="margin-top:8px;text-align:center">${data.pinLocked?'PIN locked after '+data.maxPinAttempts+' failed attempts.':'Failed verification attempts: '+data.pinAttempts+'/'+data.maxPinAttempts}</div>`:''}
+  </div>
+  <div class="card" style="margin:10px 0;background:var(--surf)">
+   <div class="row" style="margin-bottom:6px"><b>Manual Customer SMS</b><a class="mono" href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>
+   <textarea id="admPinSmsTxt" readonly rows="5" style="width:100%;font-family:inherit;font-size:13px;line-height:1.45;resize:vertical">${esc(smsMsg)}</textarea>
+   <div class="row" style="justify-content:flex-start;gap:8px;margin-top:8px">
+    <button type="button" onclick="copyAdmPinSms()">COPY SMS MESSAGE</button>
+    <a class="btn alt" href="${esc(smsAppHref(c.phone,smsMsg))}">Open SMS App</a>
+    <button type="button" class="alt" onclick="resendAdmPinSms(${id})">Resend Same Message</button>
+   </div>
+  </div>
+  <div class="card" style="margin:10px 0">
+   <div style="font-weight:700;margin-bottom:8px">SMS Delivery Status</div>
+   <div class="pills" style="gap:6px">${PIN_SMS_OPTIONS.map(([k,lbl])=>`<button type="button" class="pill2 ${st===k?'on':''}" onclick="setAdmPinSmsStatus(${id},'${k}')">${esc(lbl)}</button>`).join('')}</div>
+  </div>
+  <div class="card" style="margin:10px 0;border-color:rgba(239,28,58,.28)">
+   <div class="row"><div><b>PIN Replacement</b><div class="mut" style="font-size:12.5px">Reuses same PIN on resend unless you explicitly authorize a new one.</div></div><button type="button" class="alt dng" onclick="admRegeneratePin(${id})">Regenerate PIN</button></div>
+  </div>
+ `:`
+  <div class="card" style="margin:10px 0;border:1px solid rgba(245,130,32,.4);background:var(--tint-bg,rgba(245,130,32,.08))">
+   <b>Confirm Delivery PIN Generation</b>
+   <p class="mut" style="margin:6px 0 10px">Verify customer phone (<b class="mono">${esc(c.phone)}</b>) and assigned driver (<b>${esc(o.driver.name)}</b>), then generate a unique 4-digit delivery PIN.</p>
+   <button type="button" style="width:100%" onclick="admGenerateNewPin(${id})">Confirm &amp; Generate Delivery PIN</button>
+  </div>
+ `;
+
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:540px;max-height:90vh;overflow:auto">
+  <div class="row" style="margin-bottom:4px">
+   <h3 class="mono" style="margin:0">PIN &amp; SMS \u00b7 Order #${o.id}</h3>
+   <button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">\u2715</button>
+  </div>
+  <div class="mut">${esc(LBL[o.status]||o.status)} \u00b7 ${esc(o.merchantName)} (${esc(o.zoneName)})</div>
+  <div class="card" style="margin:10px 0">
+   <div class="row"><b>${esc(c.name)}</b><a class="mono" href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>
+   <div class="mut" style="margin-top:4px">Driver: <b>${esc(o.driver.name)}</b> (${esc(o.driver.vehicle)})</div>
+   ${itemsTxt?`<div class="mut" style="margin-top:4px">${esc(itemsTxt)}</div>`:''}
+   <div class="row" style="margin-top:6px"><span class="mut">Total (COD)</span><b class="mono">${etb(o.total)}</b></div>
+  </div>
+  ${pinSection}
+  <div class="card" style="margin:10px 0">
+   <b style="display:block;margin-bottom:4px">PIN &amp; Verification Audit</b>
+   <div style="max-height:170px;overflow:auto">${historyHtml}</div>
+  </div>
+  <div class="btns"><button type="button" class="alt" onclick="closeDlg()">Close</button></div>
+ </div>`;
+}
+function copyAdmPinSms(){
+ if(!_admPinCache||!_admPinCache.smsMessage)return;
+ copySmsText(_admPinCache.smsMessage,'SMS message copied');
+}
+async function admGenerateNewPin(id){
+ try{
+  const data=await api(`/admin/orders/${id}/pin/generate`,{m:'POST',b:{channel:'ADMIN_WEB'}});
+  _admPinCache=data;
+  renderAdminPinDlg(id,data);
+  toast('Delivery PIN generated');
+  load();
+ }catch(e){
+  if(e.message=='PIN_ALREADY_EXISTS')openAdminPinDlg(id);
+  else fail(e);
+ }
+}
+async function admRegeneratePin(id){
+ const ok=await ask('Regenerate Delivery PIN?','This immediately invalidates the previous 4-digit PIN for Order #'+id+'. You must send the new SMS to the customer.','Authorize Regenerate','Keep Same PIN',true);
+ if(!ok)return;
+ try{
+  const data=await api(`/admin/orders/${id}/pin/generate`,{m:'POST',b:{regenerate:true,authorizeRegenerate:true,channel:'ADMIN_WEB'}});
+  _admPinCache=data;
+  renderAdminPinDlg(id,data);
+  toast('New Delivery PIN generated');
+  load();
+ }catch(e){fail(e)}
+}
+async function setAdmPinSmsStatus(id,status){
+ try{
+  const data=await api(`/admin/orders/${id}/pin/sms-status`,{m:'PATCH',b:{status,channel:'ADMIN_WEB'}});
+  _admPinCache=data;
+  renderAdminPinDlg(id,data);
+  const meta=PIN_SMS_META[status];
+  toast(meta?meta.label:'SMS status updated');
+  load();
+ }catch(e){fail(e)}
+}
+async function resendAdmPinSms(id){
+ try{
+  const data=await api(`/admin/orders/${id}/pin/resend-log`,{m:'POST',b:{channel:'ADMIN_WEB'}});
+  _admPinCache=data;
+  renderAdminPinDlg(id,data);
+  if(data.smsMessage)copySmsText(data.smsMessage,'Same PIN SMS copied for resend');
+  load();
+ }catch(e){fail(e)}
+}
+
+/* ---- admin: cancel with a reason, clearer dispatch result, PIN workflow hooks, backup download ---- */
 async function setSt2(id,s){
  let reason;
  if(s=='CANCELLED'){reason=await askInput('Cancel order #'+id+'?','Tell the customer why (optional).','Reason','Cancel order','Back',{danger:1,max:120});if(reason===null){await load();return}}
@@ -153,8 +360,55 @@ async function setSt2(id,s){
 const autoD2=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST'});const g=(r.skipped||[]).filter(x=>x.reason=='GPS_OUT_OF_DATE').length,off=(r.offered||[]).length,asg=(r.assigned||[]).length,sk=(r.skipped||[]).filter(x=>x.reason!='WAITING_DRIVER_RESPONSE').length;
  const parts=[];if(off)parts.push(`${off} rider${off==1?'':'s'} asked`);if(asg)parts.push(`${asg} assigned`);if(sk)parts.push(`${sk} waiting`);
  return (parts.length?parts.join(', '):'All orders handled')+(g?` (${g}: no rider has a recent location)`:'')});
+
+const _aor=admOrdersRows;
+admOrdersRows=function(list){
+ const rows=admFilterOrders(list);
+ let html=_aor(list);
+ rows.forEach(o=>{
+  const canPin=!['DELIVERED','CANCELLED'].includes(o.status)&&!!o.driver;
+  if(!canPin&&!o.pinSmsStatus)return;
+  const badge=pinSmsBadge(o.pinSmsStatus);
+  const btn=canPin?`<button type="button" class="alt" style="margin-right:4px;border-color:rgba(245,130,32,.45)" onclick="openAdminPinDlg(${o.id})">${o.hasPin?'PIN / SMS':'Generate PIN'}</button>`:'';
+  if(btn){
+   const actRx=new RegExp(`(<td class="act">)(<button class="alt"[^>]*onclick="refund(?:Why)?\\(${o.id}\\)"[^>]*>)`);
+   html=html.replace(actRx,`$1${btn}$2`);
+  }
+  if(badge){
+   const ordRx=new RegExp(`(onclick="viewOrderDlg\\(${o.id}\\)"[\\s\\S]*?)(<td data-l="Customer">)`);
+   html=html.replace(ordRx,`$1${badge}$2`);
+  }
+ });
+ return html;
+};
+
+const _vod=viewOrderDlg;
+viewOrderDlg=function(id){
+ _vod(id);
+ const o=(S.adm||[]).find(x=>x.id==id);
+ if(!o||['DELIVERED','CANCELLED'].includes(o.status)||!o.driver)return;
+ const d=document.getElementById('dlg');
+ if(!d)return;
+ const btns=d.querySelector('.btns');
+ if(btns){
+  const b=document.createElement('button');
+  b.type='button';
+  b.style.background='#F58220';
+  b.style.color='#fff';
+  b.textContent=o.hasPin?'Manage PIN / SMS':'Generate Delivery PIN';
+  b.onclick=()=>openAdminPinDlg(o.id);
+  btns.prepend(b);
+ }
+};
+
 const _ao=adminOrders;
-adminOrders=function(){return _ao().replace(/onchange="setSt\(/g,'onchange="setSt2(').replace('onclick="autoD()"','onclick="autoD2()"')};
+adminOrders=function(){
+ return _ao()
+  .replace(/onchange="setSt\(/g,'onchange="setSt2(')
+  .replace('onclick="autoD()"','onclick="autoD2()"')
+  .replace('onclick="phoneOrderDlg()">+ Record Phone Order</button>','onclick="phoneOrderDlg()">+ Record Phone Order</button> <button type="button" style="background:#F58220;color:#fff;border:0" onclick="openGeneratePinPrompt()">GENERATE DELIVERY PIN</button>');
+};
+
 async function downloadBackup(){
  try{const r=await fetch(API+'/admin/backup',{credentials:'same-origin',headers:{'X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})}});if(!r.ok)throw new Error('ERROR');
   const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='go-delivery-backup-'+new Date().toISOString().slice(0,10)+'.json';

@@ -139,19 +139,40 @@ model Order {
   custLon     Float
   refunded    Boolean     @default(false)
   deliveryNote String?
-  deliveredAt DateTime?
-  deliveryPin  String?
-  cancelReason String?
-  cancelledBy  String?
-  platformCut  Int         @default(0)
-  refundReason String?
-  refundedAt   DateTime?
-  review       Review?
-  createdAt   DateTime    @default(now())
-  items       OrderItem[]
-  offers      DispatchOffer[]
+  deliveredAt        DateTime?
+  deliveryPin        String?
+  pinSmsStatus       String?
+  pinGeneratedAt     DateTime?
+  pinGeneratedById   Int?
+  pinGeneratedByName String?
+  pinAttempts        Int               @default(0)
+  cancelReason       String?
+  cancelledBy        String?
+  platformCut        Int               @default(0)
+  refundReason       String?
+  refundedAt         DateTime?
+  review             Review?
+  createdAt          DateTime          @default(now())
+  items              OrderItem[]
+  offers             DispatchOffer[]
+  pinHistory         OrderPinHistory[]
 
   @@index([status, createdAt])
+}
+
+model OrderPinHistory {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  action    String
+  actorId   Int?
+  actorRole String?
+  actorName String?
+  channel   String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model OrderItem {

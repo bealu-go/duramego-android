@@ -195,4 +195,99 @@ test('Telegram Bot restricts /admin to 0974550540 and lets admin inspect inbox a
   assert.equal(shopRow?.approved, true)
 })
 
+test('Telegram customer checkout does not generate or expose a PIN, and Admin Bot manages manual PIN & SMS', async () => {
+  clearBotSessions()
+  let pinChangedCount = 0
+  const { db, deps } = makeDeps()
+  ;(deps as any).onPinChanged = () => { pinChangedCount++ }
+
+  // Customer places order via Telegram -> deliveryPin stays null and no PIN appears in customer reply
+  await handleBotInput(deps, { chatId: 'tg-cust-1', phone: '0911778899', contactName: 'Hanna K.', location: { lat: 7.236, lon: 37.902 } })
+  await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: 'add:4:11' })
+  const custConfirm = await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: 'confirm_order' })
+  assert.ok(custConfirm.orderCreatedId && custConfirm.orderCreatedId > 0)
+  assert.doesNotMatch(custConfirm.text, /Delivery PIN:/i)
+
+  const ordId = custConfirm.orderCreatedId
+  const created = await db.order.findUnique({ where: { id: ordId } })
+  assert.equal(created?.deliveryPin, null)
+  assert.equal(created?.pinSmsStatus, null)
+
+  // Non-admin blocked from adm:pin and adm:pingen
+  const nonAdmPin = await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: 'adm:pin' })
+  assert.match(nonAdmPin.text, /Admin access is restricted/)
+  const nonAdmGen = await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: `adm:pingen:${ordId}` })
+  assert.match(nonAdmGen.text, /Admin access is restricted/)
+
+  // Admin 0974550540 opens /admin -> sees Generate Delivery PIN button
+  const admHome = await handleBotInput(deps, { chatId: 'adm-pin-1', phone: '0974550540', text: '/admin' })
+  assert.ok((admHome.buttons || []).flat().some((b) => b.callbackData === 'adm:pin'))
+
+  // Tap adm:pin -> prompts Enter Order ID
+  const askOrd = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: 'adm:pin' })
+  assert.match(askOrd.text, /Enter Order ID\./)
+
+  // Enter order ID BEFORE driver is assigned -> rejected cleanly
+  const noDrv = await handleBotInput(deps, { chatId: 'adm-pin-1', text: String(ordId) })
+  assert.match(noDrv.text, /does not have an assigned driver yet/)
+
+  // Assign a driver, then admin enters Order ID -> shows masked phone + confirm button
+  const drv = await db.driver.findFirst({ where: { status: 'AVAILABLE' } })
+  assert.ok(drv)
+  await db.order.update({ where: { id: ordId }, data: { driverId: drv.id, status: 'ASSIGNED', assignedAt: new Date() } })
+
+  await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: 'adm:pin' })
+  const confirmPrompt = await handleBotInput(deps, { chatId: 'adm-pin-1', text: String(ordId) })
+  assert.match(confirmPrompt.text, /0911\*\*\*899/)
+  assert.doesNotMatch(confirmPrompt.text, /0911778899/)
+  assert.ok((confirmPrompt.buttons || []).flat().some((b) => b.callbackData === `adm:pingen:${ordId}`))
+
+  // Confirm Generate PIN -> shows PIN ONLY to admin, full customer phone, exact SMS, and Copy Message button
+  const generated = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: `adm:pingen:${ordId}` })
+  assert.match(generated.text, /🔑 PIN: \d{4}/)
+  assert.match(generated.text, /\(Admin Only\)/)
+  assert.match(generated.text, /0911778899/)
+  assert.match(generated.text, new RegExp(`Your driver has been assigned for order ${ordId}\\.`))
+  const copyBtn = (generated.buttons || []).flat().find((b) => !!b.copyText)
+  assert.ok(copyBtn && copyBtn.copyText?.includes(`Your delivery verification PIN is `))
+  assert.equal(pinChangedCount, 1)
+
+  const ordAfterGen = await db.order.findUnique({ where: { id: ordId } })
+  const firstPin = ordAfterGen?.deliveryPin
+  assert.ok(firstPin && /^\d{4}$/.test(firstPin))
+  assert.equal(ordAfterGen?.pinSmsStatus, 'PIN_GENERATED')
+
+  // Resend / View Same Message reuses the exact same PIN (never regenerates)
+  const resent = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: `adm:pinview:${ordId}` })
+  assert.match(resent.text, new RegExp(`🔑 PIN: ${firstPin}`))
+  assert.equal((await db.order.findUnique({ where: { id: ordId } }))?.deliveryPin, firstPin)
+
+  // Manual SMS status tracking -> mark SMS_SENT
+  const marked = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: `adm:pinsms:${ordId}:SMS_SENT` })
+  assert.match(marked.text, /SMS Status: SMS Sent/)
+  assert.equal((await db.order.findUnique({ where: { id: ordId } }))?.pinSmsStatus, 'SMS_SENT')
+
+  // Regenerate requires two-step explicit authorization
+  const regenPrompt = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: `adm:pinregen:${ordId}` })
+  assert.match(regenPrompt.text, /Authorize PIN Regeneration/)
+  assert.equal((await db.order.findUnique({ where: { id: ordId } }))?.deliveryPin, firstPin)
+
+  const regenDone = await handleBotInput(deps, { chatId: 'adm-pin-1', callbackData: `adm:pinregen_ok:${ordId}` })
+  assert.match(regenDone.text, /🔑 PIN: \d{4}/)
+  assert.equal((await db.order.findUnique({ where: { id: ordId } }))?.pinSmsStatus, 'PIN_GENERATED')
+
+  // Customer cannot self-cancel once a driver is already assigned (PIN remains intact)
+  const cancelBlocked = await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: `cancel:${ordId}` })
+  assert.match(cancelBlocked.text, /This order can no longer be cancelled\./)
+  const stillAssigned = await db.order.findUnique({ where: { id: ordId } })
+  assert.ok(stillAssigned?.deliveryPin && /^\d{4}$/.test(stillAssigned.deliveryPin))
+
+  const hist = await db.orderPinHistory.findMany({ where: { orderId: ordId }, orderBy: { id: 'desc' } })
+  assert.ok(hist.some((h) => h.action === 'PIN_GENERATED'))
+  assert.ok(hist.some((h) => h.action === 'SMS_SMS_SENT'))
+  assert.ok(hist.some((h) => h.action === 'SMS_RESEND_PREPARED'))
+  assert.ok(hist.some((h) => h.action === 'PIN_REGENERATED'))
+})
+
+
 

@@ -160,7 +160,9 @@ export function createMockPrisma() {
         id: 1, userId: 2, merchantId: 1, zoneId: 1, driverId: 1, status: 'DELIVERED',
         subtotal: 630, deliveryFee: 25, tip: 20, total: 675, custLat: 7.236, custLon: 37.902,
         refunded: false, deliveryNote: 'Blue gate near Main Square',
-        deliveredAt: new Date(now.getTime() - 2 * 3600000), deliveryPin: '4821',
+        deliveredAt: new Date(now.getTime() - 2 * 3600000), deliveryPin: null,
+        pinSmsStatus: 'CUSTOMER_CONFIRMED', pinGeneratedAt: new Date(now.getTime() - 2.5 * 3600000),
+        pinGeneratedById: 1, pinGeneratedByName: 'Durame Admin', pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
         createdAt: new Date(now.getTime() - 3 * 3600000),
       },
@@ -168,7 +170,8 @@ export function createMockPrisma() {
         id: 2, userId: 2, merchantId: 1, zoneId: 1, driverId: null, status: 'CONFIRMED',
         subtotal: 420, deliveryFee: 25, tip: 10, total: 455, custLat: 7.236, custLon: 37.902,
         refunded: false, deliveryNote: 'Call on arrival',
-        deliveredAt: null, deliveryPin: '7394',
+        deliveredAt: null, deliveryPin: null,
+        pinSmsStatus: null, pinGeneratedAt: null, pinGeneratedById: null, pinGeneratedByName: null, pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
         createdAt: new Date(now.getTime() - 8 * 60000),
       },
@@ -176,7 +179,8 @@ export function createMockPrisma() {
         id: 3, userId: 2, merchantId: 2, zoneId: 1, driverId: null, status: 'PREPARING',
         subtotal: 430, deliveryFee: 25, tip: 10, total: 465, custLat: 7.236, custLon: 37.902,
         refunded: false, deliveryNote: null,
-        deliveredAt: null, deliveryPin: '5190',
+        deliveredAt: null, deliveryPin: null,
+        pinSmsStatus: null, pinGeneratedAt: null, pinGeneratedById: null, pinGeneratedByName: null, pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
         createdAt: new Date(now.getTime() - 4 * 60000),
       },
@@ -213,12 +217,13 @@ export function createMockPrisma() {
     dispatchOffer: [] as Row[],
     appConfig: [] as Row[],
     inquiry: [] as Row[],
+    orderPinHistory: [] as Row[],
   }
 
   const nextId: Record<string, number> = {
     city: 2, zone: 3, user: 5, merchant: 12, menuItem: 45, driver: 3,
     order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
-    payout: 1, review: 2, notice: 3, dispatchOffer: 1, inquiry: 1,
+    payout: 1, review: 2, notice: 3, dispatchOffer: 1, inquiry: 1, orderPinHistory: 1,
   }
 
   function applySelect(obj: Row, select?: Row): Row {
@@ -298,6 +303,16 @@ export function createMockPrisma() {
           list = sortRows(list, subArgs.orderBy)
           return list.map((o) => hydrate('dispatchOffer', o, subArgs))
         }
+        if (relName === 'pinHistory') {
+          let list = store.orderPinHistory.filter((h) => h.orderId === row.id && matchWhere(h, subArgs.where))
+          list = sortRows(list, subArgs.orderBy)
+          if (subArgs.take != null) list = list.slice(0, subArgs.take)
+          return list.map((h) => hydrate('orderPinHistory', h, subArgs))
+        }
+      }
+      if (model === 'orderPinHistory' && relName === 'order') {
+        const o = store.order.find((x) => x.id === row.orderId)
+        return o ? hydrate('order', o, subArgs) : null
       }
       if (model === 'dispatchOffer') {
         if (relName === 'order') {
@@ -315,7 +330,7 @@ export function createMockPrisma() {
     if (sel) {
       for (const [k, v] of Object.entries(sel)) {
         if (!v) continue
-        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review', 'order', 'offers'].includes(k) && !(k in row)) {
+        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review', 'order', 'offers', 'pinHistory'].includes(k) && !(k in row)) {
           base[k] = resolveRel(k, v)
         } else {
           base[k] = row[k]
@@ -360,7 +375,7 @@ export function createMockPrisma() {
         if (model !== 'setting' && model !== 'telegramLink' && model !== 'appConfig' && d.id === undefined) {
           d.id = nextId[model]++
         }
-        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer', 'inquiry'].includes(model)) {
+        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer', 'inquiry', 'orderPinHistory'].includes(model)) {
           d.createdAt = new Date()
         }
         if (model === 'appConfig') d.updatedAt = new Date()
@@ -380,6 +395,12 @@ export function createMockPrisma() {
           d.refunded = d.refunded ?? false
           d.tip = d.tip ?? 0
           d.platformCut = d.platformCut ?? 0
+          d.deliveryPin = d.deliveryPin ?? null
+          d.pinSmsStatus = d.pinSmsStatus ?? null
+          d.pinGeneratedAt = d.pinGeneratedAt ?? null
+          d.pinGeneratedById = d.pinGeneratedById ?? null
+          d.pinGeneratedByName = d.pinGeneratedByName ?? null
+          d.pinAttempts = d.pinAttempts ?? 0
           if (d.items?.create) {
             for (const item of d.items.create) {
               store.orderItem.push({ id: nextId.orderItem++, orderId: d.id, name: item.name, qty: item.qty, price: item.price })
@@ -519,6 +540,7 @@ export function createMockPrisma() {
     dispatchOffer: makeRepo('dispatchOffer'),
     appConfig: makeRepo('appConfig', ['key']),
     inquiry: makeRepo('inquiry'),
+    orderPinHistory: makeRepo('orderPinHistory'),
     async $transaction(fn: (tx: any) => Promise<any>) {
       return fn(client)
     },
@@ -546,8 +568,48 @@ function normalizeDatabaseUrl(raw: string): string {
       s = `${proto}${user}:${encodeURIComponent(decoded)}@${hostAndRest}`
     }
   }
+  try {
+    const u = new URL(s)
+    const isLocal = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '::1'
+    if (/^postgres(ql)?:$/i.test(u.protocol) && !isLocal) {
+      const curCt = Number(u.searchParams.get('connect_timeout') || '0')
+      if (!curCt || curCt < 15) u.searchParams.set('connect_timeout', '15')
+      if (u.hostname.includes('neon.tech')) {
+        const curPt = Number(u.searchParams.get('pool_timeout') || '0')
+        if (!curPt || curPt < 15) u.searchParams.set('pool_timeout', '15')
+      }
+      s = u.toString()
+    }
+  } catch { /* validated below */ }
   return s
 }
+
+export function isDbConnectivityError(err: unknown): boolean {
+  const code = String((err as any)?.code || '')
+  const msg = String((err as any)?.message || err || '')
+  if (code === 'P1001' || code === 'P1002' || code === 'P1017') return true
+  return /Can't reach database server|Connection terminated|Server has closed the connection|DB_CONNECT_TIMEOUT|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(msg)
+}
+
+function isPreConnectDbError(err: unknown): boolean {
+  const code = String((err as any)?.code || '')
+  const msg = String((err as any)?.message || err || '')
+  if (code === 'P1001' || code === 'P1002') return true
+  return /Can't reach database server|DB_CONNECT_TIMEOUT|ETIMEDOUT|EAI_AGAIN/i.test(msg)
+}
+
+const READ_METHODS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+  '$queryRaw',
+  '$queryRawUnsafe',
+])
 
 const dbHolder: { client: PrismaClient | null; isMock: boolean } = { client: null, isMock: false }
 
@@ -563,6 +625,22 @@ export function fallbackToMockDatabase(reason: string): void {
   dbHolder.client = createMockPrisma()
   dbHolder.isMock = true
   console.warn(`[AI Studio] ${reason} — using in-memory mock database seeded for Durame`)
+}
+
+async function runWithDbRetry<T>(method: string, invoke: () => Promise<T>): Promise<T> {
+  const isRead = READ_METHODS.has(method)
+  const delays = [350, 900]
+  let attempt = 0
+  while (true) {
+    try {
+      return await invoke()
+    } catch (err) {
+      const retryable = isRead ? isDbConnectivityError(err) : isPreConnectDbError(err)
+      if (!retryable || dbHolder.isMock || attempt >= delays.length) throw err
+      const waitMs = delays[attempt++]
+      await new Promise((r) => setTimeout(r, waitMs))
+    }
+  }
 }
 
 export function initDatabase(): PrismaClient {
@@ -587,11 +665,40 @@ export function initDatabase(): PrismaClient {
       console.warn('[AI Studio] PrismaClient failed to initialize — using in-memory mock database', err)
     }
   }
+  const delegateCache = new Map<string | symbol, any>()
   return new Proxy({} as PrismaClient, {
     get(_target, prop) {
       const target = dbHolder.client as any
       const val = target?.[prop]
-      return typeof val === 'function' ? val.bind(target) : val
+      if (typeof val === 'function') {
+        const key = String(prop)
+        if (key === '$queryRaw' || key === '$queryRawUnsafe' || key === '$transaction') {
+          return (...args: any[]) => runWithDbRetry(key, () => (dbHolder.client as any)[prop](...args))
+        }
+        return val.bind(target)
+      }
+      if (val && typeof val === 'object') {
+        if (!delegateCache.has(prop)) {
+          delegateCache.set(
+            prop,
+            new Proxy({}, {
+              get(_dt, method) {
+                const curDelegate = (dbHolder.client as any)?.[prop]
+                const fn = curDelegate?.[method]
+                if (typeof fn !== 'function') return fn
+                const methodKey = String(method)
+                return (...args: any[]) =>
+                  runWithDbRetry(methodKey, () => {
+                    const liveDelegate = (dbHolder.client as any)[prop]
+                    return liveDelegate[method](...args)
+                  })
+              },
+            })
+          )
+        }
+        return delegateCache.get(prop)
+      }
+      return val
     },
   })
 }

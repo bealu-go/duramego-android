@@ -13,8 +13,8 @@ import nodemailer from 'nodemailer'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
-import { fallbackToMockDatabase, initDatabase, isMockDatabase } from './mock-db'
-import { adminCanMove, avgStars, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MIN_STARTING_FEE, pickDriver, pinOk, splitOrder, OPEN_STATUSES } from './rules'
+import { fallbackToMockDatabase, initDatabase, isDbConnectivityError, isMockDatabase } from './mock-db'
+import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MAX_PIN_ATTEMPTS, MIN_STARTING_FEE, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, splitOrder, OPEN_STATUSES } from './rules'
 import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
@@ -76,9 +76,10 @@ app.use((req, res, next) => {
 // Light check for the free pinger: it does NOT touch the database, so Neon can sleep and keep its free compute hours.
 app.get('/ping', (_req, res) => res.json({ ok: true }))
 let dbReadyPromise: Promise<void> | null = null
+let dbReadyDone = false
 app.use(async (_req, _res, next) => {
-  if (dbReadyPromise) {
-    await Promise.race([dbReadyPromise, new Promise((r) => setTimeout(r, 8000))]).catch(() => {})
+  if (dbReadyPromise && !dbReadyDone) {
+    await Promise.race([dbReadyPromise, new Promise((r) => setTimeout(r, 16000))]).catch(() => {})
   }
   next()
 })
@@ -409,13 +410,11 @@ app.get('/events', (req, res) => {
 })
 
 /* ---------- order helpers ---------- */
-// The delivery PIN belongs to the customer only: never send it to drivers, shops or admins.
+// Delivery PINs are generated and viewed ONLY by authorized admins and never exposed in bulk list, customer, driver, or merchant payloads.
 const noPin = <T extends { deliveryPin?: string | null; platformCut?: number }>(o: T) => { const { deliveryPin, platformCut, ...rest } = o; return rest }
-// The owner's share of the delivery fee is private: customers see their PIN but never the cut.
-const noCut = <T extends { platformCut?: number }>(o: T) => { const { platformCut, ...rest } = o; return rest }
 const loginFails = new FailCounter(8, 15 * 60 * 1000)
 const accountFails = new FailCounter(30, 15 * 60 * 1000)
-const pinFails = new FailCounter(5, 30 * 60 * 1000)
+const pinFails = new FailCounter(MAX_PIN_ATTEMPTS, 30 * 60 * 1000)
 
 const OFFER_TTL_MS = 45000
 type CancelBy = 'CUSTOMER' | 'MERCHANT' | 'ADMIN'
@@ -430,14 +429,32 @@ async function closePendingOffersForOrder(orderId: number, excludeDriverId?: num
 async function cancelOrder(id: number, by: CancelBy, reason: string | null, from: OrderStatus[], extraWhere: object = {}) {
   const pending = await db.dispatchOffer.findMany({ where: { orderId: id, status: 'PENDING' }, include: { driver: { select: { userId: true } } } })
   const o = await db.$transaction(async (tx) => {
-    const u = await tx.order.updateMany({ where: { id, status: { in: from }, ...extraWhere }, data: { status: 'CANCELLED', cancelledBy: by, cancelReason: reason } })
+    const existing = await tx.order.findFirst({ where: { id, status: { in: from }, ...extraWhere }, select: { id: true, deliveryPin: true } })
+    if (!existing) return null
+    const hadPin = !!existing.deliveryPin
+    const u = await tx.order.updateMany({
+      where: { id, status: { in: from }, ...extraWhere },
+      data: { status: 'CANCELLED', cancelledBy: by, cancelReason: reason, deliveryPin: null, pinAttempts: 0 },
+    })
     if (u.count === 0) return null
+    if (hadPin) {
+      await tx.orderPinHistory.create({
+        data: {
+          orderId: id,
+          action: 'PIN_INVALIDATED',
+          actorRole: by,
+          channel: 'ORDER_CANCEL',
+          note: reason ? `Order cancelled: ${reason}` : `Order cancelled by ${by}`,
+        },
+      })
+    }
     await tx.dispatchOffer.updateMany({ where: { orderId: id, status: 'PENDING' }, data: { status: 'EXPIRED' } })
     const full = await tx.order.findUniqueOrThrow({ where: { id }, include: { merchant: { select: { ownerId: true } } } })
     if (full.driverId) await tx.driver.updateMany({ where: { id: full.driverId, status: 'ON_DELIVERY' }, data: { status: 'AVAILABLE' } })
     return full
   })
   if (!o) return null
+  pinFails.reset('order' + id)
   invalidateDriverOrdersCache(o.driverId)
   emit('order.status', o, { status: 'CANCELLED', reason: reason || undefined, by })
   if (o.merchant.ownerId && by !== 'MERCHANT') emitUser(o.merchant.ownerId, 'order.cancelled', { orderId: id })
@@ -549,8 +566,9 @@ const scheduleDispatch = () => {
       }
     } catch (e) { log('error', 'auto_dispatch', { err: String(e) }) } finally { dispatching = false }
   }
-  if (!dispatchTimer) dispatchTimer = setInterval(tick, 5000)
-  setTimeout(tick, 300)
+  if (!dispatchTimer) { dispatchTimer = setInterval(tick, 5000); dispatchTimer.unref?.() }
+  const initialTick = setTimeout(tick, 300)
+  initialTick.unref?.()
 }
 
 /* ---------- auth ---------- */
@@ -736,14 +754,14 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator:
   if ((await db.order.count({ where: { userId: me(req).id, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
   const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
   const order = await db.order.create({
-    data: { deliveryPin: makePin(), platformCut, status: initialStatus, userId: me(req).id, merchantId: m.id, zoneId: m.zoneId, subtotal, deliveryFee, tip: b.data.tip,
+    data: { deliveryPin: null, pinAttempts: 0, platformCut, status: initialStatus, userId: me(req).id, merchantId: m.id, zoneId: m.zoneId, subtotal, deliveryFee, tip: b.data.tip,
       total: subtotal + deliveryFee + b.data.tip, custLat: b.data.lat, custLon: b.data.lon, deliveryNote: b.data.deliveryNote || null, items: { create: lines } },
   })
   emit('order.created', order, { status: order.status })
   if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
   if (fees.autoAccept) scheduleDispatch()
   else tellAdmins({ en: `New order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
-  res.status(201).json(noCut(order))
+  res.status(201).json(noPin(order))
 }))
 
 const tellAdmins = async (msg: { en: string; am: string }, orderId?: number) => {
@@ -763,7 +781,7 @@ app.get('/orders/mine', need(), wrap(async (req, res) => {
     ? await db.dispatchOffer.findMany({ where: { orderId: { in: openIds }, status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
     : []
   const pMap = new Map(pending.map((p) => [p.orderId, { name: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
-  res.json(orders.map((o) => ({ ...noCut(o), pendingDriver: pMap.get(o.id) ?? null })))
+  res.json(orders.map((o) => ({ ...noPin(o), pendingDriver: pMap.get(o.id) ?? null })))
 }))
 
 // A customer can cancel before a rider is assigned (confirmed, or auto-accepted preparing without a driver).
@@ -771,10 +789,10 @@ app.post('/orders/:id/cancel', need(), wrap(async (req, res) => {
   const id = pid(req)
   const o = await cancelOrder(id, 'CUSTOMER', null, ['CONFIRMED', 'PREPARING'], { userId: me(req).id, driverId: null })
   if (!o) return res.status(409).json({ error: 'CANNOT_CANCEL' })
-  res.json(noCut(o))
+  res.json(noPin(o))
 }))
 
-// Live tracking: only the customer of the order, only while a rider is on it.
+// Live tracking: only the customer of the order, only while a rider is on it. Never returns the delivery PIN.
 app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   const o = await db.order.findFirst({
     where: { id: pid(req), userId: me(req).id },
@@ -784,7 +802,7 @@ app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   const active = o.status === 'ASSIGNED' || o.status === 'ON_THE_WAY'
   const drv = active && o.driver ? overlayDriverPos(o.driver) : null
   res.json({
-    id: o.id, status: o.status, pin: active ? o.deliveryPin : null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
+    id: o.id, status: o.status, pinSmsStatus: o.pinSmsStatus ?? null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
     driver: drv ? { name: drv.name, vehicle: drv.vehicle, lat: drv.lat, lon: drv.lon, lastSeen: drv.lastSeen } : null,
   })
 }))
@@ -853,7 +871,175 @@ app.get('/admin/orders', admin, wrap(async (req, res) => {
   const orders = await db.order.findMany({ where: s.data ? { status: s.data } : {}, orderBy: { createdAt: 'desc' }, take: 200, include })
   const pending = await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
   const pMap = new Map(pending.map((p) => [p.orderId, { driverId: p.driverId, driverName: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
-  res.json(orders.map((o) => ({ ...noPin(o), pendingOffer: pMap.get(o.id) ?? null })))
+  res.json(orders.map((o) => ({ ...noPin(o), hasPin: !!o.deliveryPin, pendingOffer: pMap.get(o.id) ?? null })))
+}))
+
+async function loadAdminPinPayload(id: number) {
+  const ord = await db.order.findUnique({
+    where: { id },
+    include: {
+      user: { select: { id: true, name: true, phone: true } },
+      merchant: { select: { id: true, name: true, vertical: true } },
+      driver: { select: { id: true, name: true, vehicle: true } },
+      zone: { select: { name: true } },
+      items: true,
+      pinHistory: { orderBy: { id: 'desc' }, take: 30 },
+    },
+  })
+  if (!ord) throw httpErr(404, 'NOT_FOUND')
+  if (!OPEN_STATUSES.includes(ord.status)) {
+    const err = httpErr(409, 'ORDER_NOT_ACTIVE') as any
+    err.statusText = ord.status
+    throw err
+  }
+  if (!ord.driverId || !ord.driver) {
+    throw httpErr(409, 'NO_DRIVER_ASSIGNED')
+  }
+  const smsStatus: PinSmsStatus | null = ord.pinSmsStatus && PIN_SMS_STATUSES.includes(ord.pinSmsStatus as PinSmsStatus)
+    ? (ord.pinSmsStatus as PinSmsStatus)
+    : (ord.deliveryPin ? 'PIN_GENERATED' : null)
+  return {
+    order: {
+      id: ord.id,
+      status: ord.status,
+      total: ord.total,
+      subtotal: ord.subtotal,
+      deliveryFee: ord.deliveryFee,
+      tip: ord.tip,
+      createdAt: ord.createdAt,
+      merchantName: ord.merchant.name,
+      zoneName: ord.zone.name,
+      driver: ord.driver,
+      items: ord.items,
+      deliveryNote: ord.deliveryNote,
+    },
+    customer: {
+      id: ord.user.id,
+      name: ord.user.name,
+      phone: ord.user.phone,
+    },
+    hasPin: !!ord.deliveryPin,
+    pin: ord.deliveryPin,
+    smsMessage: ord.deliveryPin ? buildCustomerPinSms(ord.id, ord.deliveryPin) : null,
+    smsStatus,
+    pinGeneratedAt: ord.pinGeneratedAt ?? null,
+    pinGeneratedById: ord.pinGeneratedById ?? null,
+    pinGeneratedByName: ord.pinGeneratedByName ?? null,
+    pinAttempts: ord.pinAttempts ?? 0,
+    maxPinAttempts: MAX_PIN_ATTEMPTS,
+    pinLocked: (ord.pinAttempts ?? 0) >= MAX_PIN_ATTEMPTS || pinFails.blocked('order' + ord.id),
+    history: ord.pinHistory || [],
+  }
+}
+
+app.get('/admin/orders/:id/pin', admin, wrap(async (req, res) => {
+  res.json(await loadAdminPinPayload(pid(req)))
+}))
+
+app.post('/admin/orders/:id/pin/generate', admin, wrap(async (req, res) => {
+  const b = z.object({
+    regenerate: z.boolean().optional(),
+    authorizeRegenerate: z.boolean().optional(),
+    channel: z.enum(['ADMIN_WEB', 'TELEGRAM_BOT']).optional(),
+  }).safeParse(req.body ?? {})
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  const cur = await loadAdminPinPayload(id)
+  const isRegen = cur.hasPin
+  if (isRegen && !(b.data.regenerate === true && b.data.authorizeRegenerate === true)) {
+    return res.status(409).json({
+      error: 'PIN_ALREADY_EXISTS',
+      smsStatus: cur.smsStatus,
+      pinGeneratedAt: cur.pinGeneratedAt,
+      pinGeneratedByName: cur.pinGeneratedByName,
+    })
+  }
+  const adminUser = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, name: true } })
+  const actorId = adminUser?.id ?? me(req).id
+  const actorName = adminUser?.name ?? 'Admin'
+  const newPin = makePin()
+  const now = new Date()
+  await db.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id },
+      data: {
+        deliveryPin: newPin,
+        pinSmsStatus: 'PIN_GENERATED',
+        pinGeneratedAt: now,
+        pinGeneratedById: actorId,
+        pinGeneratedByName: actorName,
+        pinAttempts: 0,
+      },
+    })
+    await tx.orderPinHistory.create({
+      data: {
+        orderId: id,
+        action: isRegen ? 'PIN_REGENERATED' : 'PIN_GENERATED',
+        actorId,
+        actorRole: 'ADMIN',
+        actorName,
+        channel: b.data.channel || 'ADMIN_WEB',
+        note: isRegen ? 'Admin explicitly authorized PIN regeneration' : 'Delivery PIN generated manually by admin',
+      },
+    })
+  })
+  pinFails.reset('order' + id)
+  adminEmit('order.status', { orderId: id })
+  log('info', isRegen ? 'admin_pin_regenerated' : 'admin_pin_generated', { admin: actorId, order: id })
+  res.status(isRegen ? 200 : 201).json(await loadAdminPinPayload(id))
+}))
+
+app.patch('/admin/orders/:id/pin/sms-status', admin, wrap(async (req, res) => {
+  const b = z.object({
+    status: z.enum(['PIN_GENERATED', 'SMS_PENDING', 'SMS_SENT', 'CUSTOMER_CONFIRMED']),
+    channel: z.enum(['ADMIN_WEB', 'TELEGRAM_BOT']).optional(),
+    note: z.string().trim().max(120).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  const cur = await loadAdminPinPayload(id)
+  if (!cur.hasPin) return res.status(409).json({ error: 'PIN_NOT_GENERATED' })
+  const adminUser = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, name: true } })
+  const actorId = adminUser?.id ?? me(req).id
+  const actorName = adminUser?.name ?? 'Admin'
+  await db.$transaction(async (tx) => {
+    await tx.order.update({ where: { id }, data: { pinSmsStatus: b.data.status } })
+    await tx.orderPinHistory.create({
+      data: {
+        orderId: id,
+        action: `SMS_${b.data.status}`,
+        actorId,
+        actorRole: 'ADMIN',
+        actorName,
+        channel: b.data.channel || 'ADMIN_WEB',
+        note: b.data.note || `Manual SMS status marked ${b.data.status}`,
+      },
+    })
+  })
+  adminEmit('order.status', { orderId: id })
+  log('info', 'admin_pin_sms_status', { admin: actorId, order: id, status: b.data.status })
+  res.json(await loadAdminPinPayload(id))
+}))
+
+app.post('/admin/orders/:id/pin/resend-log', admin, wrap(async (req, res) => {
+  const b = z.object({ channel: z.enum(['ADMIN_WEB', 'TELEGRAM_BOT']).optional() }).safeParse(req.body ?? {})
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  const cur = await loadAdminPinPayload(id)
+  if (!cur.hasPin) return res.status(409).json({ error: 'PIN_NOT_GENERATED' })
+  const adminUser = await db.user.findUnique({ where: { id: me(req).id }, select: { id: true, name: true } })
+  await db.orderPinHistory.create({
+    data: {
+      orderId: id,
+      action: 'SMS_RESEND_PREPARED',
+      actorId: adminUser?.id ?? me(req).id,
+      actorRole: 'ADMIN',
+      actorName: adminUser?.name ?? 'Admin',
+      channel: b.data.channel || 'ADMIN_WEB',
+      note: 'Admin prepared resend SMS with existing active PIN',
+    },
+  })
+  res.json(await loadAdminPinPayload(id))
 }))
 
 app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
@@ -974,7 +1160,8 @@ app.post('/admin/orders/phone', admin, wrap(async (req, res) => {
 
   const order = await db.order.create({
     data: {
-      deliveryPin: makePin(),
+      deliveryPin: null,
+      pinAttempts: 0,
       platformCut,
       status: initialStatus,
       userId: customer.id,
@@ -1231,24 +1418,72 @@ app.patch('/driver/orders/:id/status', driverOnly, wrap(async (req, res) => {
   const d = await myDriver(req)
   const id = pid(req)
   if (b.data.status === 'DELIVERED') {
-    const ord = await db.order.findFirst({ where: { id, driverId: d.id, status: 'ON_THE_WAY' }, select: { deliveryPin: true } })
+    const ord = await db.order.findFirst({ where: { id, driverId: d.id, status: 'ON_THE_WAY' }, select: { id: true, deliveryPin: true, pinAttempts: true } })
     if (!ord) return res.status(409).json({ error: 'WRONG_STATE' })
+    if (!ord.deliveryPin) return res.status(409).json({ error: 'PIN_NOT_GENERATED' })
+    if (!b.data.pin) return res.status(400).json({ error: 'PIN_REQUIRED' })
     const key = 'order' + id
-    if (pinFails.blocked(key)) return res.status(429).json({ error: 'TOO_MANY_PIN' })
-    if (!pinOk(ord.deliveryPin, b.data.pin)) { pinFails.fail(key); return res.status(400).json({ error: 'BAD_PIN' }) }
+    const curAttempts = ord.pinAttempts ?? 0
+    if (curAttempts >= MAX_PIN_ATTEMPTS || pinFails.blocked(key)) {
+      return res.status(429).json({ error: 'TOO_MANY_PIN', remainingAttempts: 0 })
+    }
+    if (!pinOk(ord.deliveryPin, b.data.pin)) {
+      pinFails.fail(key)
+      const nextAttempts = curAttempts + 1
+      await db.order.update({ where: { id }, data: { pinAttempts: nextAttempts } })
+      const lockedNow = nextAttempts >= MAX_PIN_ATTEMPTS || pinFails.blocked(key)
+      await db.orderPinHistory.create({
+        data: {
+          orderId: id,
+          action: lockedNow ? 'PIN_LOCKED' : 'VERIFY_FAILED',
+          actorId: d.userId ?? me(req).id,
+          actorRole: 'DRIVER',
+          actorName: d.name,
+          channel: 'DRIVER_APP',
+          note: lockedNow
+            ? `PIN verification locked after ${nextAttempts} failed attempts`
+            : `Incorrect PIN attempt (${nextAttempts}/${MAX_PIN_ATTEMPTS})`,
+        },
+      })
+      const remainingAttempts = Math.max(0, MAX_PIN_ATTEMPTS - nextAttempts)
+      if (lockedNow) return res.status(429).json({ error: 'TOO_MANY_PIN', remainingAttempts: 0 })
+      return res.status(400).json({ error: 'BAD_PIN', remainingAttempts })
+    }
+    const completed = await db.$transaction(async (tx) => {
+      const u = await tx.order.updateMany({
+        where: { id, driverId: d.id, status: 'ON_THE_WAY', deliveryPin: ord.deliveryPin },
+        data: { status: 'DELIVERED', deliveredAt: new Date(), deliveryPin: null, pinAttempts: 0 },
+      })
+      if (u.count === 0) return null
+      await tx.driver.update({ where: { id: d.id }, data: { status: 'AVAILABLE' } })
+      await tx.orderPinHistory.create({
+        data: {
+          orderId: id,
+          action: 'VERIFY_SUCCESS',
+          actorId: d.userId ?? me(req).id,
+          actorRole: 'DRIVER',
+          actorName: d.name,
+          channel: 'DRIVER_APP',
+          note: 'Delivery PIN verified by driver; order marked DELIVERED and PIN invalidated',
+        },
+      })
+      return tx.order.findUniqueOrThrow({ where: { id } })
+    })
+    if (!completed) return res.status(409).json({ error: 'WRONG_STATE' })
     pinFails.reset(key)
+    invalidateDriverOrdersCache(d.id)
+    emit('order.status', completed, { status: completed.status })
+    scheduleDispatch()
+    return res.json(noPin(completed))
   }
-  const from: OrderStatus = b.data.status === 'ON_THE_WAY' ? 'ASSIGNED' : 'ON_THE_WAY'
   const r = await db.$transaction(async (tx) => {
-    const u = await tx.order.updateMany({ where: { id, driverId: d.id, status: from }, data: { status: b.data.status, ...(b.data.status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } })
+    const u = await tx.order.updateMany({ where: { id, driverId: d.id, status: 'ASSIGNED' }, data: { status: 'ON_THE_WAY' } })
     if (u.count === 0) return null
-    if (b.data.status === 'DELIVERED') await tx.driver.update({ where: { id: d.id }, data: { status: 'AVAILABLE' } })
     return tx.order.findUniqueOrThrow({ where: { id } })
   })
   if (!r) return res.status(409).json({ error: 'WRONG_STATE' })
   invalidateDriverOrdersCache(d.id)
   emit('order.status', r, { status: r.status })
-  if (r.status === 'DELIVERED') scheduleDispatch()
   res.json(noPin(r))
 }))
 app.post('/admin/drivers/:id/account', admin, wrap(async (req, res) => {
@@ -1772,19 +2007,36 @@ const botDeps: BotDeps = {
   onMerchantApproved: () => {
     invalidateMerchantsCache()
   },
+  onPinChanged: (orderId: number) => {
+    pinFails.reset('order' + orderId)
+    adminEmit('order.status', { orderId })
+  },
 }
 
 const sendBotReply = async (chatId: string, reply: BotReply) => {
+  const hasCopyBtn = !!reply.buttons?.some((row) => row.some((b) => !!b.copyText))
+  const buildKeyboard = (allowCopy: boolean) => ({
+    inline_keyboard: (reply.buttons || []).map((row) =>
+      row.map((b) =>
+        allowCopy && b.copyText
+          ? { text: b.text, copy_text: { text: b.copyText } }
+          : { text: b.text, callback_data: b.callbackData || 'home' }
+      )
+    ),
+  })
   const reply_markup: any = reply.requestContact
     ? { keyboard: [[{ text: '📱 Share my phone number / ስልኬን አጋራ', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true }
     : reply.requestLocation
       ? { keyboard: [[{ text: '📍 Share my location / አካባቢዬን አጋራ', request_location: true }]], resize_keyboard: true, one_time_keyboard: true }
       : reply.buttons?.length
-        ? { inline_keyboard: reply.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.callbackData }))) }
+        ? buildKeyboard(true)
         : reply.removeKeyboard
           ? { remove_keyboard: true }
           : undefined
-  await tg('sendMessage', { chat_id: chatId, text: reply.text, ...(reply_markup ? { reply_markup } : {}) })
+  const res = await tgJson('sendMessage', { chat_id: chatId, text: reply.text, ...(reply_markup ? { reply_markup } : {}) })
+  if (hasCopyBtn && res && !res.ok) {
+    await tgJson('sendMessage', { chat_id: chatId, text: reply.text, reply_markup: buildKeyboard(false) })
+  }
 }
 
 const BOT_COMMANDS = [
@@ -2432,8 +2684,14 @@ app.get('/.well-known/assetlinks.json', (_req, res) => {
 })
 app.use(express.static(webDir))
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  if (err?.status && err.status < 500) {
+    return res.status(err.status).json({ error: err.message })
+  }
+  if (isDbConnectivityError(err)) {
+    log('error', 'db_unavailable', { method: req.method, path: req.path, err: String(err?.message || err) })
+    return res.status(503).json({ error: 'DATABASE_DOWN' })
+  }
   log('error', 'unhandled', { method: req.method, path: req.path, err: String(err?.message || err), stack: String(err?.stack || '').split('\n').slice(0, 4).join(' | ') })
-  if (err?.status && err.status < 500) return res.status(err.status).json({ error: err.message })
   res.status(500).json({ error: 'SERVER_ERROR' })
 })
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', { err: String(e) }))
@@ -2495,20 +2753,21 @@ async function ensureExtraCatalog() {
 const isAiStudioPreview = Boolean(process.env.APPLET_ID || process.env.CONTROL_PLANE_API_DIR)
 
 async function ensureDurameDatabase() {
-  if (isMockDatabase() || !process.env.DATABASE_URL) {
-    await loadTokenVersions()
-    await ensureExtraCatalog()
-    return
-  }
   try {
-    if (isAiStudioPreview) {
-      await Promise.race([
-        db.$queryRaw`SELECT 1`,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('DB_CONNECT_TIMEOUT')), 5000)),
-      ])
-    } else {
-      await db.$queryRaw`SELECT 1`
+    if (isMockDatabase() || !process.env.DATABASE_URL) {
+      await loadTokenVersions()
+      await ensureExtraCatalog()
+      return
     }
+    try {
+      if (isAiStudioPreview) {
+        await Promise.race([
+          db.$queryRaw`SELECT 1`,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('DB_CONNECT_TIMEOUT')), 15000)),
+        ])
+      } else {
+        await db.$queryRaw`SELECT 1`
+      }
     try {
       await Promise.all([
         db.setting.findMany(),
@@ -2518,6 +2777,8 @@ async function ensureDurameDatabase() {
         db.review.count(),
         db.inquiry.count(),
         db.appConfig.count(),
+        db.orderPinHistory.count(),
+        db.order.findFirst({ select: { id: true, pinSmsStatus: true, pinAttempts: true } }),
       ])
     } catch (schemaErr: any) {
       const code = String(schemaErr?.code || '')
@@ -2643,20 +2904,28 @@ async function ensureDurameDatabase() {
     await ensureExtraCatalog()
     log('info', 'postgres_bootstrapped', { city: city.name })
   } catch (e) {
-    log('error', 'postgres_bootstrap_failed', { err: String(e) })
+    log(isAiStudioPreview ? 'warn' : 'error', 'postgres_bootstrap_failed', { err: String(e) })
     if (isAiStudioPreview) {
       fallbackToMockDatabase('DATABASE_URL connection/auth failed in AI Studio preview (update or remove DATABASE_URL in AI Studio Secrets)')
       await ensureExtraCatalog()
     }
   }
+  } finally {
+    dbReadyDone = true
+  }
 }
 
-const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
-const server = app.listen(port, '0.0.0.0', () => {
-  console.log(`GO DELIVERY API on :${port}`)
-  dbReadyPromise = ensureDurameDatabase()
-  void initTelegramLive()
-})
-const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }
-process.on('SIGINT', stop)
-process.on('SIGTERM', stop)
+export { app, db, ensureDurameDatabase }
+
+if (process.env.GO_DELIVERY_NO_LISTEN !== '1') {
+  const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`GO DELIVERY API on :${port}`)
+    dbReadyPromise = ensureDurameDatabase()
+    void initTelegramLive()
+  })
+  const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
+}
+

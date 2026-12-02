@@ -353,8 +353,8 @@ body.dm-web-on #app{padding-top:0}
       ],
       [
         T('What is the 4-digit Handover PIN?', 'ባለ 4 ቁጥር የመረከቢያ ኮድ (PIN) ምንድን ነው?'),
-        T('Every order creates a private 4-digit PIN on your order screen. Tell this number to your rider when your order arrives so your handover is confirmed safely.',
-          'ለእያንዳንዱ ትዕዛዝ ሚስጥራዊ ባለ 4 ቁጥር ኮድ በስልክዎ ላይ ይታያል። ትዕዛዝዎ ሲደርስ ለአድራሹ ይህን ቁጥር ሲነግሩት መረከብዎ በትክክል ይረጋገጣል።')
+        T('Once a rider is assigned to your order, GO DELIVERY sends your private 4-digit verification PIN to your registered phone via SMS. Share this PIN with your rider only after receiving your order.',
+          'አድራሽ ለትዕዛዝዎ ከተመደበ በኋላ ባለ 4 ቁጥር የመረከቢያ ኮድዎ (PIN) ወደ ስልክዎ በSMS ይላክልዎታል። ትዕዛዝዎን ከተቀበሉ በኋላ ብቻ ይህን ቁጥር ለአድራሹ ይንገሩ።')
       ],
       [
         T('Can I order using Telegram without installing anything?', 'መተግበሪያ ሳልጭን በቴሌግራም ማዘዝ እችላለሁ?'),
@@ -569,8 +569,8 @@ body.dm-web-on #app{padding-top:0}
       ],
       [
         T('3. 4-Digit Handover PIN & Cash on Delivery', '3. ባለ 4 ቁጥር ኮድ እና ክፍያ'),
-        T('Customers agree to pay Cash on Delivery upon arrival and verify receipt by sharing their private 4-digit Handover PIN with the rider.',
-          'ትዕዛዝዎ ሲደርስ በጥሬ ገንዘብ መክፈል እና ዕቃውን መረከብዎን በባለ 4 ቁጥር ኮድዎ ማረጋገጥ ይኖርብዎታል።')
+        T('Customers agree to pay Cash on Delivery upon arrival and verify receipt by sharing the private 4-digit Handover PIN sent via SMS only after receiving their order.',
+          'ትዕዛዝዎ ሲደርስ በጥሬ ገንዘብ መክፈል እና ዕቃውን ከተረከቡ በኋላ በSMS የተላከልዎትን ባለ 4 ቁጥር ኮድ ለአድራሹ በመንገር ማረጋገጥ ይኖርብዎታል።')
       ],
       [
         T('4. Order Cancellations & Quality', '4. ትዕዛዝ መሰረዝ እና ጥራት'),

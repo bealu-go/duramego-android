@@ -2,19 +2,24 @@ import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import { OrderStatus, PrismaClient } from '@prisma/client'
 import {
+  buildCustomerPinSms,
   DURAME_ORDER_RADIUS_KM,
   effectiveRadiusKm,
   feeBreakdown,
   haversineKm,
   isInEthiopia,
   makePin,
+  maskPhone,
   MIN_STARTING_FEE,
   OPEN_STATUSES,
+  PIN_SMS_LABEL,
+  PIN_SMS_STATUSES,
+  PinSmsStatus,
 } from './rules'
 
 export const BOT_ADMIN_PHONE = '0974550540'
 
-export type BotButton = { text: string; callbackData: string }
+export type BotButton = { text: string; callbackData?: string; copyText?: string }
 export type BotReply = {
   text: string
   buttons?: BotButton[][]
@@ -36,7 +41,7 @@ export type BotSession = {
   lon: number | null
   cart: BotCart | null
   deliveryNote: string | null
-  awaiting: 'note' | 'location' | 'contact_confirm' | null
+  awaiting: 'note' | 'location' | 'contact_confirm' | 'adm_pin_order_id' | null
   updatedAt: number
 }
 
@@ -54,6 +59,7 @@ export type BotDeps = {
   emitOrderCreated: (order: { id: number; userId: number; status: OrderStatus }, merchantOwnerId: number | null, merchantName: string) => void
   onOrderCancelled?: (order: { id: number; userId: number; merchantId: number; driverId: number | null }) => void
   onMerchantApproved?: () => void
+  onPinChanged?: (orderId: number) => void
 }
 
 const SESSION_TTL_MS = 24 * 3600 * 1000
@@ -479,11 +485,11 @@ async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean)
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0)
   const platformCut = Math.min(fees.platformCut, q.fee)
   const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
-  const pin = makePin()
 
   const order = await deps.db.order.create({
     data: {
-      deliveryPin: pin,
+      deliveryPin: null,
+      pinAttempts: 0,
       platformCut,
       status: initialStatus,
       userId: user.id,
@@ -514,7 +520,7 @@ async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean)
       `Delivery: ETB ${q.fee} (${distanceKm.toFixed(1)} km)`,
       `Total (COD): ETB ${order.total}`,
       `ETA: ${eta.etaMin}–${eta.etaMax} min`,
-      `🔐 Delivery PIN: ${pin}`,
+      `📲 Once a rider is assigned, you will receive your 4-digit delivery verification PIN via SMS.`,
     ].join('\n'),
     buttons: [
       [{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }, { text: `⬅️ ${t.backHome}`, callbackData: 'home' }],
@@ -565,10 +571,25 @@ async function cancelBotOrder(deps: BotDeps, s: BotSession, orderId: number): Pr
   if (!ord || !(ord.status === 'CONFIRMED' || (ord.status === 'PREPARING' && !ord.driverId))) {
     return { text: t.cannotCancel, buttons: [[{ text: `📦 ${t.myOrders}`, callbackData: 'myorders' }]] }
   }
+  const hadPin = !!ord.deliveryPin
   const updated = await deps.db.order.update({
     where: { id: ord.id },
-    data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: 'Cancelled via Telegram Bot' },
+    data: { status: 'CANCELLED', cancelledBy: 'CUSTOMER', cancelReason: 'Cancelled via Telegram Bot', deliveryPin: null, pinAttempts: 0 },
   })
+  if (hadPin) {
+    await deps.db.orderPinHistory.create({
+      data: {
+        orderId: ord.id,
+        action: 'PIN_INVALIDATED',
+        actorId: user.id,
+        actorRole: 'CUSTOMER',
+        actorName: user.name,
+        channel: 'TELEGRAM_BOT',
+        note: 'Order cancelled via Telegram Bot',
+      },
+    })
+    deps.onPinChanged?.(ord.id)
+  }
   deps.onOrderCancelled?.(updated)
   return {
     text: `❌ Order #${orderId}: ${t.cancelled}`,
@@ -593,6 +614,7 @@ async function adminHomeReply(deps: BotDeps, s: BotSession): Promise<BotReply> {
       `🛵 Free Drivers: ${freeDrivers}`,
     ].join('\n'),
     buttons: [
+      [{ text: `🔐 Generate Delivery PIN`, callbackData: 'adm:pin' }],
       [
         { text: `📥 Inbox (${openInquiries})`, callbackData: 'adm:inbox' },
         { text: `🏪 Approvals (${pendingShops})`, callbackData: 'adm:shops' },
@@ -686,16 +708,152 @@ async function adminActiveOrdersReply(deps: BotDeps): Promise<BotReply> {
   } else {
     for (const o of orders) {
       const drv = o.driver ? `🛵 ${o.driver.name}` : '⏳ Unassigned'
-      lines.push('', `#${o.id} · ${o.status} · ETB ${o.total}`, `🏪 ${o.merchant.name} · 👤 ${o.user.name} (${o.user.phone}) · ${drv}`)
+      const smsSt = o.pinSmsStatus && PIN_SMS_LABEL[o.pinSmsStatus as PinSmsStatus]
+        ? ` · 🔐 ${PIN_SMS_LABEL[o.pinSmsStatus as PinSmsStatus]}`
+        : (o.driver ? ' · 🔐 No PIN yet' : '')
+      lines.push('', `#${o.id} · ${o.status} · ETB ${o.total}${smsSt}`, `🏪 ${o.merchant.name} · 👤 ${o.user.name} (${o.user.phone}) · ${drv}`)
     }
   }
   return {
     text: lines.join('\n'),
     buttons: [
+      [{ text: `🔐 Generate Delivery PIN`, callbackData: 'adm:pin' }],
       [
         { text: `🔄 Refresh`, callbackData: 'adm:orders' },
         { text: `🛡️ Admin Panel`, callbackData: 'adm:home' },
       ],
+    ],
+  }
+}
+
+async function resolveAdminPinOrder(deps: BotDeps, orderId: number) {
+  const ord = await deps.db.order.findUnique({
+    where: { id: orderId },
+    include: {
+      user: { select: { id: true, name: true, phone: true } },
+      merchant: { select: { name: true } },
+      driver: { select: { id: true, name: true, vehicle: true } },
+    },
+  })
+  if (!ord) {
+    return {
+      ok: false as const,
+      reply: {
+        text: `❌ Order #${orderId} was not found.`,
+        buttons: [[{ text: '🔍 Try Another Order ID', callbackData: 'adm:pin' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }]],
+      },
+    }
+  }
+  if (!OPEN_STATUSES.includes(ord.status)) {
+    return {
+      ok: false as const,
+      reply: {
+        text: `❌ Order #${orderId} is ${ord.status} and is no longer active.`,
+        buttons: [[{ text: '🔍 Try Another Order ID', callbackData: 'adm:pin' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }]],
+      },
+    }
+  }
+  if (!ord.driverId || !ord.driver) {
+    return {
+      ok: false as const,
+      reply: {
+        text: `⚠️ Order #${orderId} does not have an assigned driver yet.\nAssign a driver first before generating a delivery PIN.`,
+        buttons: [[{ text: '📦 Active Orders', callbackData: 'adm:orders' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }]],
+      },
+    }
+  }
+  const smsStatus: PinSmsStatus =
+    ord.pinSmsStatus && PIN_SMS_STATUSES.includes(ord.pinSmsStatus as PinSmsStatus)
+      ? (ord.pinSmsStatus as PinSmsStatus)
+      : 'PIN_GENERATED'
+  return { ok: true as const, ord, smsStatus }
+}
+
+async function getBotAdminActor(deps: BotDeps, s: BotSession) {
+  const adminUser = await deps.db.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true, name: true } })
+  return {
+    actorId: adminUser?.id ?? null,
+    actorName: adminUser?.name || s.contactName || 'Telegram Admin',
+  }
+}
+
+function adminPinLookupReply(ord: any, smsStatus: PinSmsStatus): BotReply {
+  const masked = maskPhone(ord.user?.phone)
+  if (ord.deliveryPin) {
+    return {
+      text: [
+        `🔐 Order #${ord.id} Already Has an Active PIN`,
+        '',
+        `Order Status: ${ord.status}`,
+        `Shop: ${ord.merchant.name}`,
+        `Driver: ${ord.driver.name} (${ord.driver.vehicle})`,
+        `Customer: ${ord.user.name} (${masked})`,
+        `Total: ETB ${ord.total}`,
+        `SMS Tracking: ${PIN_SMS_LABEL[smsStatus]}`,
+        '',
+        `Choose whether to view & resend the same SMS or authorize a new PIN:`,
+      ].join('\n'),
+      buttons: [
+        [{ text: '📩 View / Resend Same SMS', callbackData: `adm:pinview:${ord.id}` }],
+        [{ text: '♻️ Authorize Regenerate PIN', callbackData: `adm:pinregen:${ord.id}` }],
+        [{ text: '🔍 Another Order ID', callbackData: 'adm:pin' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }],
+      ],
+    }
+  }
+  return {
+    text: [
+      `🔐 Confirm Delivery PIN Generation`,
+      '',
+      `Order ID: #${ord.id} (${ord.status})`,
+      `Shop: ${ord.merchant.name}`,
+      `Driver: ${ord.driver.name} (${ord.driver.vehicle})`,
+      `Customer: ${ord.user.name}`,
+      `Registered Phone: ${masked}`,
+      `Total (COD): ETB ${ord.total}`,
+      '',
+      `Confirm PIN generation for Order #${ord.id}?`,
+    ].join('\n'),
+    buttons: [
+      [{ text: `✅ Confirm & Generate PIN`, callbackData: `adm:pingen:${ord.id}` }],
+      [{ text: '🔍 Another Order ID', callbackData: 'adm:pin' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }],
+    ],
+  }
+}
+
+function adminPinResultReply(ord: any, smsStatus: PinSmsStatus, headerNote?: string): BotReply {
+  const smsMessage = buildCustomerPinSms(ord.id, ord.deliveryPin)
+  const lines: string[] = []
+  if (headerNote) lines.push(headerNote, '')
+  lines.push(
+    `🔐 Delivery PIN — Order #${ord.id} (Admin Only)`,
+    `🔑 PIN: ${ord.deliveryPin}`,
+    `👤 Customer: ${ord.user.name}`,
+    `📱 Customer Phone: ${ord.user.phone}`,
+    `🛵 Driver: ${ord.driver.name}`,
+    `📌 SMS Status: ${PIN_SMS_LABEL[smsStatus]}`,
+    '',
+    `✉️ Prepared SMS Message:`,
+    smsMessage,
+  )
+  return {
+    text: lines.join('\n'),
+    buttons: [
+      [{ text: '📋 Copy Message', copyText: smsMessage }],
+      [
+        { text: smsStatus === 'SMS_PENDING' ? '• SMS Pending •' : '⏳ SMS Pending', callbackData: `adm:pinsms:${ord.id}:SMS_PENDING` },
+        { text: smsStatus === 'SMS_SENT' ? '• SMS Sent ✓ •' : '✅ SMS Sent', callbackData: `adm:pinsms:${ord.id}:SMS_SENT` },
+      ],
+      [
+        {
+          text: smsStatus === 'CUSTOMER_CONFIRMED' ? '• Customer Confirmed ✓ •' : '👍 Customer Confirmed PIN Received',
+          callbackData: `adm:pinsms:${ord.id}:CUSTOMER_CONFIRMED`,
+        },
+      ],
+      [
+        { text: '📩 Resend Same Message', callbackData: `adm:pinview:${ord.id}` },
+        { text: '♻️ Regenerate PIN', callbackData: `adm:pinregen:${ord.id}` },
+      ],
+      [{ text: '🔍 Another Order', callbackData: 'adm:pin' }, { text: '🛡️ Admin Panel', callbackData: 'adm:home' }],
     ],
   }
 }
@@ -757,6 +915,161 @@ export async function handleBotInput(
       if (cb === 'adm:inbox') return adminInboxReply(deps, s)
       if (cb === 'adm:shops') return adminPendingShopsReply(deps, s)
       if (cb === 'adm:orders') return adminActiveOrdersReply(deps)
+      if (cb === 'adm:pin') {
+        s.awaiting = 'adm_pin_order_id'
+        return {
+          text: `🔐 Generate Delivery PIN\n\nEnter Order ID.`,
+          buttons: [[{ text: '🛡️ Admin Panel', callbackData: 'adm:home' }]],
+        }
+      }
+      if (cb.startsWith('adm:pingen:')) {
+        const id = Number(cb.slice(11))
+        if (!Number.isInteger(id) || id < 1) return adminHomeReply(deps, s)
+        const check = await resolveAdminPinOrder(deps, id)
+        if (!check.ok) return check.reply
+        if (check.ord.deliveryPin) return adminPinLookupReply(check.ord, check.smsStatus)
+        const actor = await getBotAdminActor(deps, s)
+        const pin = makePin()
+        const updated = await deps.db.order.update({
+          where: { id },
+          data: {
+            deliveryPin: pin,
+            pinSmsStatus: 'PIN_GENERATED',
+            pinGeneratedAt: new Date(),
+            pinGeneratedById: actor.actorId,
+            pinGeneratedByName: actor.actorName,
+            pinAttempts: 0,
+          },
+          include: {
+            user: { select: { id: true, name: true, phone: true } },
+            merchant: { select: { name: true } },
+            driver: { select: { id: true, name: true, vehicle: true } },
+          },
+        })
+        await deps.db.orderPinHistory.create({
+          data: {
+            orderId: id,
+            action: 'PIN_GENERATED',
+            actorId: actor.actorId,
+            actorRole: 'ADMIN',
+            actorName: actor.actorName,
+            channel: 'TELEGRAM_BOT',
+            note: 'Delivery PIN generated via Telegram Admin Bot',
+          },
+        })
+        deps.onPinChanged?.(id)
+        return adminPinResultReply(updated, 'PIN_GENERATED', '✅ 4-digit delivery PIN generated.')
+      }
+      if (cb.startsWith('adm:pinview:')) {
+        const id = Number(cb.slice(12))
+        if (!Number.isInteger(id) || id < 1) return adminHomeReply(deps, s)
+        const check = await resolveAdminPinOrder(deps, id)
+        if (!check.ok) return check.reply
+        if (!check.ord.deliveryPin) return adminPinLookupReply(check.ord, check.smsStatus)
+        const actor = await getBotAdminActor(deps, s)
+        await deps.db.orderPinHistory.create({
+          data: {
+            orderId: id,
+            action: 'SMS_RESEND_PREPARED',
+            actorId: actor.actorId,
+            actorRole: 'ADMIN',
+            actorName: actor.actorName,
+            channel: 'TELEGRAM_BOT',
+            note: 'Admin prepared resend SMS with same active PIN',
+          },
+        })
+        return adminPinResultReply(check.ord, check.smsStatus, '📩 Same active PIN ready to resend.')
+      }
+      if (cb.startsWith('adm:pinregen:')) {
+        const id = Number(cb.slice(13))
+        if (!Number.isInteger(id) || id < 1) return adminHomeReply(deps, s)
+        const check = await resolveAdminPinOrder(deps, id)
+        if (!check.ok) return check.reply
+        if (!check.ord.deliveryPin) return adminPinLookupReply(check.ord, check.smsStatus)
+        return {
+          text: [
+            `⚠️ Authorize PIN Regeneration for Order #${id}`,
+            '',
+            `Order #${id} already has an active PIN (${PIN_SMS_LABEL[check.smsStatus]}).`,
+            `Regenerating replaces the old PIN and resets failed verification attempts. Only regenerate if specifically needed.`,
+          ].join('\n'),
+          buttons: [
+            [{ text: `✅ Confirm New PIN for #${id}`, callbackData: `adm:pinregen_ok:${id}` }],
+            [{ text: '📩 Keep Current PIN & View SMS', callbackData: `adm:pinview:${id}` }],
+            [{ text: '🛡️ Admin Panel', callbackData: 'adm:home' }],
+          ],
+        }
+      }
+      if (cb.startsWith('adm:pinregen_ok:')) {
+        const id = Number(cb.slice(16))
+        if (!Number.isInteger(id) || id < 1) return adminHomeReply(deps, s)
+        const check = await resolveAdminPinOrder(deps, id)
+        if (!check.ok) return check.reply
+        const actor = await getBotAdminActor(deps, s)
+        const pin = makePin()
+        const updated = await deps.db.order.update({
+          where: { id },
+          data: {
+            deliveryPin: pin,
+            pinSmsStatus: 'PIN_GENERATED',
+            pinGeneratedAt: new Date(),
+            pinGeneratedById: actor.actorId,
+            pinGeneratedByName: actor.actorName,
+            pinAttempts: 0,
+          },
+          include: {
+            user: { select: { id: true, name: true, phone: true } },
+            merchant: { select: { name: true } },
+            driver: { select: { id: true, name: true, vehicle: true } },
+          },
+        })
+        await deps.db.orderPinHistory.create({
+          data: {
+            orderId: id,
+            action: 'PIN_REGENERATED',
+            actorId: actor.actorId,
+            actorRole: 'ADMIN',
+            actorName: actor.actorName,
+            channel: 'TELEGRAM_BOT',
+            note: 'Admin explicitly authorized PIN regeneration via Telegram Bot',
+          },
+        })
+        deps.onPinChanged?.(id)
+        return adminPinResultReply(updated, 'PIN_GENERATED', '♻️ New 4-digit PIN generated. Please send updated SMS.')
+      }
+      if (cb.startsWith('adm:pinsms:')) {
+        const [, , idStr, nextSms] = cb.split(':')
+        const id = Number(idStr)
+        if (!Number.isInteger(id) || id < 1 || !PIN_SMS_STATUSES.includes(nextSms as PinSmsStatus)) {
+          return adminHomeReply(deps, s)
+        }
+        const check = await resolveAdminPinOrder(deps, id)
+        if (!check.ok) return check.reply
+        if (!check.ord.deliveryPin) return adminPinLookupReply(check.ord, check.smsStatus)
+        const actor = await getBotAdminActor(deps, s)
+        const updated = await deps.db.order.update({
+          where: { id },
+          data: { pinSmsStatus: nextSms },
+          include: {
+            user: { select: { id: true, name: true, phone: true } },
+            merchant: { select: { name: true } },
+            driver: { select: { id: true, name: true, vehicle: true } },
+          },
+        })
+        await deps.db.orderPinHistory.create({
+          data: {
+            orderId: id,
+            action: `SMS_${nextSms}`,
+            actorId: actor.actorId,
+            actorRole: 'ADMIN',
+            actorName: actor.actorName,
+            channel: 'TELEGRAM_BOT',
+            note: `Manual SMS status marked ${PIN_SMS_LABEL[nextSms as PinSmsStatus]}`,
+          },
+        })
+        deps.onPinChanged?.(id)
+        return adminPinResultReply(updated, nextSms as PinSmsStatus, `✅ SMS status updated to: ${PIN_SMS_LABEL[nextSms as PinSmsStatus]}`)
+      }
       if (cb.startsWith('adm:inq:')) {
         const [, , idStr, nextStatus] = cb.split(':')
         const id = Number(idStr)
@@ -858,6 +1171,26 @@ export async function handleBotInput(
     s.deliveryNote = text.slice(0, 120)
     s.awaiting = null
     return cartReply(deps, s, previewOnly)
+  }
+  if (s.awaiting === 'adm_pin_order_id' && text && !text.startsWith('/')) {
+    if (!isAdmin) {
+      s.awaiting = null
+      return {
+        text: `⛔ Admin access is restricted to ${BOT_ADMIN_PHONE}.`,
+        buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+      }
+    }
+    const id = Number(text.replace(/^#/, '').trim())
+    if (!Number.isInteger(id) || id < 1) {
+      return {
+        text: 'Enter Order ID. (Please enter a valid numeric Order ID, e.g. 12)',
+        buttons: [[{ text: '🛡️ Admin Panel', callbackData: 'adm:home' }]],
+      }
+    }
+    s.awaiting = null
+    const check = await resolveAdminPinOrder(deps, id)
+    if (!check.ok) return check.reply
+    return adminPinLookupReply(check.ord, check.smsStatus)
   }
 
   const lower = text.toLowerCase()
