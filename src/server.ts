@@ -2041,7 +2041,7 @@ const sendBotReply = async (chatId: string, reply: BotReply) => {
 
 const BOT_COMMANDS = [
   { command: 'start', description: 'Open GO DELIVERY main menu' },
-  { command: 'menu', description: 'Browse Food, Grocery, Construction Material & Retail' },
+  { command: 'menu', description: 'Browse Food, Grocery, Retail & Construction Material' },
   { command: 'construction', description: 'Browse motorbike-sized Construction Material' },
   { command: 'cart', description: 'View cart and place COD order' },
   { command: 'orders', description: 'Track or cancel your orders' },

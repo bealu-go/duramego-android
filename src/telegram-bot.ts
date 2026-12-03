@@ -102,7 +102,7 @@ export function clearBotSessions() {
 
 const TXT = {
   en: {
-    welcome: '👋 Welcome to GO DELIVERY!\nBrowse local Food, Grocery, Construction Material (motorbike-ready tools & supplies), and Retail in Durame.',
+    welcome: '👋 Welcome to GO DELIVERY!\nBrowse Food, Grocery, Retail, and Construction Material (motorbike-ready tools & supplies) in Durame.',
     chooseCat: 'Choose a category or command:',
     allShops: 'All Shops',
     food: 'Food',
@@ -117,7 +117,7 @@ const TXT = {
     noShops: 'No shops available in this category right now.',
     shopNotFound: 'Shop not found or currently closed.',
     observeNotice: '👀 Observe Mode: You are browsing outside Durame\'s 10 km ordering radius. You can view shops and prices across Ethiopia, but ordering is only enabled within 10+ km of Durame.',
-    setLocFirst: '📍 Share your location first so we can verify Durame 10+ km delivery coverage and calculate your ETB fee (starting from ETB 25).',
+    setLocFirst: '📍 Share your location first so we can verify Durame 10+ km delivery coverage and calculate your delivery fee.',
     locLive: '✅ Location inside Durame delivery zone! You can order now.',
     locOutside: '❌ Location is outside Ethiopia. Browse preview is disabled here.',
     locObserve: '👀 Location is in Ethiopia, outside Durame\'s ordering radius. You are in read-only Observe Mode.',
@@ -139,7 +139,7 @@ const TXT = {
     help: '🤖 GO DELIVERY Bot Commands:\n/start — Main menu\n/menu — Browse shops & categories\n/construction — Browse Construction Material\n/cart — View cart & checkout\n/orders — Track your orders\n/cancel <id> — Cancel open order\n/lang — Switch English / Amharic\n/help — Show help',
   },
   am: {
-    welcome: '👋 ወደ GO DELIVERY እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ በሞተር የሚጫኑ የግንባታ ዕቃዎች እና የአካባቢ ሱቆችን ይመልከቱ።',
+    welcome: '👋 ወደ GO DELIVERY እንኳን ደህና መጡ!\nበዱራሜ ውስጥ ምግብ፣ ግሮሰሪ፣ ልዩ ልዩ ሱቆች እና በሞተር የሚጫኑ የግንባታ ዕቃዎችን ይመልከቱ።',
     chooseCat: 'ምድብ ወይም ትዕዛዝ ይምረጡ:',
     allShops: 'ሁሉም ሱቆች',
     food: 'ምግብ',
@@ -154,7 +154,7 @@ const TXT = {
     noShops: 'በዚህ ምድብ አሁን ሱቆች የሉም።',
     shopNotFound: 'ሱቁ አልተገኘም ወይም አሁን ዝግ ነው።',
     observeNotice: '👀 ለማየት ብቻ: ከዱራሜ 10 ኪ.ሜ የማድረሻ ክልል ውጭ ነዎት። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በዱራሜ 10+ ኪ.ሜ ውስጥ ብቻ ነው።',
-    setLocFirst: '📍 በዱራሜ የ10+ ኪ.ሜ አገልግሎት ክልል ውስጥ መሆንዎን ለማረጋገጥ እና ክፍያውን (ከ25 ብር ጀምሮ) ለማስላት መጀመሪያ አካባቢዎን ያጋሩ።',
+    setLocFirst: '📍 በዱራሜ የ10+ ኪ.ሜ አገልግሎት ክልል ውስጥ መሆንዎን ለማረጋገጥ እና የማድረሻ ክፍያውን ለማስላት መጀመሪያ አካባቢዎን ያጋሩ።',
     locLive: '✅ አካባቢዎ በዱራሜ የማድረሻ ክልል ውስጥ ነው! አሁን ማዘዝ ይችላሉ።',
     locOutside: '❌ አካባቢው ከኢትዮጵያ ውጭ ነው።',
     locObserve: '👀 አካባቢዎ በኢትዮጵያ ውስጥ ቢሆንም ከዱራሜ ማድረሻ ክልል ውጭ ነው። መመልከት ብቻ ይችላሉ።',
@@ -246,8 +246,8 @@ function homeReply(s: BotSession, previewOnly: boolean, extraHeader?: string, is
       { text: `🛒 ${t.grocery}`, callbackData: 'cat:Grocery' },
     ],
     [
-      { text: `🔧 ${t.construction}`, callbackData: 'cat:Construction Material' },
       { text: `🎁 ${t.retail}`, callbackData: 'cat:Local Retail' },
+      { text: `🔧 ${t.construction}`, callbackData: 'cat:Construction Material' },
     ],
     [
       { text: `🛍️ ${t.allShops}`, callbackData: 'cat:All' },
