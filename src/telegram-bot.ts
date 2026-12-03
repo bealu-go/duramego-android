@@ -60,6 +60,7 @@ export type BotDeps = {
   onOrderCancelled?: (order: { id: number; userId: number; merchantId: number; driverId: number | null }) => void
   onMerchantApproved?: () => void
   onPinChanged?: (orderId: number) => void
+  onCustomerCreated?: (user: { id: number; name: string; phone: string }, source: string) => void | Promise<void>
 }
 
 const SESSION_TTL_MS = 24 * 3600 * 1000
@@ -441,6 +442,9 @@ async function placeBotOrder(deps: BotDeps, s: BotSession, previewOnly: boolean)
         role: 'CUSTOMER',
       },
     })
+    await Promise.resolve(
+      deps.onCustomerCreated?.({ id: user.id, name: user.name, phone: user.phone }, 'Telegram Bot')
+    ).catch(() => {})
   }
   if (!s.cart || !s.cart.items.length) return cartReply(deps, s, false)
   if (s.lat == null || s.lon == null) return cartReply(deps, s, false)

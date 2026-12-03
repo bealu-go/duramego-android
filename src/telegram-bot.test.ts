@@ -71,13 +71,20 @@ test('Telegram Bot places, tracks, and cancels a Construction Material order ins
 test('Telegram Bot auto-creates customer account for new shared phone and requests real GPS location', async () => {
   clearBotSessions()
   const { db, deps } = makeDeps()
+  const newCustomers: Array<{ id: number; name: string; phone: string; source: string }> = []
+  const depsWithHook = {
+    ...deps,
+    onCustomerCreated: (user: { id: number; name: string; phone: string }, source: string) => {
+      newCustomers.push({ ...user, source })
+    },
+  }
 
-  const askLoc = await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'ask_location' })
+  const askLoc = await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: 'ask_location' })
   assert.equal(askLoc.requestLocation, true)
 
-  await handleBotInput(deps, { chatId: 'new-tg-user', phone: '0911998877', contactName: 'Dawit T.', location: { lat: 7.236, lon: 37.902 } })
-  await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'add:4:11' })
-  const orderRes = await handleBotInput(deps, { chatId: 'new-tg-user', callbackData: 'confirm_order' })
+  await handleBotInput(depsWithHook, { chatId: 'new-tg-user', phone: '0911998877', contactName: 'Dawit T.', location: { lat: 7.236, lon: 37.902 } })
+  await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: 'add:4:11' })
+  const orderRes = await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: 'confirm_order' })
   assert.ok(orderRes.orderCreatedId && orderRes.orderCreatedId > 0)
 
   const createdOrder = await db.order.findUnique({ where: { id: orderRes.orderCreatedId } })
@@ -85,6 +92,9 @@ test('Telegram Bot auto-creates customer account for new shared phone and reques
   const createdUser = await db.user.findUnique({ where: { phone: '0911998877' } })
   assert.equal(createdUser?.name, 'Dawit T.')
   assert.equal(createdUser?.role, 'CUSTOMER')
+  assert.equal(newCustomers.length, 1)
+  assert.equal(newCustomers[0].phone, '0911998877')
+  assert.equal(newCustomers[0].source, 'Telegram Bot')
 })
 
 test('Telegram webhook URL & secret header validation rejects unsafe URLs and wrong secrets', () => {

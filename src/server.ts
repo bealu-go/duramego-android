@@ -628,6 +628,7 @@ app.post('/auth/signup', wrap(async (req, res) => {
   if (await db.user.findUnique({ where: { phone: b.data.phone } })) return res.status(409).json({ error: 'PHONE_TAKEN' })
   if (isOtpOn() && !(await verifyOtp(b.data.phone, 'signup', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
   const u = await db.user.create({ data: { name: b.data.name, phone: b.data.phone, passwordHash: await bcrypt.hash(b.data.password, 10) } })
+  void notifyNewCustomerRegistration({ id: u.id, name: u.name, phone: u.phone, source: 'Website / App' }).catch(() => {})
   const token = sign(u)
   setSessionCookie(req, res, token)
   res.status(201).json({ token, user: { id: u.id, name: u.name, role: u.role } })
@@ -827,7 +828,16 @@ app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, ke
     shopStars: z.number().int().min(1).max(5), driverStars: z.number().int().min(1).max(5).optional(), comment: z.string().trim().max(300).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
-  const o = await db.order.findFirst({ where: { id: pid(req), userId: me(req).id, status: 'DELIVERED' }, select: { id: true, merchantId: true, driverId: true } })
+  const o = await db.order.findFirst({
+    where: { id: pid(req), userId: me(req).id, status: 'DELIVERED' },
+    select: {
+      id: true,
+      merchantId: true,
+      driverId: true,
+      merchant: { select: { name: true } },
+      user: { select: { name: true, phone: true } },
+    },
+  })
   if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
   try {
     await db.review.create({ data: { orderId: o.id, userId: me(req).id, merchantId: o.merchantId, driverId: o.driverId, shopStars: b.data.shopStars, driverStars: o.driverId ? b.data.driverStars ?? null : null, comment: b.data.comment || null } })
@@ -837,6 +847,15 @@ app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, ke
   }
   invalidateMerchantsCache()
   log('info', 'review', { order: o.id, shop: b.data.shopStars, driver: b.data.driverStars })
+  void notifyOrderReview({
+    orderId: o.id,
+    merchantName: o.merchant?.name || `Shop #${o.merchantId}`,
+    customerName: o.user?.name || 'Customer',
+    customerPhone: o.user?.phone || '',
+    shopStars: b.data.shopStars,
+    driverStars: o.driverId ? b.data.driverStars ?? null : null,
+    comment: b.data.comment || null,
+  }).catch(() => {})
   res.status(201).json({ ok: true })
 }))
 
@@ -1149,6 +1168,7 @@ app.post('/admin/orders/phone', admin, wrap(async (req, res) => {
         role: 'CUSTOMER',
       },
     })
+    void notifyNewCustomerRegistration({ id: customer.id, name: customer.name, phone: customer.phone, source: 'Phone Order' }).catch(() => {})
   }
 
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
@@ -1831,31 +1851,61 @@ const tgJson = async (method: string, body?: object, signal?: AbortSignal): Prom
   }
 }
 const tg = async (method: string, body: object) => !!(await tgJson(method, body))
-const getAdminNotifyEmail = () => cleanEnv(process.env.ADMIN_NOTIFY_EMAIL) || 'godelivery251@gmail.com'
+const DEFAULT_NOTIFY_EMAIL = 'godelivery251@gmail.com'
+const getSmtpConfig = () => {
+  const user = cleanEnv(process.env.SMTP_USER)
+  const pass = cleanEnv(process.env.SMTP_PASS)
+  const rawHost = cleanEnv(process.env.SMTP_HOST)
+  const isGmailUser = !!(user && /@(gmail|googlemail)\.com$/i.test(user))
+  const host = rawHost || (isGmailUser ? 'smtp.gmail.com' : undefined)
+  const port = Number(cleanEnv(process.env.SMTP_PORT) || (isGmailUser && !rawHost ? 465 : 587))
+  const from = cleanEnv(process.env.SMTP_FROM) || user
+  if (!host || !user || !pass || !from) return null
+  return { host, port, user, pass, from }
+}
+const getAdminNotifyEmail = () => {
+  const raw = cleanEnv(process.env.ADMIN_NOTIFY_EMAIL)
+  if (raw) {
+    const list = raw.split(',').map((s) => s.trim()).filter(Boolean)
+    if (list.length) return list.join(', ')
+  }
+  const smtpUser = cleanEnv(process.env.SMTP_USER)
+  const recipients = [DEFAULT_NOTIFY_EMAIL]
+  if (smtpUser && smtpUser.includes('@') && smtpUser.toLowerCase() !== DEFAULT_NOTIFY_EMAIL.toLowerCase()) {
+    recipients.push(smtpUser)
+  }
+  return recipients.join(', ')
+}
 const escHtml = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
-async function sendAdminEmail(subject: string, text: string, html: string): Promise<boolean> {
-  const host = cleanEnv(process.env.SMTP_HOST)
-  const user = cleanEnv(process.env.SMTP_USER)
-  const pass = cleanEnv(process.env.SMTP_PASS)
-  const port = Number(cleanEnv(process.env.SMTP_PORT) || 587)
-  const from = cleanEnv(process.env.SMTP_FROM) || user
+async function sendAdminEmailDetailed(subject: string, text: string, html: string): Promise<{ ok: boolean; error?: string }> {
+  const cfg = getSmtpConfig()
   const to = getAdminNotifyEmail()
-  if (!host || !user || !pass || !from || !to) return false
+  if (!cfg || !to) return { ok: false, error: 'SMTP_NOT_CONFIGURED' }
   try {
     const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.port === 465,
+      auth: { user: cfg.user, pass: cfg.pass },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
     })
-    await transporter.sendMail({ from: `"GO DELIVERY" <${from}>`, to, subject, text, html })
-    return true
+    await transporter.sendMail({ from: `"GO DELIVERY" <${cfg.from}>`, to, subject, text, html })
+    log('info', 'admin_email_sent', { to, subject })
+    return { ok: true }
   } catch (e: any) {
-    log('warn', 'admin_email_failed', { err: String(e?.message || e) })
-    return false
+    const msg = String(e?.message || e)
+    log('warn', 'admin_email_failed', { err: msg })
+    return { ok: false, error: msg }
   }
+}
+
+async function sendAdminEmail(subject: string, text: string, html: string): Promise<boolean> {
+  const r = await sendAdminEmailDetailed(subject, text, html)
+  return r.ok
 }
 
 async function getAdminTelegramChatIds(): Promise<string[]> {
@@ -1953,6 +2003,96 @@ async function notifyInquiryChannels(
   return { emailed, telegramSent }
 }
 
+async function notifyNewCustomerRegistration(cust: { id: number; name: string; phone: string; source: string }) {
+  const when = new Date().toISOString()
+  const subject = `[GO DELIVERY] New Customer Registered — ${cust.name}`
+  const textBody = [
+    'New Customer Registration',
+    `Customer ID: #${cust.id}`,
+    `Name: ${cust.name}`,
+    `Phone: ${cust.phone}`,
+    `Source: ${cust.source}`,
+    `Registered At: ${when}`,
+  ].join('\n')
+  const htmlBody = `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#f8fafc;color:#0f172a;border-radius:12px">
+      <div style="background:#174EA6;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">
+        <strong style="font-size:16px">GO DELIVERY — New Customer Registration</strong>
+      </div>
+      <div style="background:#fff;padding:18px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px">
+        <p style="margin:0 0 8px"><strong>Customer ID:</strong> #${cust.id}</p>
+        <p style="margin:0 0 8px"><strong>Name:</strong> ${escHtml(cust.name)}</p>
+        <p style="margin:0 0 8px"><strong>Phone:</strong> ${escHtml(cust.phone)}</p>
+        <p style="margin:0 0 8px"><strong>Channel:</strong> ${escHtml(cust.source)}</p>
+        <p style="margin:0;color:#64748b;font-size:13px"><strong>Registered At:</strong> ${escHtml(when)}</p>
+      </div>
+    </div>`
+
+  const tgText = [
+    `🆕 New Customer Registered (#${cust.id})`,
+    `👤 ${cust.name}`,
+    `📞 ${cust.phone}`,
+    `📱 ${cust.source}`,
+  ].join('\n')
+
+  adminEmit('customer.registered', { userId: cust.id, name: cust.name, phone: cust.phone, source: cust.source })
+  tellAdmins({
+    en: `🆕 New customer: ${cust.name} (${cust.phone}) via ${cust.source}`,
+    am: `🆕 አዲስ ደንበኛ ተመዝግቧል: ${cust.name} (${cust.phone})`,
+  }).catch(() => {})
+
+  const [emailed, telegramSent] = await Promise.all([
+    sendAdminEmail(subject, textBody, htmlBody),
+    notifyAdminTelegram(tgText, [[{ text: `🛡️ Open Admin Panel`, callbackData: 'adm:home' }]]),
+  ])
+  return { emailed, telegramSent }
+}
+
+async function notifyOrderReview(rev: {
+  orderId: number
+  merchantName: string
+  customerName: string
+  customerPhone: string
+  shopStars: number
+  driverStars: number | null
+  comment: string | null
+}) {
+  const subject = `[GO DELIVERY] Customer Feedback — Order #${rev.orderId} (${rev.shopStars}★)`
+  const textBody = [
+    `Order Review / Feedback (#${rev.orderId})`,
+    `Shop: ${rev.merchantName}`,
+    `Shop Rating: ${rev.shopStars}/5`,
+    ...(rev.driverStars != null ? [`Rider Rating: ${rev.driverStars}/5`] : []),
+    `Customer: ${rev.customerName}${rev.customerPhone ? ` (${rev.customerPhone})` : ''}`,
+    ...(rev.comment ? ['', 'Comment:', rev.comment] : []),
+  ].join('\n')
+  const htmlBody = `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#f8fafc;color:#0f172a;border-radius:12px">
+      <div style="background:#E87112;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">
+        <strong style="font-size:16px">GO DELIVERY — Order Feedback (#${rev.orderId})</strong>
+      </div>
+      <div style="background:#fff;padding:18px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px">
+        <p style="margin:0 0 8px"><strong>Shop:</strong> ${escHtml(rev.merchantName)}</p>
+        <p style="margin:0 0 8px"><strong>Shop Rating:</strong> ${rev.shopStars} / 5 ★</p>
+        ${rev.driverStars != null ? `<p style="margin:0 0 8px"><strong>Rider Rating:</strong> ${rev.driverStars} / 5 ★</p>` : ''}
+        <p style="margin:0 0 8px"><strong>Customer:</strong> ${escHtml(rev.customerName)}${rev.customerPhone ? ` (${escHtml(rev.customerPhone)})` : ''}</p>
+        ${rev.comment ? `<hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0"><p style="margin:0 0 6px"><strong>Comment:</strong></p><p style="margin:0;white-space:pre-wrap;line-height:1.5">${escHtml(rev.comment)}</p>` : ''}
+      </div>
+    </div>`
+
+  const tgText = [
+    `⭐ Customer Feedback (Order #${rev.orderId})`,
+    `🏪 ${rev.merchantName} · ${rev.shopStars}/5★${rev.driverStars != null ? ` · Rider ${rev.driverStars}/5★` : ''}`,
+    `👤 ${rev.customerName}${rev.customerPhone ? ` (${rev.customerPhone})` : ''}`,
+    ...(rev.comment ? [`💬 ${rev.comment}`] : []),
+  ].join('\n')
+
+  await Promise.all([
+    sendAdminEmail(subject, textBody, htmlBody),
+    notifyAdminTelegram(tgText),
+  ])
+}
+
 const codeHash = (code: string, id: number) => crypto.createHmac('sha256', JWT_SECRET as string).update(`${code}:${id}`).digest('hex')
 const issueCode = async (row: { id: number }, chatId: string) => {
   const code = String(crypto.randomInt(100000, 1000000))
@@ -2010,6 +2150,9 @@ const botDeps: BotDeps = {
   onPinChanged: (orderId: number) => {
     pinFails.reset('order' + orderId)
     adminEmit('order.status', { orderId })
+  },
+  onCustomerCreated: (user, source) => {
+    void notifyNewCustomerRegistration({ id: user.id, name: user.name, phone: user.phone, source }).catch(() => {})
   },
 }
 
@@ -2639,9 +2782,22 @@ app.get('/admin/inquiries', admin, wrap(async (_req, res) => {
     items,
     openCount,
     notifyEmail: getAdminNotifyEmail(),
-    smtpConfigured: !!(cleanEnv(process.env.SMTP_HOST) && cleanEnv(process.env.SMTP_USER) && cleanEnv(process.env.SMTP_PASS)),
+    smtpConfigured: !!getSmtpConfig(),
     adminTelegramLinked: adminChats.length > 0,
   })
+}))
+
+app.post('/admin/inquiries/test-email', admin, wrap(async (_req, res) => {
+  const to = getAdminNotifyEmail()
+  const r = await sendAdminEmailDetailed(
+    '[GO DELIVERY] Test Email Notification',
+    `This is a test notification from GO DELIVERY.\nRecipient: ${to}\nTime: ${new Date().toISOString()}`,
+    `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:18px;background:#f8fafc;color:#0f172a;border-radius:12px"><div style="background:#174EA6;color:#fff;padding:12px 16px;border-radius:10px 10px 0 0"><strong>GO DELIVERY — Email Forwarding Active</strong></div><div style="background:#fff;padding:16px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px"><p style="margin:0 0 8px">Your server email forwarding is working.</p><p style="margin:0;color:#64748b;font-size:13px">Recipient: ${escHtml(to)}</p></div></div>`
+  )
+  if (!r.ok) {
+    return res.status(400).json({ ok: false, error: r.error || 'EMAIL_FAILED', notifyEmail: to })
+  }
+  res.json({ ok: true, notifyEmail: to })
 }))
 
 app.patch('/admin/inquiries/:id', admin, wrap(async (req, res) => {
