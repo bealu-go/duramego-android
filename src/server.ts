@@ -1348,6 +1348,23 @@ async function resolveCheckoutPayment(
   }
 }
 
+const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000
+const idempotencyStore = new Map<string, { exp: number; status: 'pending' | 'done'; statusCode?: number; body?: unknown }>()
+
+function pruneIdempotencyStore(now = Date.now()) {
+  if (idempotencyStore.size < 200) return
+  for (const [k, v] of idempotencyStore) {
+    if (v.exp <= now) idempotencyStore.delete(k)
+  }
+}
+
+function getIdempotencyKey(req: Request, bodyKey?: string): string | null {
+  const raw = (typeof bodyKey === 'string' && bodyKey.trim()) || (typeof req.headers['x-idempotency-key'] === 'string' && req.headers['x-idempotency-key'].trim()) || ''
+  if (!raw) return null
+  if (raw.length < 8 || raw.length > 80 || !/^[A-Za-z0-9_.:-]+$/.test(raw)) return null
+  return raw
+}
+
 app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userRateKey, validate: false }), need(), wrap(async (req, res) => {
   const b = z.object({
     merchantId: z.number().int(),
@@ -1365,111 +1382,133 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator:
     paymentRef: z.string().trim().max(80).optional(),
     paymentProof: z.string().max(460000).optional(),
     usePointsMode: z.enum(['NONE', 'FREE_DELIVERY', 'FULL_DISCOUNT']).default('NONE'),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
-  const schedDate = parseScheduleInput(b.data.scheduledFor)
-  const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, city: true, items: true } })
-  if (!m || !m.active || !m.approved) return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' })
-  if (isMerchantPaused(m)) return res.status(409).json({ error: 'MERCHANT_PAUSED', pausedUntil: m.pausedUntil })
-  const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
-  const distanceKm = haversineKm(m.lat, m.lon, b.data.lat, b.data.lon)
-  const cityKm = haversineKm(m.city.lat, m.city.lon, b.data.lat, b.data.lon)
-  if (distanceKm > maxKm || cityKm > maxKm) return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(distanceKm, cityKm), maxKm })
-  const byId = new Map(m.items.map((i) => [i.id, i]))
-  const lines: { name: string; qty: number; price: number }[] = []
-  for (const i of b.data.items) {
-    const mi = byId.get(i.menuItemId)
-    if (!mi) return res.status(400).json({ error: 'BAD_ITEM', menuItemId: i.menuItemId })
-    if (!mi.available || !mi.approved) return res.status(400).json({ error: 'ITEM_UNAVAILABLE', menuItemId: i.menuItemId })
-    const allowedOpts = parseMenuOptions((mi as any).optionsJson)
-    const chosenOpts: { name: string; priceEtb: number }[] = []
-    if (i.options?.length && allowedOpts.length) {
-      const seen = new Set<string>()
-      for (const optName of i.options) {
-        const hit = allowedOpts.find((o) => o.name.toLowerCase() === optName.toLowerCase())
-        if (hit && !seen.has(hit.name)) {
-          seen.add(hit.name)
-          chosenOpts.push(hit)
+  const uid = me(req).id
+  const idemRawKey = getIdempotencyKey(req, b.data.idempotencyKey)
+  const idemCacheKey = idemRawKey ? `${uid}:orders:${idemRawKey}` : null
+  if (idemCacheKey) {
+    pruneIdempotencyStore()
+    const cur = idempotencyStore.get(idemCacheKey)
+    if (cur && cur.exp > Date.now()) {
+      if (cur.status === 'pending') return res.status(409).json({ error: 'DUPLICATE_REQUEST' })
+      return res.status(cur.statusCode || 200).json(cur.body)
+    }
+    idempotencyStore.set(idemCacheKey, { exp: Date.now() + IDEMPOTENCY_TTL_MS, status: 'pending' })
+  }
+  const clearIdem = () => { if (idemCacheKey) idempotencyStore.delete(idemCacheKey) }
+  try {
+    const schedDate = parseScheduleInput(b.data.scheduledFor)
+    const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, city: true, items: true } })
+    if (!m || !m.active || !m.approved) { clearIdem(); return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' }) }
+    if (isMerchantPaused(m)) { clearIdem(); return res.status(409).json({ error: 'MERCHANT_PAUSED', pausedUntil: m.pausedUntil }) }
+    const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
+    const distanceKm = haversineKm(m.lat, m.lon, b.data.lat, b.data.lon)
+    const cityKm = haversineKm(m.city.lat, m.city.lon, b.data.lat, b.data.lon)
+    if (distanceKm > maxKm || cityKm > maxKm) { clearIdem(); return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(distanceKm, cityKm), maxKm }) }
+    const byId = new Map(m.items.map((i) => [i.id, i]))
+    const lines: { name: string; qty: number; price: number }[] = []
+    for (const i of b.data.items) {
+      const mi = byId.get(i.menuItemId)
+      if (!mi) { clearIdem(); return res.status(400).json({ error: 'BAD_ITEM', menuItemId: i.menuItemId }) }
+      if (!mi.available || !mi.approved) { clearIdem(); return res.status(400).json({ error: 'ITEM_UNAVAILABLE', menuItemId: i.menuItemId }) }
+      const allowedOpts = parseMenuOptions((mi as any).optionsJson)
+      const chosenOpts: { name: string; priceEtb: number }[] = []
+      if (i.options?.length && allowedOpts.length) {
+        const seen = new Set<string>()
+        for (const optName of i.options) {
+          const hit = allowedOpts.find((o) => o.name.toLowerCase() === optName.toLowerCase())
+          if (hit && !seen.has(hit.name)) {
+            seen.add(hit.name)
+            chosenOpts.push(hit)
+          }
         }
       }
+      const extraPrice = chosenOpts.reduce((sum, o) => sum + o.priceEtb, 0)
+      const lineName = chosenOpts.length ? `${mi.name} (+${chosenOpts.map((o) => o.name).join(', ')})` : mi.name
+      lines.push({ name: lineName, qty: i.qty, price: mi.priceEtb + extraPrice })
     }
-    const extraPrice = chosenOpts.reduce((sum, o) => sum + o.priceEtb, 0)
-    const lineName = chosenOpts.length ? `${mi.name} (+${chosenOpts.map((o) => o.name).join(', ')})` : mi.name
-    lines.push({ name: lineName, qty: i.qty, price: mi.priceEtb + extraPrice })
-  }
-  const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
-  const fees = await getFees()
-  const bd = feeBreakdown(distanceKm, fees, m.zone.baseFee)
-  const deliveryFee = bd.fee
-  const surgeFee = surgeOf(fees)
-  const platformCut = Math.min(fees.platformCut, deliveryFee)
-  if ((await db.order.count({ where: { userId: me(req).id, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
+    const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
+    const fees = await getFees()
+    const bd = feeBreakdown(distanceKm, fees, m.zone.baseFee)
+    const deliveryFee = bd.fee
+    const surgeFee = surgeOf(fees)
+    const platformCut = Math.min(fees.platformCut, deliveryFee)
+    if ((await db.order.count({ where: { userId: uid, status: { in: OPEN_STATUSES } } })) >= 3) { clearIdem(); return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' }) }
 
-  const uid = me(req).id
-  const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
-  const availablePts = Math.max(0, userRow.points ?? 0)
-  let plannedDiscount = 0
-  if (b.data.usePointsMode === 'FREE_DELIVERY') plannedDiscount = Math.min(availablePts, deliveryFee)
-  else if (b.data.usePointsMode === 'FULL_DISCOUNT') plannedDiscount = Math.min(availablePts, subtotal + deliveryFee)
-  const totalAfterPoints = Math.max(0, subtotal + deliveryFee + b.data.tip - plannedDiscount)
+    const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+    const availablePts = Math.max(0, userRow.points ?? 0)
+    let plannedDiscount = 0
+    if (b.data.usePointsMode === 'FREE_DELIVERY') plannedDiscount = Math.min(availablePts, deliveryFee)
+    else if (b.data.usePointsMode === 'FULL_DISCOUNT') plannedDiscount = Math.min(availablePts, subtotal + deliveryFee)
+    const totalAfterPoints = Math.max(0, subtotal + deliveryFee + b.data.tip - plannedDiscount)
 
-  const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
-  const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
+    const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
+    const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
 
-  const order = await db.$transaction(async (tx) => {
-    let usedPts = 0
-    if (plannedDiscount > 0) {
-      const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
-      usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
-      if (usedPts > 0) {
-        await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+    const order = await db.$transaction(async (tx) => {
+      let usedPts = 0
+      if (plannedDiscount > 0) {
+        const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+        usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
+        if (usedPts > 0) {
+          await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+        }
       }
-    }
-    const finalTotal = Math.max(0, subtotal + deliveryFee + b.data.tip - usedPts)
-    const created = await tx.order.create({
-      data: {
-        orderType: 'SHOP',
-        deliveryPin: null,
-        pinAttempts: 0,
-        platformCut,
-        surgeFee,
-        pointsUsed: usedPts,
-        pointsDiscount: usedPts,
-        scheduledFor: schedDate,
-        paymentMethod: payInfo.paymentMethod,
-        paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
-        paymentRef: payInfo.paymentRef,
-        paymentProof: payInfo.paymentProof,
-        status: initialStatus,
-        userId: uid,
-        merchantId: m.id,
-        zoneId: m.zoneId,
-        subtotal,
-        deliveryFee,
-        tip: b.data.tip,
-        total: finalTotal,
-        custLat: b.data.lat,
-        custLon: b.data.lon,
-        deliveryNote: b.data.deliveryNote || null,
-        items: { create: lines },
-      },
-    })
-    if (usedPts > 0) {
-      await tx.pointTx.create({
-        data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Order #${created.id}` },
+      const finalTotal = Math.max(0, subtotal + deliveryFee + b.data.tip - usedPts)
+      const created = await tx.order.create({
+        data: {
+          orderType: 'SHOP',
+          deliveryPin: null,
+          pinAttempts: 0,
+          platformCut,
+          surgeFee,
+          pointsUsed: usedPts,
+          pointsDiscount: usedPts,
+          scheduledFor: schedDate,
+          paymentMethod: payInfo.paymentMethod,
+          paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
+          paymentRef: payInfo.paymentRef,
+          paymentProof: payInfo.paymentProof,
+          status: initialStatus,
+          userId: uid,
+          merchantId: m.id,
+          zoneId: m.zoneId,
+          subtotal,
+          deliveryFee,
+          tip: b.data.tip,
+          total: finalTotal,
+          custLat: b.data.lat,
+          custLon: b.data.lon,
+          deliveryNote: b.data.deliveryNote || null,
+          items: { create: lines },
+        },
       })
-    }
-    return created
-  })
+      if (usedPts > 0) {
+        await tx.pointTx.create({
+          data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Order #${created.id}` },
+        })
+      }
+      return created
+    })
 
-  emit('order.created', order, { status: order.status })
-  if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
-  if (payInfo.paymentStatus === 'PENDING_VERIFY') {
-    tellAdmins({ en: `💳 Prepaid order #${order.id} (${payInfo.paymentMethod}, ETB ${order.total}) awaits verification`, am: `💳 የቅድመ ክፍያ ትዕዛዝ #${order.id} (${payInfo.paymentMethod}) ማረጋገጫ ይፈልጋል` }, order.id)
+    const out = noPin(order)
+    if (idemCacheKey) {
+      idempotencyStore.set(idemCacheKey, { exp: Date.now() + IDEMPOTENCY_TTL_MS, status: 'done', statusCode: 201, body: out })
+    }
+    emit('order.created', order, { status: order.status })
+    if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
+    if (payInfo.paymentStatus === 'PENDING_VERIFY') {
+      tellAdmins({ en: `💳 Prepaid order #${order.id} (${payInfo.paymentMethod}, ETB ${order.total}) awaits verification`, am: `💳 የቅድመ ክፍያ ትዕዛዝ #${order.id} (${payInfo.paymentMethod}) ማረጋገጫ ይፈልጋል` }, order.id)
+    }
+    if (initialStatus === 'PREPARING') scheduleDispatch()
+    else tellAdmins({ en: `New ${schedDate ? 'scheduled ' : ''}order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
+    res.status(201).json(out)
+  } catch (err) {
+    clearIdem()
+    throw err
   }
-  if (initialStatus === 'PREPARING') scheduleDispatch()
-  else tellAdmins({ en: `New ${schedDate ? 'scheduled ' : ''}order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
-  res.status(201).json(noPin(order))
 }))
 
 /* ---------- Send Anything Custom Errands ---------- */
@@ -1514,90 +1553,113 @@ app.post('/errands', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator
     paymentRef: z.string().trim().max(80).optional(),
     paymentProof: z.string().max(460000).optional(),
     usePointsMode: z.enum(['NONE', 'FREE_DELIVERY', 'FULL_DISCOUNT']).default('NONE'),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
-  const schedDate = parseScheduleInput(b.data.scheduledFor)
-  const em = await ensureErrandMerchant()
-  const maxKm = effectiveRadiusKm(em.zone.maxRadiusKm)
-  const pickupCityKm = haversineKm(em.city.lat, em.city.lon, b.data.pickupLat, b.data.pickupLon)
-  const dropCityKm = haversineKm(em.city.lat, em.city.lon, b.data.dropLat, b.data.dropLon)
-  const distanceKm = haversineKm(b.data.pickupLat, b.data.pickupLon, b.data.dropLat, b.data.dropLon)
-  if (pickupCityKm > maxKm || dropCityKm > maxKm) {
-    return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(pickupCityKm, dropCityKm), maxKm })
-  }
   const uid = me(req).id
-  if ((await db.order.count({ where: { userId: uid, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
-
-  const fees = await getFees()
-  const bd = feeBreakdown(distanceKm, fees, em.zone.baseFee)
-  const deliveryFee = bd.fee
-  const surgeFee = surgeOf(fees)
-  const platformCut = Math.min(fees.platformCut, deliveryFee)
-  const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
-  const availablePts = Math.max(0, userRow.points ?? 0)
-  const plannedDiscount = b.data.usePointsMode !== 'NONE' ? Math.min(availablePts, deliveryFee) : 0
-  const totalAfterPoints = Math.max(0, deliveryFee + b.data.tip - plannedDiscount)
-  const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
-  const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
-
-  const order = await db.$transaction(async (tx) => {
-    let usedPts = 0
-    if (plannedDiscount > 0) {
-      const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
-      usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
-      if (usedPts > 0) await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+  const idemRawKey = getIdempotencyKey(req, b.data.idempotencyKey)
+  const idemCacheKey = idemRawKey ? `${uid}:errands:${idemRawKey}` : null
+  if (idemCacheKey) {
+    pruneIdempotencyStore()
+    const cur = idempotencyStore.get(idemCacheKey)
+    if (cur && cur.exp > Date.now()) {
+      if (cur.status === 'pending') return res.status(409).json({ error: 'DUPLICATE_REQUEST' })
+      return res.status(cur.statusCode || 200).json(cur.body)
     }
-    const finalTotal = Math.max(0, deliveryFee + b.data.tip - usedPts)
-    const created = await tx.order.create({
-      data: {
-        orderType: 'ERRAND',
-        deliveryPin: null,
-        pinAttempts: 0,
-        platformCut,
-        surgeFee,
-        pointsUsed: usedPts,
-        pointsDiscount: usedPts,
-        scheduledFor: schedDate,
-        paymentMethod: payInfo.paymentMethod,
-        paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
-        paymentRef: payInfo.paymentRef,
-        paymentProof: payInfo.paymentProof,
-        pickupLat: b.data.pickupLat,
-        pickupLon: b.data.pickupLon,
-        pickupAddress: b.data.pickupAddress,
-        errandTitle: b.data.errandTitle,
-        errandDetails: b.data.errandDetails || null,
-        receiverName: b.data.receiverName,
-        receiverPhone: b.data.receiverPhone,
-        status: initialStatus,
-        userId: uid,
-        merchantId: em.id,
-        zoneId: em.zoneId,
-        subtotal: 0,
-        deliveryFee,
-        tip: b.data.tip,
-        total: finalTotal,
-        custLat: b.data.dropLat,
-        custLon: b.data.dropLon,
-        deliveryNote: b.data.deliveryNote || `Send Anything: ${b.data.errandTitle}`,
-        items: { create: [{ name: `📦 ${b.data.errandTitle}`, qty: 1, price: deliveryFee }] },
-      },
-    })
-    if (usedPts > 0) {
-      await tx.pointTx.create({
-        data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Errand #${created.id}` },
-      })
-    }
-    return created
-  })
-
-  emit('order.created', order, { status: order.status })
-  if (payInfo.paymentStatus === 'PENDING_VERIFY') {
-    tellAdmins({ en: `💳 Prepaid errand #${order.id} (${payInfo.paymentMethod}) awaits verification`, am: `💳 የቅድመ ክፍያ መላኪያ #${order.id} ማረጋገጫ ይፈልጋል` }, order.id)
+    idempotencyStore.set(idemCacheKey, { exp: Date.now() + IDEMPOTENCY_TTL_MS, status: 'pending' })
   }
-  if (initialStatus === 'PREPARING') scheduleDispatch()
-  else tellAdmins({ en: `📦 New Send Anything errand #${order.id}: ${b.data.errandTitle}`, am: `📦 አዲስ መላኪያ #${order.id}: ${b.data.errandTitle}` }, order.id)
-  res.status(201).json(noPin(order))
+  const clearIdem = () => { if (idemCacheKey) idempotencyStore.delete(idemCacheKey) }
+  try {
+    const schedDate = parseScheduleInput(b.data.scheduledFor)
+    const em = await ensureErrandMerchant()
+    const maxKm = effectiveRadiusKm(em.zone.maxRadiusKm)
+    const pickupCityKm = haversineKm(em.city.lat, em.city.lon, b.data.pickupLat, b.data.pickupLon)
+    const dropCityKm = haversineKm(em.city.lat, em.city.lon, b.data.dropLat, b.data.dropLon)
+    const distanceKm = haversineKm(b.data.pickupLat, b.data.pickupLon, b.data.dropLat, b.data.dropLon)
+    if (pickupCityKm > maxKm || dropCityKm > maxKm) {
+      clearIdem()
+      return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(pickupCityKm, dropCityKm), maxKm })
+    }
+    if ((await db.order.count({ where: { userId: uid, status: { in: OPEN_STATUSES } } })) >= 3) { clearIdem(); return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' }) }
+
+    const fees = await getFees()
+    const bd = feeBreakdown(distanceKm, fees, em.zone.baseFee)
+    const deliveryFee = bd.fee
+    const surgeFee = surgeOf(fees)
+    const platformCut = Math.min(fees.platformCut, deliveryFee)
+    const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+    const availablePts = Math.max(0, userRow.points ?? 0)
+    const plannedDiscount = b.data.usePointsMode !== 'NONE' ? Math.min(availablePts, deliveryFee) : 0
+    const totalAfterPoints = Math.max(0, deliveryFee + b.data.tip - plannedDiscount)
+    const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
+    const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
+
+    const order = await db.$transaction(async (tx) => {
+      let usedPts = 0
+      if (plannedDiscount > 0) {
+        const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+        usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
+        if (usedPts > 0) await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+      }
+      const finalTotal = Math.max(0, deliveryFee + b.data.tip - usedPts)
+      const created = await tx.order.create({
+        data: {
+          orderType: 'ERRAND',
+          deliveryPin: null,
+          pinAttempts: 0,
+          platformCut,
+          surgeFee,
+          pointsUsed: usedPts,
+          pointsDiscount: usedPts,
+          scheduledFor: schedDate,
+          paymentMethod: payInfo.paymentMethod,
+          paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
+          paymentRef: payInfo.paymentRef,
+          paymentProof: payInfo.paymentProof,
+          pickupLat: b.data.pickupLat,
+          pickupLon: b.data.pickupLon,
+          pickupAddress: b.data.pickupAddress,
+          errandTitle: b.data.errandTitle,
+          errandDetails: b.data.errandDetails || null,
+          receiverName: b.data.receiverName,
+          receiverPhone: b.data.receiverPhone,
+          status: initialStatus,
+          userId: uid,
+          merchantId: em.id,
+          zoneId: em.zoneId,
+          subtotal: 0,
+          deliveryFee,
+          tip: b.data.tip,
+          total: finalTotal,
+          custLat: b.data.dropLat,
+          custLon: b.data.dropLon,
+          deliveryNote: b.data.deliveryNote || `Send Anything: ${b.data.errandTitle}`,
+          items: { create: [{ name: `📦 ${b.data.errandTitle}`, qty: 1, price: deliveryFee }] },
+        },
+      })
+      if (usedPts > 0) {
+        await tx.pointTx.create({
+          data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Errand #${created.id}` },
+        })
+      }
+      return created
+    })
+
+    const out = noPin(order)
+    if (idemCacheKey) {
+      idempotencyStore.set(idemCacheKey, { exp: Date.now() + IDEMPOTENCY_TTL_MS, status: 'done', statusCode: 201, body: out })
+    }
+    emit('order.created', order, { status: order.status })
+    if (payInfo.paymentStatus === 'PENDING_VERIFY') {
+      tellAdmins({ en: `💳 Prepaid errand #${order.id} (${payInfo.paymentMethod}) awaits verification`, am: `💳 የቅድመ ክፍያ መላኪያ #${order.id} ማረጋገጫ ይፈልጋል` }, order.id)
+    }
+    if (initialStatus === 'PREPARING') scheduleDispatch()
+    else tellAdmins({ en: `📦 New Send Anything errand #${order.id}: ${b.data.errandTitle}`, am: `📦 አዲስ መላኪያ #${order.id}: ${b.data.errandTitle}` }, order.id)
+    res.status(201).json(out)
+  } catch (err) {
+    clearIdem()
+    throw err
+  }
 }))
 
 const tellAdmins = async (msg: { en: string; am: string }, orderId?: number) => {

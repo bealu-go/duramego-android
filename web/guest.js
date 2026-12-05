@@ -55,11 +55,11 @@ function gAppWelcome(){
 const _gate0=gate;
 gate=function(){
  const g=S.gate,isApp=typeof standalone==='function'&&standalone();
- if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>${typeof themeToggleRow=='function'?themeToggleRow():''}`);
+ if(g=='gpick')return gWrap(`<h3 style="margin-top:0">${L('Choose a city')}</h3>${CITIES.map(c=>c.live?`<button onclick="gPick('${c.k}')">${esc(cn(c))}</button>`:`<button class="alt" disabled>${esc(cn(c))} \u00b7 ${L('Coming soon')}</button>`).join('')}<button type="button" class="alt gate-back" onclick="S.guest=false;S.gate='loc';draw()">${L('Back')}</button>${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  if(g=='guest')return gView();
  if(g=='loc'){
   if(isApp)return gAppWelcome();
-  return gWrap(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="S.guest=false;goSignup()">${L('Create account')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
+  return gWrap(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="S.guest=false;goSignup()">${L('Create account')}</button><button class="alt" onclick="S.guest=false;goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Locating\u2026'):L('Allow location')}</button>${gBtn()}${typeof themeToggleRow=='function'?themeToggleRow():''}`);
  }
  return _gate0();
 };
@@ -77,7 +77,7 @@ function gView(){
  const head=`<div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button class="alt" onclick="S.gate='gpick';draw()">${L('Change city')}</button><span class="pill">${L('Guest')}</span><span class="mut">${esc(cn(c))}</span></div>`;
  const foot=`<div class="card" style="text-align:center"><p class="mut" style="margin:0 0 8px">${L('Guests can look around, but cannot order.')}</p><button onclick="gPick('durame')">${L('Observe Durame')}</button> <button class="alt" onclick="S.guest=false;S.gate='loc';draw()">${L('Log in')}</button></div>`;
  if(!c.live)return head+`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><h3>${esc(cn(c))} ${L('is coming soon.')}</h3><p class="mut">${L('We launch in Durame first.')}</p></div>`+foot;
- return head+(S.gLoading?'<div class="sk"></div><div class="sk"></div>':S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All shops')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${L('No shops yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
+ return head+(S.gLoading?(typeof skHtml==='function'?skHtml('cards'):'<div class="sk"></div><div class="sk"></div>'):S.gErr?`<p class="err">${esc(S.gErr)}</p>`:(S.gMer||[]).length?`<div class="sec"><h3>${L('All shops')}</h3><span class="mut">${S.gMer.length}</span></div><div class="lst">${S.gMer.map(gCard).join('')}</div>`:`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${L('No shops yet')}</b><p class="mut">${L('We\u2019re adding new places every week.')}</p></div>`)+foot;
 }
 /* ---- keep motto consistent in English & Amharic ---- */
 function gMotto(){
@@ -90,20 +90,15 @@ function gMotto(){
 /* ---- softer links and the Partner with us button ---- */
 (function(){
  const st=document.createElement('style');
- st.textContent=['a:not(.btn):not(.dm-dev-link){color:var(--rt,#2589FF);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}','a.soft{display:inline-block;padding:6px 14px;border-radius:99px}','.soft{background:transparent!important;color:var(--g,#2589FF)!important;border:1.5px solid var(--s,#174EA6)!important;font-weight:700}','#offbar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#fdf1d8;color:#6b4a00;text-align:center;font-size:14px;font-weight:600;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}'].join('');
+ st.textContent=['a:not(.btn):not(.dm-dev-link){color:var(--rt,#2589FF);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}','a.soft{display:inline-block;padding:6px 14px;border-radius:99px}','.soft{background:transparent!important;color:var(--g,#2589FF)!important;border:1.5px solid var(--s,#174EA6)!important;font-weight:700}'].join('');
  document.head.appendChild(st);
 })();
 function gSoft(){
  const pw=['Partner with us',AM['Partner with us']].filter(Boolean);
  document.querySelectorAll('a,button').forEach(e=>{const t=(e.textContent||'').trim();if(pw.some(p=>t.includes(p)))e.classList.add('soft')});
 }
-/* ---- friendly offline banner ---- */
-function gOff(){
- let b=document.getElementById('offbar');
- if(!b){b=document.createElement('div');b.id='offbar';b.setAttribute('role','status');document.body.appendChild(b)}
- b.textContent=L('You are offline. Check your internet connection.');
- b.style.display=navigator.onLine?'none':'block';
-}
+/* ---- friendly offline banner (consolidated into #conn-bar) ---- */
+function gOff(){if(typeof updateConnBar==='function')updateConnBar()}
 addEventListener('offline',gOff);addEventListener('online',gOff);
 Object.assign(AM,{
 "Before we start":"ከመጀመራችን በፊት","Location":"ቦታ","Allow":"ፍቀድ","Allowed":"ተፈቅዷል","Continue":"ቀጥል","Not now":"አሁን አይደለም",

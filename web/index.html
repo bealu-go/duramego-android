@@ -220,13 +220,44 @@ h1,h2,h3,.disp{font-family:var(--font-disp);letter-spacing:-.02em;color:var(--r)
 .tw td.act{justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-top:10px}.tw td.act button{flex:1 1 auto}
 .tw td select{max-width:62%}
 }
-.dlg{position:fixed;inset:0;background:var(--dlg-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s var(--ease)}
-.dbox{background:var(--card);border:1px solid var(--line);width:100%;max-width:440px;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.28);animation:dup .24s var(--ease)}
+.dlg{position:fixed;inset:0;background:var(--dlg-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s var(--ease);padding:12px 0 0}
+.dbox{background:var(--card);border:1px solid var(--line);width:100%;max-width:440px;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.28);animation:dup .24s var(--ease)}
 .dbox h3{margin:0 0 4px;font-size:20px}.dbox label{display:block;font-weight:700;font-size:13px;margin-top:12px}.dbox input[type=tel],.dbox input[type=password],.dbox input[type=text]{width:100%;margin-top:4px;padding:12px;font-weight:400}
-.dbox .btns{display:flex;gap:10px;margin-top:14px}.dbox .btns button{flex:1;padding:12px}
-@media(min-width:700px){.dlg{align-items:center}.dbox{border-radius:24px}}
+.dbox .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.dbox .btns button,.dbox .btns a.btn{flex:1 1 120px;padding:12px}
+@media(min-width:700px){.dlg{align-items:center;padding:16px}.dbox{border-radius:24px}}
 .dbox button.dng{background:var(--bad);color:#fff}.dbox p.mut{line-height:1.45}
 @keyframes dup{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
+
+/* Responsive resilience: long names, large system text scaling, landscape rotation */
+h1,h2,h3,.disp,.rb b,.tx b,.adm-stat-v,.adm-shop,.dbox,.card,.item,.ocard{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.row>*,.mitem-id>div,.dr-user>div{min-width:0}
+.rb b,.item .tx b{display:block}
+button,a.btn,.pill2,.seg button,.chipbtn,.pm-btn,.dr-item{white-space:normal;height:auto;line-height:1.3;overflow-wrap:anywhere;text-align:center}
+.dr-item{text-align:left}
+.pm-btn{text-align:left}
+.gate-back{margin-top:10px!important}
+.conn-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.45);color:var(--ink);border-radius:16px;padding:11px 14px;margin-bottom:12px;font-size:13.5px}
+html[data-theme="light"] .conn-bar{background:#FEF3C7;border-color:#F59E0B;color:#78350F}
+.conn-bar.bad{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.42)}
+html[data-theme="light"] .conn-bar.bad{background:#FEE2E2;border-color:#EF4444;color:#7F1D1D}
+.conn-bar b{display:block;font-size:14px}
+.conn-bar button{min-height:34px;padding:6px 14px;font-size:13px;flex:none}
+.sk-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:var(--card-sh)}
+.sk-line{height:13px;border-radius:99px;background:linear-gradient(90deg,var(--surf) 25%,var(--surf2) 50%,var(--surf) 75%);background-size:200% 100%;animation:sh 1.2s infinite;margin-top:9px}
+.sk-line:first-child{margin-top:0}
+.sk-line.lg{height:18px;width:54%}.sk-line.md{width:76%}.sk-line.sm{width:42%}
+.sk-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px}
+.sk-kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+@media(max-height:520px){
+ .top{min-height:44px;padding:4px 12px}
+ .nav{padding:3px 4px calc(3px + env(safe-area-inset-bottom,0px))}
+ .nav button{min-height:36px;padding:2px 8px;font-size:10.5px}
+ .cartbar{bottom:calc(48px + env(safe-area-inset-bottom,0px));padding:9px 14px}
+ .hero{padding:10px 12px 4px}.hero img{width:54px;height:54px;border-radius:14px}
+ .shophead{height:150px}.shop-sheet{margin-top:-18px;padding:12px}
+ .dbox{max-height:92vh;max-height:92dvh;padding:14px 16px}
+ #map,#tmap{height:38vh!important;min-height:155px}
+}
 
 /* Hamburger Slide-Over Glass Drawer */
 .drawer-wrap{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .22s var(--ease)}
@@ -247,10 +278,9 @@ h1,h2,h3,.disp{font-family:var(--font-disp);letter-spacing:-.02em;color:var(--r)
 a{color:var(--rt);font-weight:700}.mut a,.plink a{color:var(--rt)}
 .out{padding-top:40px}.out .oi{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;background:var(--card);border:2px solid var(--s);display:flex;align-items:center;justify-content:center;font-size:40px;box-shadow:var(--rc-sh);color:var(--g)}.out .oi .ico{width:40px;height:40px}
 .empty-ico{width:76px;height:76px;margin:4px auto 12px;border-radius:50%;background:var(--surf);border:1px solid var(--line);display:grid;place-items:center;color:var(--g)}.empty-ico .ico{width:34px;height:34px;stroke-width:1.8}
-#splash{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .38s var(--ease)}#splash.x{opacity:0;pointer-events:none}
+#splash{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .38s var(--ease)}#splash.x{opacity:0;pointer-events:none}
 #splash img{width:104px;height:104px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-#splash .sp{width:34px;height:34px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--g);animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}.wkp{position:fixed;inset:0;background:var(--wk-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:60;animation:fade .2s ease-out}.wkc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 12px 40px rgba(0,0,0,.25)}.ring{width:46px;height:46px;border-radius:50%;background:conic-gradient(#F58220,#EF1C3A 60%,rgba(239,28,58,.12));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spin .9s linear infinite}
+.splash-bar{width:140px;height:5px;border-radius:99px;background:var(--surf2);overflow:hidden;position:relative}.splash-bar::after{content:'';position:absolute;inset:0;width:55%;border-radius:99px;background:linear-gradient(90deg,var(--g),#F58220);animation:spBar 1s ease-in-out infinite}@keyframes spBar{0%{transform:translateX(-110%)}100%{transform:translateX(210%)}}
 #splash b{font-family:var(--font-disp);font-size:22px;color:var(--r);letter-spacing:.02em}
 .ico{display:inline-block;vertical-align:-.2em;flex:none}
 .si{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em;margin-right:.4em;flex:none}
@@ -355,11 +385,11 @@ html[data-theme="light"] .st-CANCELLED{background:#FEF2F2;color:#B91C1C;border-c
 .gd-prep-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<div id="splash"><img src="icon-192.png" alt=""><div class="sp"></div><b>GO DELIVERY</b></div><script>(function(){var h=function(){var s=document.getElementById('splash');if(s){s.classList.add('x');setTimeout(function(){s.remove()},380)}};window.addEventListener('load',function(){setTimeout(h,260)});setTimeout(h,3500)})()</script>
+<div id="splash"><img src="icon-192.png" alt=""><div class="splash-bar" role="status" aria-label="GO DELIVERY"></div><b>GO DELIVERY</b></div><script>(function(){var h=function(){var s=document.getElementById('splash');if(s){s.classList.add('x');setTimeout(function(){s.remove()},380)}};window.addEventListener('load',function(){setTimeout(h,260)});setTimeout(h,3500)})()</script>
 <div class="top"><div class="top-left"><button type="button" id="menubtn" class="alt iconbtn" aria-label="Menu" aria-expanded="false" aria-controls="drawer" onclick="toggleMenu()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="brand"><img src="icon-192.png" alt="" width="28" height="28">GO DELIVERY</span></div><span class="top-actions"><span id="lg"></span><span id="who"></span></span></div><div id="drawerHost"></div><main id="app"><noscript><section style="max-width:760px;margin:24px auto;padding:16px"><h1>GO DELIVERY — Food, Grocery, Retail &amp; Construction Tools Delivery in Durame</h1><p>GO DELIVERY (GoDelivery) delivers fresh restaurant meals, groceries, retail items, and compact hardware supplies across Durame, Kembata Zone, Ethiopia (10+ km delivery zone, daily 7:30 AM – 10:00 PM) via Website, Android App, and Telegram (@GoDeliveryEtBot).</p><p>No subscription plans or membership fees — free to browse, Cash on Delivery, and orders can be cancelled before preparation starts. Contact support at 0983058537, 0986635784, or godelivery251@gmail.com.</p></section></noscript></main><p class="mut browser-only" id="ver" style="text-align:center;font-size:13px;padding:6px 16px calc(92px + env(safe-area-inset-bottom,0px));margin:0"></p>
 <script>
 const API=(location.protocol=='file:')?'http://localhost:3000':'';
-const S={tok:null,user:null,city:null,pos:null,gate:'loc',merchants:[],mer:null,cart:[],cartM:null,orders:[],tab:'shop',adm:[],drv:[],msg:'',busy:false,tip:10,loading:false};
+const S={tok:null,user:null,city:null,pos:null,gate:'loc',merchants:[],mer:null,cart:[],cartM:null,orders:[],tab:'shop',adm:[],drv:[],msg:'',busy:false,busyKind:'',tip:10,loading:false,connErr:'',connRetrying:false,gateDraft:{}};
 const ST=['CONFIRMED','PREPARING','ASSIGNED','ON_THE_WAY','DELIVERED','CANCELLED'],LBL={CONFIRMED:'Order confirmed',PREPARING:'Preparing',ASSIGNED:'Driver assigned',ON_THE_WAY:'On the way',DELIVERED:'Delivered',CANCELLED:'Cancelled'};
 const ST_COLOR={CONFIRMED:'#2589FF',PREPARING:'#F58220',ASSIGNED:'#8B5CF6',ON_THE_WAY:'#0EA5E9',DELIVERED:'#22C55E',CANCELLED:'#EF4444'};
 function statusPillHtml(st){const s=ST_COLOR[st]?st:'CONFIRMED';const live=['CONFIRMED','PREPARING','ASSIGNED','ON_THE_WAY'].includes(s);return `<span class="st-pill st-${s}">${live?'<span class="st-dot" aria-hidden="true"></span>':''}${esc(L(LBL[s]||s))}</span>`}
@@ -367,6 +397,58 @@ const esc=s=>String(s??'').replace(/[&<>"'\\]/g,c=>({'&':'&amp;','<':'&lt;','>':
 const $=s=>document.querySelector(s),etb=n=>'ETB '+Math.round(n);
 const ph=s=>{s=s.replace(/[\s-]/g,'');if(s.startsWith('+251'))s='0'+s.slice(4);else if(/^251\d{9}$/.test(s))s='0'+s.slice(3);return s};
 const save=()=>{try{S.tok?localStorage.setItem('dm1',JSON.stringify({city:S.city,pos:S.pos})):localStorage.removeItem('dm1')}catch{}};
+function newIdemKey(prefix){try{if(typeof crypto!=='undefined'&&crypto.randomUUID)return (prefix||'req')+'_'+crypto.randomUUID().replace(/-/g,'')}catch{}return (prefix||'req')+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,11)}
+function ensureCheckoutKey(){if(!S.checkoutKey){S.checkoutKey=newIdemKey('ord');saveDraft()}return S.checkoutKey}
+function ensureErrandKey(){if(!S.errandKey){S.errandKey=newIdemKey('err');saveDraft()}return S.errandKey}
+function saveDraft(){
+ try{
+  const pay={cart:Array.isArray(S.cart)?S.cart:[],cartM:S.cartM??null,tip:Number.isFinite(S.tip)?S.tip:10,dnote:S.dnote||'',payMethod:S.payMethod||'CASH',payRef:S.payRef||'',payProof:S.payProof||'',payProofName:S.payProofName||'',schedOn:!!S.schedOn,schedAt:S.schedAt||'',usePtsMode:S.usePtsMode||'NONE',er:S.er||null,checkoutKey:S.checkoutKey||null,errandKey:S.errandKey||null};
+  const empty=!pay.cart.length&&pay.cartM==null&&!pay.dnote&&!pay.payRef&&!pay.payProof&&!pay.schedOn&&(!pay.er||(!pay.er.title&&!pay.er.pickupAddr&&!pay.er.recName&&!pay.er.recPhone&&!pay.er.details&&!pay.er.note));
+  if(empty){localStorage.removeItem('dmDraft1');return}
+  try{localStorage.setItem('dmDraft1',JSON.stringify(pay))}
+  catch{try{localStorage.setItem('dmDraft1',JSON.stringify(Object.assign({},pay,{payProof:'',payProofName:''})))}catch{}}
+ }catch{}
+}
+function loadDraft(){
+ try{
+  const raw=localStorage.getItem('dmDraft1');if(!raw)return;
+  const d=JSON.parse(raw);if(!d||typeof d!=='object')return;
+  if(Array.isArray(d.cart))S.cart=d.cart;
+  if(d.cartM!==undefined)S.cartM=d.cartM;
+  if(typeof d.tip==='number')S.tip=d.tip;
+  if(typeof d.dnote==='string')S.dnote=d.dnote;
+  if(typeof d.payMethod==='string')S.payMethod=d.payMethod;
+  if(typeof d.payRef==='string')S.payRef=d.payRef;
+  if(typeof d.payProof==='string')S.payProof=d.payProof;
+  if(typeof d.payProofName==='string')S.payProofName=d.payProofName;
+  if(typeof d.schedOn==='boolean')S.schedOn=d.schedOn;
+  if(typeof d.schedAt==='string')S.schedAt=d.schedAt;
+  if(typeof d.usePtsMode==='string')S.usePtsMode=d.usePtsMode;
+  if(d.er&&typeof d.er==='object')S.er=d.er;
+  if(typeof d.checkoutKey==='string')S.checkoutKey=d.checkoutKey;
+  if(typeof d.errandKey==='string')S.errandKey=d.errandKey;
+ }catch{}
+}
+function clearCheckoutDraft(){
+ S.cart=[];S.cartM=null;S.mer=null;S.cartOpen=false;S.tip=10;S.dnote='';
+ S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';S.checkoutKey=null;
+ saveDraft();
+}
+function clearErrandDraft(){
+ S.errandOpen=false;S.er=null;S.errandQuote=null;S.errandKey=null;
+ S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';
+ saveDraft();
+}
+function loadGateDraft(){try{const raw=localStorage.getItem('dmGateDraft1');if(raw){const d=JSON.parse(raw);if(d&&typeof d==='object')S.gateDraft=d}}catch{}}
+function saveGateInput(k,v){try{S.gateDraft=S.gateDraft||{};S.gateDraft[k]=String(v||'');localStorage.setItem('dmGateDraft1',JSON.stringify(S.gateDraft))}catch{}}
+function clearGateDraft(){S.gateDraft={};try{localStorage.removeItem('dmGateDraft1')}catch{}}
+function gdVal(k,fb){const v=S.gateDraft&&S.gateDraft[k];return v!==undefined?v:(fb||'')}
+function skHtml(kind){
+ if(kind==='kpis')return `<div class="sk-kpi-grid">${'<div class="sk-kpi"><div class="sk-line sm"></div><div class="sk-line lg" style="margin-top:8px"></div></div>'.repeat(4)}</div>`;
+ if(kind==='list')return '<div class="sk-card"><div class="sk-line md"></div><div class="sk-line sm"></div></div>'.repeat(3);
+ if(kind==='card')return '<div class="sk-card"><div class="sk-line lg"></div><div class="sk-line md"></div><div class="sk-line sm"></div></div>';
+ return '<div class="sk-card"><div class="sk-line lg"></div><div class="sk-line md"></div><div class="sk-line sm"></div></div>'.repeat(2);
+}
 function isIosDevice(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
 function appCtaLabel(k){return isIosDevice()?L('App for iOS soon'):L(k||'Download App')}
 function havKmClient(a,b,c,d){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
@@ -379,13 +461,145 @@ function inDurameReal(){
  return false;
 }
 function brandNow(){return inDurameReal()?'DURAMEGO':'GO DELIVERY'}
-async function api(p,o={}){let r;try{r=await fetch(API+p,{method:o.m||'GET',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})},body:o.b?JSON.stringify(o.b):undefined})}catch(e){throw Object.assign(new Error('NO_BACKEND'),{})}
- const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'ERROR'),{j});return j}
-const TXT={NO_BACKEND:'Cannot reach the server. Check your internet and try again.',PHONE_TAKEN:'That phone is already registered. Use Log in.',BAD_CREDENTIALS:'Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.',ADMIN_SETUP_REQUIRED:'Admin password is not set yet. Set your password first.',ADMIN_ALREADY_CLAIMED:'Admin password was already set. Use Log in.',OTP_OFF:'Telegram OTP is not configured on the server yet.',INVALID:'Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).',OUT_OF_ZONE:'This shop is outside the delivery zone for your location.',LOGIN_REQUIRED:'Please log in again.',BAD_ITEM:'An item in your cart is not on this shop\u2019s menu. The cart was emptied, please add items again.',MERCHANT_UNAVAILABLE:'This shop is not taking orders right now.',CANNOT_CANCEL:'This order can no longer be cancelled.',ASSIGN_DRIVER_FIRST:'Assign a driver first.',DRIVER_UNAVAILABLE:'That driver was just taken. Pick another.',ORDER_NOT_ASSIGNABLE:'This order already has a driver or is finished.',SERVER_ERROR:'Something went wrong on the server. Try again.',DATABASE_DOWN:'The database is not reachable.',CITY_NOT_LIVE:'This city is not open for restaurants yet.',NO_SHOP_PROFILE:'This login is not linked to a restaurant. Ask the admin.',ITEM_UNAVAILABLE:'An item in your cart just sold out. Please check your cart.',TOO_MANY_ITEMS:'You reached the limit of 100 items.',FINISH_DELIVERY_FIRST:'Finish your current delivery first.',WRONG_STATE:'That order moved on already. Refresh.',NO_DRIVER_PROFILE:'This login is not linked to a driver. Ask the admin.'};
-const errTxt=e=>L(TXT[e.message]||e.message);
+function connBarHtml(){
+ const off=typeof navigator!=='undefined'&&navigator.onLine===false;
+ const err=off?'OFFLINE':S.connErr;
+ if(!err)return '';
+ const msg=err==='OFFLINE'?L('You are offline. Check your internet connection.'):err==='REQUEST_TIMEOUT'?L('Connection is slow. Request timed out — tap Retry.'):L('Cannot reach the server. Check your internet and try again.');
+ return `<div id="conn-bar" class="conn-bar${err==='OFFLINE'?'':' bad'}" role="status"><div><b>${esc(off?L('Offline'):L('Connection issue'))}</b><span>${esc(msg)}</span></div><button type="button" onclick="retryConn()" ${S.connRetrying?'disabled':''}>${esc(S.connRetrying?L('Retrying…'):L('Retry'))}</button></div>`;
+}
+function updateConnBar(){
+ const app=document.getElementById('app');if(!app)return;
+ const cur=document.getElementById('conn-bar'),html=connBarHtml();
+ if(!html){if(cur)cur.remove();return}
+ if(cur){cur.outerHTML=html;return}
+ app.insertAdjacentHTML('afterbegin',html);
+}
+async function retryConn(){
+ if(S.connRetrying)return;
+ S.connRetrying=true;updateConnBar();
+ try{
+  const ctrl=new AbortController(),tid=setTimeout(()=>ctrl.abort(),8000);
+  const r=await fetch(API+'/health',{signal:ctrl.signal,credentials:'same-origin'});
+  clearTimeout(tid);
+  if(r.ok){
+   S.connErr='';S.connRetrying=false;updateConnBar();
+   if(!S.cfgLoaded)loadCfg();
+   if(S.gate==='ok')await load();
+   else if(S.gate==='observe'&&S.city)await startObserve(S.city,S.observeKm,S.orderRadiusKm);
+   else draw();
+   return;
+  }
+ }catch{}
+ S.connRetrying=false;
+ if(navigator.onLine===false)S.connErr='OFFLINE';else if(!S.connErr)S.connErr='NO_BACKEND';
+ updateConnBar();
+}
+addEventListener('offline',()=>{S.connErr='OFFLINE';updateConnBar()});
+addEventListener('online',()=>{if(S.connErr==='OFFLINE')S.connErr='';updateConnBar();if(S.gate==='ok')load();else if(S.gate==='observe'&&S.city)startObserve(S.city,S.observeKm,S.orderRadiusKm)});
+async function api(p,o={}){
+ if(typeof navigator!=='undefined'&&navigator.onLine===false){S.connErr='OFFLINE';updateConnBar();throw Object.assign(new Error('OFFLINE'),{})}
+ const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+ const tid=ctrl?setTimeout(()=>ctrl.abort(),o.timeoutMs||14000):0;
+ let r;
+ try{
+  const hdr={'Content-Type':'application/json','X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{}),...(o.idemKey?{'X-Idempotency-Key':o.idemKey}:{})};
+  r=await fetch(API+p,{method:o.m||'GET',credentials:'same-origin',headers:hdr,body:o.b?JSON.stringify(o.b):undefined,signal:ctrl?ctrl.signal:undefined});
+ }catch(e){
+  if(tid)clearTimeout(tid);
+  const code=(e&&e.name==='AbortError')?'REQUEST_TIMEOUT':(typeof navigator!=='undefined'&&navigator.onLine===false?'OFFLINE':'NO_BACKEND');
+  S.connErr=code;updateConnBar();
+  throw Object.assign(new Error(code),{});
+ }
+ if(tid)clearTimeout(tid);
+ const j=await r.json().catch(()=>({}));
+ if(S.connErr){S.connErr='';updateConnBar()}
+ if(!r.ok)throw Object.assign(new Error(j.error||'ERROR'),{j});
+ return j;
+}
+const TXT={
+ NO_BACKEND:'Cannot reach the server. Check your internet and try again.',
+ OFFLINE:'You are offline. Check your internet connection.',
+ REQUEST_TIMEOUT:'Connection is slow. Please check your internet and try again.',
+ DUPLICATE_REQUEST:'This order is already being sent. Please wait a moment.',
+ PHONE_TAKEN:'That phone is already registered. Use Log in.',
+ BAD_CREDENTIALS:'Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.',
+ ADMIN_SETUP_REQUIRED:'Admin password is not set yet. Set your password first.',
+ ADMIN_ALREADY_CLAIMED:'Admin password was already set. Use Log in.',
+ OTP_OFF:'Telegram OTP is not configured on the server yet.',
+ INVALID:'Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).',
+ OUT_OF_ZONE:'This shop is outside the delivery zone for your location.',
+ LOGIN_REQUIRED:'Please log in again.',
+ BAD_ITEM:'An item in your cart is not on this shop\u2019s menu. The cart was emptied, please add items again.',
+ MERCHANT_UNAVAILABLE:'This shop is not taking orders right now.',
+ MERCHANT_PAUSED:'This kitchen temporarily paused orders. Please check again shortly.',
+ CANNOT_CANCEL:'This order can no longer be cancelled.',
+ ASSIGN_DRIVER_FIRST:'Assign a driver first.',
+ DRIVER_UNAVAILABLE:'That driver was just taken. Pick another.',
+ ORDER_NOT_ASSIGNABLE:'This order already has a driver or is finished.',
+ SERVER_ERROR:'Something went wrong on the server. Try again.',
+ DATABASE_DOWN:'The database is not reachable right now. Please try again in a moment.',
+ CITY_NOT_LIVE:'This city is not open for restaurants yet.',
+ NO_SHOP_PROFILE:'This login is not linked to a restaurant. Ask the admin.',
+ ITEM_UNAVAILABLE:'An item in your cart just sold out. Please check your cart.',
+ TOO_MANY_ITEMS:'You reached the limit of 100 items.',
+ FINISH_DELIVERY_FIRST:'Finish your current delivery first.',
+ WRONG_STATE:'That order moved on already. Refresh.',
+ NO_DRIVER_PROFILE:'This login is not linked to a driver. Ask the admin.',
+ NOT_FOUND:'That item could not be found.',
+ FORBIDDEN:'You do not have permission to do that.',
+ TOO_MANY:'Too many tries. Please wait a while and try again.',
+ BAD_CODE:'That code is not right or has expired.',
+ OPEN_TELEGRAM_FIRST:'Please open Telegram and share your phone number first.',
+ TOO_MANY_ADDRESSES:'You can save up to 10 addresses.',
+ TOO_MANY_OPEN_ORDERS:'You already have 3 orders in progress. Please wait for one to finish.',
+ TOO_MANY_PIN:'Too many wrong PINs. Wait 30 minutes or ask admin.',
+ BAD_PIN:'Wrong PIN. Ask the customer for the 4-digit PIN.',
+ PIN_REQUIRED:'Enter the 4-digit PIN from the customer.',
+ PIN_ALREADY_EXISTS:'An active delivery PIN already exists for this order.',
+ PIN_NOT_GENERATED:'Delivery PIN has not been generated yet. Ask admin to generate and SMS the PIN.',
+ REFERRAL_ALREADY_APPLIED:'A referral code is already linked to your account.',
+ REFERRAL_BEFORE_FIRST_ORDER_ONLY:'Referral codes can only be applied before your first delivered order.',
+ ALREADY_REFERRED:'A referral code is already linked to your account.',
+ REFERRAL_AFTER_ORDER_BLOCKED:'Referral codes can only be applied before your first delivered order.',
+ INVALID_REFERRAL_CODE:'That referral code was not found. Check spelling or leave it blank.',
+ CANNOT_SELF_REFER:'You cannot use your own referral code.',
+ NO_ZONE:'Delivery zone information is unavailable.',
+ NO_DRIVER_ASSIGNED:'Assign a driver first before generating a delivery PIN.',
+ ORDER_NOT_ACTIVE:'This action is only available for active orders.',
+ INVALID_ID:'Please select a valid item.',
+ INVALID_TRANSITION:'That status change is not allowed for this order.',
+ INVALID_APK:'File is not a valid Android .apk package.',
+ APK_NOT_UPLOADED:'The Android app file is not uploaded yet.',
+ SMTP_NOT_CONFIGURED:'Email forwarding is not set up on the server yet.',
+ EMAIL_FAILED:'Could not send the email right now. Please try again.',
+ TELEGRAM_API_FAILED:'Telegram did not respond. Please try again.',
+ TELEGRAM_NOT_CONFIGURED:'Telegram Bot is not configured on the server yet.',
+ DRIVER_ONLY:'This action is for driver accounts only.',
+ MORE_THAN_OWED:'That is more than the amount still owed.',
+ ALREADY_REFUNDED_OR_MISSING:'This order was already refunded or not found.',
+ ALREADY_REVIEWED:'You already rated this order.',
+ CSRF_BLOCKED:'Security check failed. Refresh the page and try again.',
+ DUPLICATE:'This was just recorded. Wait one minute if you really want to record it again.',
+ PAYMENT_METHOD_DISABLED:'That payment method is currently turned off. Choose another method.',
+ PAYMENT_PROOF_OR_REF_REQUIRED:'Upload your payment screenshot or enter the transaction reference code.',
+ INVALID_PAYMENT_PROOF:'Could not read payment screenshot image. Try another photo.',
+ INVALID_SCHEDULE_TIME:'Choose a valid scheduled delivery time.',
+ SCHEDULE_OUT_OF_RANGE:'Scheduled time must be between 40 minutes and 7 days from now.',
+ UPLOAD_FAILED:'Upload failed. Please try again.',
+ PUSH_FAILED:'Could not enable notifications in this browser.',
+ PUSH_SUBSCRIBE_BLOCKED:'Notifications are blocked in this browser window.',
+ ERROR:'Something went wrong. Please try again.'
+};
+function errTxt(e){
+ const m=e&&typeof e.message==='string'?e.message.trim():'';
+ if(m&&TXT[m])return L(TXT[m]);
+ if(!m||/^[A-Z][A-Z0-9_]{2,}$/.test(m)||/^(Failed to fetch|Load failed|NetworkError|AbortError|TypeError|SyntaxError|HTTP\s*\d+)/i.test(m))return L(TXT.ERROR);
+ return L(m);
+}
 const say=m=>{S.msg='';draw();if(m)pop(m)};
 const note=m=>{S.msg='';if(m)pop(m)};
-const fail=e=>{if(e.message=='LOGIN_REQUIRED'){logout();say(TXT.LOGIN_REQUIRED)}else say(errTxt(e))};
+const fail=e=>{if(e&&e.message=='LOGIN_REQUIRED'){logout();say(TXT.LOGIN_REQUIRED)}else say(errTxt(e))};
 let _vk='';const _ordSt={},_ordCel={};
 function viewKey(){
  if(S.gate=='observe')return 'obs:'+(S.mer!=null?'shop:'+S.mer:S.tab);
@@ -437,7 +651,7 @@ function draw(){
  $('#who').innerHTML=S.user?`<span class="uname">${esc(S.user.name.split(' ')[0])}</span>`:'';
  const app=$('#app');
  app.classList.toggle('noanim',same);
- app.innerHTML=`<p class="mut" id="wk"></p><p class="err" id="msg" role="alert"></p>`+(S.gate=='ok'?main():S.gate=='observe'?observeMain():gate());
+ app.innerHTML=connBarHtml()+`<p class="mut" id="wk"></p><p class="err" id="msg" role="alert"></p>`+(S.gate=='ok'?main():S.gate=='observe'?observeMain():gate());
  if(same){
   if(sy)window.scrollTo({top:sy,behavior:'instant'});
   hSel.forEach((s,i)=>{const e=document.querySelector(s);if(e&&hs[i])e.scrollLeft=hs[i]});
@@ -545,20 +759,20 @@ function renderDrawer(animate){
 }
 function themeToggleRow(){const lt=S.theme==='light';return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="mut" style="margin-bottom:4px">${L('Theme')}</div><div class="seg" style="margin:0"><button type="button" class="ibtn ${!lt?'on':''}" onclick="setTheme('dark')">${ico('moon',15)} ${L('Dark')}</button><button type="button" class="ibtn ${lt?'on':''}" onclick="setTheme('light')">${ico('sun',15)} ${L('Light')}</button></div></div>`}
 function gate(){
- const w=b=>`<div class="hero"><img src="icon-192.png" alt="" width="84" height="84"><h1>GO DELIVERY</h1><p>${L('Go local. We deliver.')}</p></div><div class="card box">${b}</div>`,g=S.gate;
- if(g=='soon')return `<div class="hero out"><div class="oi">${ico('compass',40)}</div><h1>${esc(S.cityName||'')} ${L('is coming soon.')}</h1><p>${L('We launch in Durame first.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${themeToggleRow()}</div>`;
- if(g=='na')return `<div class="hero out"><div class="oi">${ico('pin',40)}</div><h1>${L('Outside delivery area')}</h1><p>${L('Ordering is available within 10 km of Durame only.')}</p><p class="mut">${L('Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Loading…'):L('Retry Location')}</button><button class="alt" onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${themeToggleRow()}</div>`;
- if(g=='otp'||(g=='reset'&&S.rs&&S.rs.step=='code')){const o=g=='otp'?S.otp:S.rs;return w(`<h3 style="margin-top:0">${L('Verify your phone')}</h3>${o.sent?`<p>${L('We sent a 6-digit code to your Telegram.')}</p>`:`<p class="mut">${L('We use Telegram to send your code. It is free.')}</p><button type="button" class="btn" style="background:#229ED9;color:#fff;border:0" data-href="${esc(o.linkUrl)}" onclick="openTgSheet(this.dataset.href)">${L('Open Telegram')}</button><p class="mut" style="text-align:left">${L('1. Tap Start in Telegram')}<br>${L('2. Tap Share my phone number')}<br>${L('3. Come back here and type your code')}</p>`}<input id="oc" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="${L('6-digit code')}" placeholder="${L('6-digit code')}" style="text-align:center;font-size:22px;letter-spacing:6px">`+(g=='reset'?`<input id="rw" type="password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><button onclick="resetDo()">${L('Reset password')}</button>`:`<button onclick="verifySignup()">${L('Verify and create account')}</button>`)+`<p class="mut"><a href="#" onclick="resendCode();return false">${L('Resend code')}</a> · <a href="#" onclick="S.gate='auth';draw();return false">${L('Back')}</a></p>`)}
- if(g=='reset')return w(`<h3 style="margin-top:0">${L('Forgot password?')}</h3><input id="rp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${esc(S.prefill||'')}"><button onclick="resetReq()">${L('Continue')}</button><p class="mut"><a href="#" onclick="S.gate='auth';draw();return false">${L('Back')}</a></p>`);
- if(g=='admsetup'){const sh=`<label class="mut"><input type="checkbox" onchange="var a=$('#adm_pw1'),b=$('#adm_pw2'),t=this.checked?'text':'password';if(a)a.type=t;if(b)b.type=t"> ${L('Show password')}</label>`;
-  return w(`<h3 style="margin-top:0">${L('Set Admin Password')}</h3><p class="mut">${L('First-time setup for admin login')} <b class="mono">${esc((S.adminStatus&&S.adminStatus.phone)||'0974550540')}</b></p><input id="adm_pw1" type="password" autocomplete="new-password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><input id="adm_pw2" type="password" autocomplete="new-password" aria-label="${L('Confirm password')}" placeholder="${L('Confirm password')}">${sh}<button onclick="adminSetupGo()" ${S.busy?'disabled':''}>${L('Save password & log in')}</button><p class="mut"><a href="#" onclick="S.gate='auth';S.auth='login';S.msg='';draw();return false">${L('Back')}</a></p>${themeToggleRow()}`)}
- if(g=='mreg')return w(`<h3>${L('Register your restaurant')}</h3><p class="mut">${L('We check every new restaurant before it goes live.')}</p><input id="mo" type="text" aria-label="${L('Your name')}" placeholder="${L('Your name')}"><input id="mp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Your phone (this is your login)')}"><input id="mw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}"><input id="ms" type="text" aria-label="${L('Shop name')}" placeholder="${L('Restaurant or shop name')}"><select id="mv" aria-label="${L('Type')}" style="width:100%;margin:4px 0"><option value="Food">${L('Food')}</option><option value="Grocery">${L('Grocery')}</option><option value="Local Retail">${L('Local Retail')}</option><option value="Construction Material">${L('Construction Material')}</option></select><input id="ma" type="text" aria-label="${L('Address')}" placeholder="${L('Address or landmark')}"><button class="alt" onclick="getLoc()">${L('Use my current location (stand at the shop)')}</button><input id="ml" type="text" aria-label="${L('Latitude')}" placeholder="${L('Latitude')}"><input id="mn" type="text" aria-label="${L('Longitude')}" placeholder="${L('Longitude')}"><button onclick="regShop()">${L('Register')}</button><button class="alt" onclick="S.gate='auth';draw()">${L('Back')}</button>`);
- if(g=='auth'){const lg=S.auth!='signup',pf=esc(S.prefill||''),brnd=esc(brandNow()),admNeed=!!(S.adminStatus&&S.adminStatus.needsSetup),admPh=esc((S.adminStatus&&S.adminStatus.phone)||'0974550540'),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`;
-  return w(`<h3 style="margin-top:0">${lg?L('Welcome back'):L('Join')+' '+brnd}</h3><div class="seg"><button class="${lg?'on':''}" onclick="setAuth('login')">${L('Log in')}</button><button class="${lg?'':'on'}" onclick="setAuth('signup')">${L('Sign up')}</button></div>`
-  +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button onclick="auth('login')">${L('Log in')}</button><p class="mut"><a href="#" onclick="startReset();return false">${L('Forgot password?')}</a></p><p class="mut">${L('New here?')} <a href="#" onclick="setAuth('signup');return false">${L('Create an account')}</a></p>${admNeed?`<p class="mut" style="margin-top:8px"><a href="#" onclick="S.gate='admsetup';S.msg='';draw();return false">${L('Admin')} (${admPh})? ${L('Set admin password')}</a></p>`:''}`
-  :`<input id="an" type="text" aria-label="${L('Full name')}" placeholder="${L('Full name')}" autocomplete="name"><input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}">${sh}<input id="aref" type="text" maxlength="30" aria-label="${L('Referral code (optional)')}" placeholder="${L('Referral code (optional)')}" value="${esc(S.prefillRef||'')}"><button onclick="signupGo()">${L('Create account')}</button><p class="mut">${L('Already have an account?')} <a href="#" onclick="setAuth('login');return false">${L('Log in')}</a></p>`)
-  +`<p class="plink">${L('Own a restaurant?')} <a href="#" onclick="S.gate='mreg';draw();return false">${L('Partner with us')}</a></p>${themeToggleRow()}`)}
- return w(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()">${L('Allow location')}</button>${themeToggleRow()}`)}
+ const w=b=>`<div class="hero"><img src="icon-192.png" alt="" width="84" height="84"><h1>GO DELIVERY</h1><p>${L('Go local. We deliver.')}</p></div><div class="card box">${b}</div>`,g=S.gate,bk=fn=>`<button type="button" class="alt gate-back" onclick="${fn}">${L('Back')}</button>`;
+ if(g=='soon')return `<div class="hero out"><div class="oi">${ico('compass',40)}</div><h1>${esc(S.cityName||'')} ${L('is coming soon.')}</h1><p>${L('We launch in Durame first.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Locating…'):L('Retry Location')}</button><button class="alt" onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${bk("S.gate='loc';draw()")}${themeToggleRow()}</div>`;
+ if(g=='na')return `<div class="hero out"><div class="oi">${ico('pin',40)}</div><h1>${L('Outside delivery area')}</h1><p>${L('Ordering is available within 10 km of Durame only.')}</p><p class="mut">${L('Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.')}</p></div><div class="card box"><button onclick="observeDurame()">${L('Observe Durame')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Locating…'):L('Retry Location')}</button><button class="alt" onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="gGuest()">${L('View as guest')}</button>${bk("S.gate='loc';draw()")}${themeToggleRow()}</div>`;
+ if(g=='otp'||(g=='reset'&&S.rs&&S.rs.step=='code')){const o=g=='otp'?S.otp:S.rs,bVerify=S.busy&&S.busyKind==='verify',bReset=S.busy&&S.busyKind==='resetDo';return w(`<h3 style="margin-top:0">${L('Verify your phone')}</h3>${o.sent?`<p>${L('We sent a 6-digit code to your Telegram.')}</p>`:`<p class="mut">${L('We use Telegram to send your code. It is free.')}</p><button type="button" class="btn" style="background:#229ED9;color:#fff;border:0" data-href="${esc(o.linkUrl)}" onclick="openTgSheet(this.dataset.href)">${L('Open Telegram')}</button><p class="mut" style="text-align:left">${L('1. Tap Start in Telegram')}<br>${L('2. Tap Share my phone number')}<br>${L('3. Come back here and type your code')}</p>`}<input id="oc" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="${L('6-digit code')}" placeholder="${L('6-digit code')}" style="text-align:center;font-size:22px;letter-spacing:6px">`+(g=='reset'?`<input id="rw" type="password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><button ${bReset?'disabled':''} onclick="resetDo()">${bReset?L('Resetting…'):L('Reset password')}</button>`:`<button ${bVerify?'disabled':''} onclick="verifySignup()">${bVerify?L('Verifying…'):L('Verify and create account')}</button>`)+`<button type="button" class="alt" onclick="resendCode()">${L('Resend code')}</button>${bk(g=='reset'?"S.rs={step:'phone'};draw()":"S.gate='auth';S.auth='signup';draw()")}`)}
+ if(g=='reset'){const bReq=S.busy&&S.busyKind==='resetReq';return w(`<h3 style="margin-top:0">${L('Forgot password?')}</h3><input id="rp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${esc(gdVal('rp',S.prefill||''))}" oninput="saveGateInput('rp',this.value)"><button ${bReq?'disabled':''} onclick="resetReq()">${bReq?L('Sending code…'):L('Continue')}</button>${bk("S.gate='auth';S.auth='login';draw()")}`)}
+ if(g=='admsetup'){const sh=`<label class="mut"><input type="checkbox" onchange="var a=$('#adm_pw1'),b=$('#adm_pw2'),t=this.checked?'text':'password';if(a)a.type=t;if(b)b.type=t"> ${L('Show password')}</label>`,bAdm=S.busy&&S.busyKind==='admsetup';
+  return w(`<h3 style="margin-top:0">${L('Set Admin Password')}</h3><p class="mut">${L('First-time setup for admin login')} <b class="mono">${esc((S.adminStatus&&S.adminStatus.phone)||'0974550540')}</b></p><input id="adm_pw1" type="password" autocomplete="new-password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><input id="adm_pw2" type="password" autocomplete="new-password" aria-label="${L('Confirm password')}" placeholder="${L('Confirm password')}">${sh}<button onclick="adminSetupGo()" ${S.busy?'disabled':''}>${bAdm?L('Saving…'):L('Save password & log in')}</button>${bk("S.gate='auth';S.auth='login';S.msg='';draw()")}${themeToggleRow()}`)}
+ if(g=='mreg'){const mv=gdVal('mv','Food'),bReg=S.busy&&S.busyKind==='mreg';return w(`<h3>${L('Register your restaurant')}</h3><p class="mut">${L('We check every new restaurant before it goes live.')}</p><input id="mo" type="text" aria-label="${L('Your name')}" placeholder="${L('Your name')}" value="${esc(gdVal('mo'))}" oninput="saveGateInput('mo',this.value)"><input id="mp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Your phone (this is your login)')}" value="${esc(gdVal('mp'))}" oninput="saveGateInput('mp',this.value)"><input id="mw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}"><input id="ms" type="text" aria-label="${L('Shop name')}" placeholder="${L('Restaurant or shop name')}" value="${esc(gdVal('ms'))}" oninput="saveGateInput('ms',this.value)"><select id="mv" aria-label="${L('Type')}" style="width:100%;margin:4px 0" onchange="saveGateInput('mv',this.value)"><option value="Food"${mv==='Food'?' selected':''}>${L('Food')}</option><option value="Grocery"${mv==='Grocery'?' selected':''}>${L('Grocery')}</option><option value="Local Retail"${mv==='Local Retail'?' selected':''}>${L('Local Retail')}</option><option value="Construction Material"${mv==='Construction Material'?' selected':''}>${L('Construction Material')}</option></select><input id="ma" type="text" aria-label="${L('Address')}" placeholder="${L('Address or landmark')}" value="${esc(gdVal('ma'))}" oninput="saveGateInput('ma',this.value)"><button class="alt" type="button" onclick="getLoc()">${L('Use my current location (stand at the shop)')}</button><input id="ml" type="text" aria-label="${L('Latitude')}" placeholder="${L('Latitude')}" value="${esc(gdVal('ml'))}" oninput="saveGateInput('ml',this.value)"><input id="mn" type="text" aria-label="${L('Longitude')}" placeholder="${L('Longitude')}" value="${esc(gdVal('mn'))}" oninput="saveGateInput('mn',this.value)"><button ${bReg?'disabled':''} onclick="regShop()">${bReg?L('Registering…'):L('Register')}</button>${bk("S.gate='auth';draw()")}`)}
+ if(g=='auth'){const lg=S.auth!='signup',pf=esc(gdVal('ap',S.prefill||'')),brnd=esc(brandNow()),admNeed=!!(S.adminStatus&&S.adminStatus.needsSetup),admPh=esc((S.adminStatus&&S.adminStatus.phone)||'0974550540'),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`,bLg=S.busy&&S.busyKind==='login',bSu=S.busy&&(S.busyKind==='signup'||S.busyKind==='otp');
+  return w(`<h3 style="margin-top:0">${lg?L('Welcome back'):L('Join')+' '+brnd}</h3><div class="seg"><button type="button" class="${lg?'on':''}" onclick="setAuth('login')">${L('Log in')}</button><button type="button" class="${lg?'':'on'}" onclick="setAuth('signup')">${L('Sign up')}</button></div>`
+  +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}" oninput="saveGateInput('ap',this.value)"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button ${bLg?'disabled':''} onclick="auth('login')">${bLg?L('Logging in…'):L('Log in')}</button><button type="button" class="alt" onclick="startReset()">${L('Forgot password?')}</button>${admNeed?`<button type="button" class="alt" onclick="S.gate='admsetup';S.msg='';draw()">${L('Admin')} (${admPh}) · ${L('Set admin password')}</button>`:''}`
+  :`<input id="an" type="text" aria-label="${L('Full name')}" placeholder="${L('Full name')}" autocomplete="name" value="${esc(gdVal('an'))}" oninput="saveGateInput('an',this.value)"><input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}" oninput="saveGateInput('ap',this.value)"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}">${sh}<input id="aref" type="text" maxlength="30" aria-label="${L('Referral code (optional)')}" placeholder="${L('Referral code (optional)')}" value="${esc(gdVal('aref',S.prefillRef||''))}" oninput="saveGateInput('aref',this.value)"><button ${bSu?'disabled':''} onclick="signupGo()">${bSu?L('Creating account…'):L('Create account')}</button>`)
+  +`<button type="button" class="alt" onclick="S.gate='mreg';draw()">${L('Own a restaurant?')} ${L('Partner with us')}</button>${bk("S.gate='loc';draw()")}${themeToggleRow()}`)}
+ return w(`<p>${L('Create an account or log in anytime. We ask for your location when you want to order.')}</p><button onclick="goSignup()">${L('Create account')}</button><button class="alt" onclick="goLogin()">${L('Log in')}</button><button class="alt" onclick="locate()" ${S.locating?'disabled':''}>${S.locating?L('Locating…'):L('Allow location')}</button>${themeToggleRow()}`)}
 
 async function startObserve(city,distKm,radKm){
  S.city=city||{id:1,name:'Durame',brand:'GO DELIVERY'};S.observe=true;S.observeKm=distKm||null;S.orderRadiusKm=radKm||10;
@@ -580,24 +794,39 @@ function pop(msg,title){return new Promise(res=>{const old=document.getElementBy
  d.innerHTML=`<div class="dbox" role="alertdialog" aria-modal="true" aria-labelledby="pt"><h3 id="pt">${esc(L(title||'Notice'))}</h3><p class="mut" style="margin:6px 0 0;font-size:15px">${esc(msg)}</p><div class="btns"><button type="button" id="pok">${esc(L('OK'))}</button></div></div>`;
  const k=e=>{if(e.key=='Escape')close()};const close=()=>{d.remove();document.removeEventListener('keydown',k);res(true)};
  document.addEventListener('keydown',k);d.onclick=e=>{if(e.target==d)close()};document.body.append(d);const b=d.querySelector('#pok');b.onclick=close;b.focus()})}
-/* Back button: close dialogs/pages first, then go Home; press back twice quickly to exit. */
+/* Back button: close drawer/dialogs/subpages cleanly, step back through auth/OTP/reset, then Home; press back twice quickly to exit. */
 let bkT=0;
 function onBack(){const rearm=()=>history.pushState({go:1},'');
- const dl=document.getElementById('dlg3')||document.getElementById('dlg2');if(dl){const b=dl.querySelector('#ano')||dl.querySelector('#pok');if(b)b.click();else dl.remove();return rearm()}
+ if(S.menuOpen){toggleMenu(false);return rearm()}
+ if(typeof window._closeWebMenuIfOpen==='function'&&window._closeWebMenuIfOpen())return rearm();
+ const dl=document.getElementById('dlg3')||document.getElementById('dlg2')||document.getElementById('dlg');
+ if(dl){const b=dl.querySelector('#ano3')||dl.querySelector('#ano')||dl.querySelector('#pm_no')||dl.querySelector('#pok');if(b)b.click();else if(dl.id==='dlg')closeDlg();else dl.remove();return rearm()}
  if(S.gate=='ok'){
+  if(S.rv){S.rv=null;draw();scrollTo(0,0);return rearm()}
+  if(S.rc){S.rc=null;draw();scrollTo(0,0);return rearm()}
+  if(S.notesOpen){S.notesOpen=false;draw();scrollTo(0,0);return rearm()}
+  if(S.trackOpen!=null&&typeof closeTrack==='function'){closeTrack();return rearm()}
+  if(S.errandOpen){S.errandOpen=false;draw();scrollTo(0,0);return rearm()}
   if(S.pickOpen){S.pickOpen=false;draw();return rearm()}
   if(S.addrOpen){S.addrOpen=false;draw();return rearm()}
   if(S.cartOpen){S.cartOpen=false;draw();return rearm()}
   if(S.mer!=null){S.mer=null;draw();return rearm()}
   if(S.user&&S.user.role=='CUSTOMER'&&S.tab!='home'){goTab('home');return rearm()}
+  if(S.user&&S.user.role=='ADMIN'&&S.atab&&S.atab!='over'){S.atab='over';draw();scrollTo(0,0);return rearm()}
+  if(S.user&&S.user.role=='MERCHANT'&&S.mtab&&S.mtab!='orders'&&S.mtab!='shop'){S.mtab='orders';draw();scrollTo(0,0);return rearm()}
+  if(S.user&&S.user.role=='DRIVER'&&S.dtab&&S.dtab!='orders'){S.dtab='orders';draw();scrollTo(0,0);return rearm()}
  }else if(S.gate=='observe'){
   if(S.mer!=null){S.mer=null;draw();return rearm()}
   if(S.tab!='home'){goTab('home');return rearm()}
   S.observe=false;S.gate='loc';draw();return rearm()
- }else if(S.gate=='guest'){S.gate='gpick';draw();return rearm()}
+ }else if(S.gate=='otp'){S.gate='auth';S.auth='signup';draw();return rearm()}
+ else if(S.gate=='reset'){if(S.rs&&S.rs.step=='code'){S.rs={step:'phone'};draw()}else{S.gate='auth';S.auth='login';draw()}return rearm()}
+ else if(S.gate=='mreg'||S.gate=='admsetup'){S.gate='auth';draw();return rearm()}
+ else if(S.gate=='guest'){S.gate='gpick';draw();return rearm()}
+ else if(S.gate=='auth'||S.gate=='gpick'||S.gate=='soon'||S.gate=='na'){S.guest=false;S.gate='loc';draw();return rearm()}
  if(Date.now()-bkT<2000){history.back();return}
  bkT=Date.now();toast(L('Press back again to exit'));rearm()}
-history.replaceState({go:0},'');history.pushState({go:1},'');addEventListener('popstate',onBack);
+history.replaceState({go:0},'');history.pushState({go:1},'');addEventListener('popstate',()=>onBack());
 const SVG_P={
  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -643,11 +872,23 @@ function ico(k,sz,cls,fill){const p=SVG_P[k]||SVG_P.utensils,s=sz||18;return `<s
 const IC={pin:ico('pin',16,'si'),trash:ico('trash',16,'si m0'),search:ico('search',16,'si'),chev:ico('chev',15,'si chev')};
 let es=null,tm=0;
 function setAuth(k){S.auth=k;S.msg='';draw()}
-async function auth(kind){if(S.busy)return;S.busy=true;try{if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};const b={phone:ph($('#ap').value),password:$('#aw').value};if(kind=='signup'){b.name=$('#an').value.trim();const rf=($('#aref')&&$('#aref').value||'').trim();if(rf)b.referralCode=rf}
- const r=await api('/auth/'+kind,{m:'POST',b});S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}
- catch(e){if(kind=='login'&&e.message=='ADMIN_SETUP_REQUIRED'){S.gate='admsetup';S.msg='';draw();toast(L('Set your admin password first.'))}else if(kind=='signup'&&e.message=='PHONE_TAKEN'){S.prefill=$('#ap').value;S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}else note(errTxt(e))}finally{S.busy=false}}
+async function auth(kind){
+ if(S.busy)return;
+ const pRaw=($('#ap')&&$('#ap').value)||'',wVal=($('#aw')&&$('#aw').value)||'',nVal=($('#an')&&$('#an').value||'').trim(),rf=($('#aref')&&$('#aref').value||'').trim();
+ if(!/^\d{9,15}$/.test(ph(pRaw))||wVal.length<6||(kind=='signup'&&nVal.length<2))return note(errTxt({message:'INVALID'}));
+ S.busy=true;S.busyKind=kind;draw();
+ try{
+  if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
+  const b={phone:ph(pRaw),password:wVal};if(kind=='signup'){b.name=nVal;if(rf)b.referralCode=rf}
+  const r=await api('/auth/'+kind,{m:'POST',b});S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';clearGateDraft();try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load();
+ }catch(e){
+  if(kind=='login'&&e.message=='ADMIN_SETUP_REQUIRED'){S.gate='admsetup';S.msg='';draw();toast(L('Set your admin password first.'))}
+  else if(kind=='signup'&&e.message=='PHONE_TAKEN'){S.prefill=pRaw;saveGateInput('ap',pRaw);S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}
+  else note(errTxt(e));
+ }finally{S.busy=false;S.busyKind='';draw()}
+}
 function live(){}
-function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;for(const k in _ordSt)delete _ordSt[k];for(const k in _ordCel)delete _ordCel[k];try{localStorage.removeItem('dmLoc')}catch{}fetch(API+'/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:'{}'}).catch(()=>{});Object.assign(S,{tok:null,user:null,gate:'loc',city:null,pos:null,observe:false,landEstGps:null,merchants:[],qs:{},cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:''});save();draw()}
+function logout(){closeDlg();if(es)es.close();stopGps();S.loc=null;for(const k in _ordSt)delete _ordSt[k];for(const k in _ordCel)delete _ordCel[k];try{localStorage.removeItem('dmLoc')}catch{}clearCheckoutDraft();clearErrandDraft();clearGateDraft();fetch(API+'/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:'{}'}).catch(()=>{});Object.assign(S,{tok:null,user:null,gate:'loc',city:null,pos:null,observe:false,landEstGps:null,merchants:[],qs:{},cart:[],cartM:null,mer:null,orders:[],adm:[],drv:[],tab:'shop',msg:'',busy:false,busyKind:''});save();draw()}
 function gdGetRange(k){return (S.ranges&&S.ranges[k])||{days:180,from:'',to:''}}
 function gdRangeQs(k){const r=gdGetRange(k),p=[];if(r.from)p.push('from='+encodeURIComponent(r.from));if(r.to)p.push('to='+encodeURIComponent(r.to));if(!r.from&&!r.to&&r.days)p.push('days='+encodeURIComponent(r.days));return p.length?('?'+p.join('&')):''}
 function gdFmtSec(s){s=Math.max(0,Math.floor(s||0));const m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r}
@@ -676,20 +917,20 @@ function main(){if(S.user.role=='DRIVER')return driverView();if(S.user.role=='ME
 function oldMain(){
  const tabs=[['shop','Shops'],['orders','My orders']].concat(S.user.role=='ADMIN'?[['admin','Admin']]:[]);
  return `<div class="row" style="justify-content:flex-start;margin-bottom:10px">${tabs.map(t=>`<button class="${S.tab==t[0]?'':'alt'}" onclick="S.tab='${t[0]}';S.mer=null;draw()">${t[1]}</button>`).join('')}</div>`+(S.tab=='orders'?orders():S.tab=='admin'?admin():S.mer!=null?menu():shops())}
-function shops(){return `<div class="grid">${S.merchants.map(m=>`<div class="card"><h3>${esc(m.name)}</h3><div class="mut">${esc(m.vertical)} · ${esc(m.zone.name)} · up to ${m.zone.maxRadiusKm} km</div><p><button onclick="openShop(${m.id})">Open menu</button></p></div>`).join('')||`<p>${S.loading?'Loading…':'No shops yet. Did the seed run?'}</p>`}</div>`}
+function shops(){return `<div class="grid">${S.merchants.map(m=>`<div class="card"><h3>${esc(m.name)}</h3><div class="mut">${esc(m.vertical)} · ${esc(m.zone.name)} · up to ${m.zone.maxRadiusKm} km</div><p><button onclick="openShop(${m.id})">Open menu</button></p></div>`).join('')||(S.loading?skHtml('cards'):'<p>No shops yet. Did the seed run?</p>')}</div>`}
 function menu(){const m=S.merchants.find(x=>x.id==S.mer),cart=S.cartM==m.id?S.cart:[],sub=cart.reduce((s,c)=>s+c.p*c.n,0),q=(S.quote||{})[m.id],fee=sub&&q?q.fee:0,tip=sub?S.tip:0;
  return `<button class="alt" onclick="S.mer=null;draw()">Back</button><div class="card"><h2>${esc(m.name)}</h2>${m.items.map(i=>`<div class="row" style="margin:6px 0"><span>${esc(i.name)} · ${etb(i.priceEtb)}</span><button onclick="addItem(${m.id},${i.id},1)">Add</button></div>`).join('')}</div>
- <div class="card"><h3>Your cart</h3>${q&&!q.inZone?`<p class="err">This shop is ${q.distanceKm.toFixed(1)} km away. We deliver up to ${q.maxKm} km from it.</p>`:''}${cart.map(c=>`<div class="row"><span>${esc(c.name)}</span><span class="qty"><button class="alt" aria-label="Less" onclick="addItem(${m.id},${c.id},-1)">−</button> ${c.n} <button class="alt" aria-label="More" onclick="addItem(${m.id},${c.id},1)">+</button> ${etb(c.p*c.n)}</span></div>`).join('')||'<p class="mut">Empty. Add something.</p>'}${sub?`<hr><div class="row"><span>Delivery${q?' ('+q.distanceKm.toFixed(1)+' km)':''}</span>${etb(fee)}</div><div class="row"><label for="tp">Driver tip</label><select id="tp" onchange="S.tip=+this.value;draw()">${[0,10,20,30].map(t=>`<option value="${t}" ${S.tip==t?'selected':''}>${etb(t)}</option>`).join('')}</select></div><div class="row"><b>Total</b><b>${etb(sub+fee+tip)}</b></div>${PAYBOX}<p><button ${S.busy||(q&&!q.inZone)?'disabled':''} onclick="place(${m.id})">${S.busy?'Placing…':'Place order'}</button> <button class="alt" onclick="S.cart=[];draw()">Empty cart</button></p>`:''}</div>`}
+ <div class="card"><h3>Your cart</h3>${q&&!q.inZone?`<p class="err">This shop is ${q.distanceKm.toFixed(1)} km away. We deliver up to ${q.maxKm} km from it.</p>`:''}${cart.map(c=>`<div class="row"><span>${esc(c.name)}</span><span class="qty"><button class="alt" aria-label="Less" onclick="addItem(${m.id},${c.id},-1)">−</button> ${c.n} <button class="alt" aria-label="More" onclick="addItem(${m.id},${c.id},1)">+</button> ${etb(c.p*c.n)}</span></div>`).join('')||'<p class="mut">Empty. Add something.</p>'}${sub?`<hr><div class="row"><span>Delivery${q?' ('+q.distanceKm.toFixed(1)+' km)':''}</span>${etb(fee)}</div><div class="row"><label for="tp">Driver tip</label><select id="tp" onchange="S.tip=+this.value;saveDraft();draw()">${[0,10,20,30].map(t=>`<option value="${t}" ${S.tip==t?'selected':''}>${etb(t)}</option>`).join('')}</select></div><div class="row"><b>Total</b><b>${etb(sub+fee+tip)}</b></div>${PAYBOX}<p><button ${S.busy||(q&&!q.inZone)?'disabled':''} onclick="place(${m.id})">${S.busy?'Placing…':'Place order'}</button> <button class="alt" onclick="clearCart()">Empty cart</button></p>`:''}</div>`}
 async function addItem(mid,iid,d){if(S.gate=='observe'){if(d>0)promptOrderAuth();return false}if(d>0&&!locNow()){const ok=await ensureOrderLocation();if(!ok)return false}const q=(S.qs||{})[mid];if(q&&!q.inZone){toast(L('Ordering is available within 10 km of Durame only.'));return false}const m=S.merchants.find(x=>x.id==mid),i=m&&m.items.find(x=>x.id==iid);if(!i)return false;
  if(S.cartM!==mid){if(S.cartM!=null&&S.cart.length)toast(L('Switched cart to')+' '+m.name);S.cart=[];S.cartM=mid}let c=S.cart.find(x=>x.id==iid);if(!c){if(d<0)return false;c={id:iid,p:i.priceEtb,name:i.name,n:0};S.cart.push(c)}
- c.n=Math.min(20,c.n+d);if(c.n<=0)S.cart=S.cart.filter(x=>x!==c);draw();return true}
-async function place(mid){if(S.busy||!S.pos||S.cartM!==mid||!S.cart.length)return;S.busy=true;draw();
- try{await api('/orders',{m:'POST',b:{merchantId:mid,items:S.cart.map(c=>({menuItemId:c.id,qty:c.n})),lat:S.pos.lat,lon:S.pos.lon,tip:S.tip}});S.cart=[];S.cartM=null;S.mer=null;S.tab='orders';S.msg='';S.busy=false;await load()}
- catch(e){S.busy=false;if(e.message=='BAD_ITEM'){S.cart=[];S.cartM=null}
+ c.n=Math.min(20,c.n+d);if(c.n<=0)S.cart=S.cart.filter(x=>x!==c);S.checkoutKey=null;saveDraft();draw();return true}
+async function place(mid){if(S.busy||!S.pos||S.cartM!==mid||!S.cart.length)return;const key=ensureCheckoutKey();S.busy=true;draw();
+ try{await api('/orders',{m:'POST',idemKey:key,b:{merchantId:mid,items:S.cart.map(c=>({menuItemId:c.id,qty:c.n})),lat:S.pos.lat,lon:S.pos.lon,tip:S.tip,idempotencyKey:key}});clearCheckoutDraft();S.tab='orders';S.msg='';S.busy=false;await load()}
+ catch(e){S.busy=false;if(e.message=='BAD_ITEM'){clearCheckoutDraft()}
   if(e.message=='OUT_OF_ZONE')say(`This shop is ${e.j.distanceKm.toFixed(1)} km away and the limit is ${e.j.maxKm} km.`);else fail(e)}}
 function orders(){return summaryCard()+ordersList()}
 function summaryCard(){const t=S.sum;if(!t)return '';return `<div class="kpis"><div class="card kpi"><span class="mut">Total spent</span><b>${etb(t.spent)}</b></div><div class="card kpi"><span class="mut">Delivered orders</span><b>${t.count}</b></div></div>`}
-function ordersList(){return S.orders.map(o=>{const i=ST.indexOf(o.status),x=o.status=='CANCELLED';return `<div class="card"><div class="row"><b>${esc(o.merchant.name)} #${o.id}</b><span class="pill ${x?'w':''}">${LBL[o.status]}</span></div>${x?'':`<div class="steps">${ST.slice(0,5).map((s,k)=>`<i class="${k<=i?'d':''}"></i>`).join('')}</div>`}<div class="mut">${etb(o.total)} · ${o.driver?'Driver '+esc(o.driver.name)+' ('+esc(o.driver.vehicle)+')':x?'':'Waiting for a driver'}${o.refunded?' · Refunded':''}</div>${o.status=='CONFIRMED'?`<p><button class="alt" onclick="cancel(${o.id})">Cancel order</button></p>`:''}</div>`}).join('')||`<div class="card">${S.loading?'Loading…':'No orders yet.'}</div>`}
+function ordersList(){return S.orders.map(o=>{const i=ST.indexOf(o.status),x=o.status=='CANCELLED';return `<div class="card"><div class="row"><b>${esc(o.merchant.name)} #${o.id}</b><span class="pill ${x?'w':''}">${LBL[o.status]}</span></div>${x?'':`<div class="steps">${ST.slice(0,5).map((s,k)=>`<i class="${k<=i?'d':''}"></i>`).join('')}</div>`}<div class="mut">${etb(o.total)} · ${o.driver?'Driver '+esc(o.driver.name)+' ('+esc(o.driver.vehicle)+')':x?'':'Waiting for a driver'}${o.refunded?' · Refunded':''}</div>${o.status=='CONFIRMED'?`<p><button class="alt" onclick="cancel(${o.id})">Cancel order</button></p>`:''}</div>`}).join('')||(S.loading?skHtml('cards'):'<div class="card">No orders yet.</div>')}
 function admin(){const t=S.atab||'over',na=(S.appr||[]).length,nw=S.adm.filter(o=>!o.driver&&['CONFIRMED','PREPARING'].includes(o.status)).length,ni=(S.inq&&S.inq.openCount)||0,
  T=[['over','Overview',0],['ord','Orders',nw],['res','Restaurants',na],['drv','Drivers',0],['inbox','Inbox',ni],['tg','Telegram Bot',0],['set','Settings',0]];
  return `<div class="atabs">${T.map(x=>`<button class="${t==x[0]?'':'alt'}" onclick="S.atab='${x[0]}';S.msg='';draw();scrollTo(0,0)">${x[1]}${x[2]?`<span class="bd">${x[2]}</span>`:''}</button>`).join('')}</div>`+(t=='ord'?adminOrders():t=='res'?restaurantsPanel():t=='drv'?driversPanel():t=='inbox'?inboxPanel():t=='tg'?tgPanel():t=='set'?settingsPanel():statsPanel())}
@@ -886,7 +1127,7 @@ function driverView(){
  const body=t=='earn'?`<div class="view role-pad">${earnView()}</div>`:t=='set'?driverProfileView():`<div class="view role-pad">${driverOrdersView()}</div>`;
  return body+driverNavBar();
 }
-function earnView(){const e=S.dearn;if(!e)return `<p class="mut">${L('Loading…')}</p>`;
+function earnView(){const e=S.dearn;if(!e)return skHtml('kpis')+skHtml('list');
  return `<div class="adm-glass-hero"><div class="mut">${L('All-time earnings')}</div><div class="adm-hero-val">${br(e.all.amount)}</div><div class="adm-delta" style="margin-top:4px">${e.all.count} ${L('completed deliveries')} · ${L('Tips go 100% to you')}</div></div>`
  +`<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">${L('Today')}</div><div class="adm-stat-v">${br(e.today.amount)}</div><div class="adm-stat-s">${e.today.count} ${L('deliveries')}</div></div><div class="adm-stat"><div class="adm-stat-k">${L('Last 7 days')}</div><div class="adm-stat-v">${br(e.week.amount)}</div><div class="adm-stat-s">${e.week.count} ${L('deliveries')}</div></div><div class="adm-stat"><div class="adm-stat-k">${L('All time')}</div><div class="adm-stat-v">${br(e.all.amount)}</div><div class="adm-stat-s">${e.all.count} ${L('deliveries')}</div></div></div>`
  +`<p class="mut">${L('You earn your part of the delivery fee plus 100% of every tip on delivered orders.')}</p><div class="sec"><h3>${L('Recent deliveries')}</h3></div>${e.recent.map(r=>`<div class="card row"><span><b class="mono">#${r.id}</b> · ${esc(r.shop)}</span><b class="mono">${br(r.amount)}</b></div>`).join('')||`<div class="card">${L('No deliveries yet.')}</div>`}`}
@@ -960,7 +1201,7 @@ function gdCheckOfferAlert(force){
  const now=Date.now();
  if(force||now-_gdLastChime>=6500){_gdLastChime=now;gdPlayOfferChime()}
 }
-function driverOrdersView(){const d=S.dme;if(!d)return `<p>${S.loading?L('Loading…'):L('No driver profile found for this login. Ask the admin.')}</p>`;const on=d.status!='OFFLINE',busy=d.status=='ON_DELIVERY',offers=(S.doffers||[]),ords=(S.dord||[]),e=S.dearn;
+function driverOrdersView(){const d=S.dme;if(!d)return S.loading?(skHtml('kpis')+skHtml('cards')):`<p>${L('No driver profile found for this login. Ask the admin.')}</p>`;const on=d.status!='OFFLINE',busy=d.status=='ON_DELIVERY',offers=(S.doffers||[]),ords=(S.dord||[]),e=S.dearn;
  const stCls=busy?'st-ON_THE_WAY':on?'st-DELIVERED':'st-CANCELLED',stTxt=busy?L('On Delivery'):on?L('Online'):L('Offline');
  const statusCard=`<div class="card"><div class="row"><div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="st-pill ${stCls}">${on?'<span class="st-dot" aria-hidden="true"></span>':''}${esc(stTxt)}</span></div><div class="mut" style="margin-top:3px">${esc(d.vehicle)} · ${esc(d.zone.name)}</div></div><button class="${on?'alt':''}" ${busy?'disabled':''} onclick="goOnline(${on?0:1})">${on?L('Go offline'):L('Go online')}</button></div><div class="mut" style="margin-top:8px">${on?L('You are online. New delivery requests arrive here with a sound alert.'):L('You are offline. Turn online to receive new delivery requests.')}</div></div>`;
  const snap=e?`<div class="adm-stat-grid"><div class="adm-stat"><div class="adm-stat-k">${L('Today deliveries')}</div><div class="adm-stat-v">${e.today.count}</div></div><div class="adm-stat"><div class="adm-stat-k">${L('Today earnings')}</div><div class="adm-stat-v">${br(e.today.amount)}</div></div></div>`:'';
@@ -1140,7 +1381,7 @@ function merchantHistoryView(m,mh){
 }
 function merchantMoneyView(m){
  const ms=S.msettle;
- if(!ms)return `<p class="mut">${L('Loading…')}</p>`;
+ if(!ms)return skHtml('kpis')+skHtml('list');
  const t=ms.totals,f=ms.filtered||t,pct=ms.shop?ms.shop.commissionPct:(m.commissionPct||0),recs=ms.records||[],ords=ms.orders||[];
  return `<div class="adm-glass-hero"><div class="mut">${L('Still owed to you')}</div><div class="adm-hero-val">${br(t.stillOwed)}</div><div class="adm-delta" style="margin-top:4px">${L('Your net share')}: ${br(t.owed)} · ${L('Paid to you')}: ${br(t.paidOut)}</div></div>
   <div class="adm-stat-grid">
@@ -1170,7 +1411,7 @@ function merchantProfileView(m){
  </div>`;
 }
 function merchantView(){
- const m=S.ms;if(!m)return `<p>${S.loading?L('Loading…'):L('No shop found for this login. Ask the admin.')}</p>`;
+ const m=S.ms;if(!m)return S.loading?(skHtml('kpis')+skHtml('cards')):`<p>${L('No shop found for this login. Ask the admin.')}</p>`;
  const mt=(!S.mtab||S.mtab=='shop')?'orders':S.mtab,mh=S.mhist||{todayCount:0,todaySales:0,orders:[]};
  const body=mt=='menu'?merchantMenuView(m):mt=='money'?merchantMoneyView(m):mt=='history'?merchantHistoryView(m,mh):mt=='set'?merchantProfileView(m):merchantOrdersView(m,mh);
  return `<div class="view role-pad">${body}</div>`+merchantNavBar();
@@ -1182,12 +1423,14 @@ const mAvail=(id,on)=>act(()=>api(`/merchant/items/${id}`,{m:'PATCH',b:{availabl
 const mDel=async id=>{if(await ask('Delete this item?','This cannot be undone.','Delete','Keep it',true))act(()=>api(`/merchant/items/${id}`,{m:'DELETE'}))};
 const rejectOrder=async id=>{if(await ask('Reject this order?','The order will be cancelled.','Yes, reject','Keep order',true))mOrder(id,'CANCELLED')};
 const mAdd=()=>act(async()=>{const n=$('#nn').value.trim(),p=Math.round(+$('#np').value);if(!n||!(p>0))throw new Error('INVALID');await api('/merchant/items',{m:'POST',b:{name:n,priceEtb:p}});return 'Item added. It will show to customers after the admin approves it.'});
-function getLoc(){if(!navigator.geolocation)return note('This phone cannot share location. Type the numbers instead.');navigator.geolocation.getCurrentPosition(p=>{$('#ml').value=p.coords.latitude.toFixed(6);$('#mn').value=p.coords.longitude.toFixed(6);note('Location added.')},()=>note('Location was blocked. Type the numbers from Google Maps instead.'),{enableHighAccuracy:true,timeout:15000})}
-async function regShop(){if(S.busy)return;const v=id=>$(id).value.trim(),lat=Number(v('#ml').replace(',','.')),lon=Number(v('#mn').replace(',','.'));
+function getLoc(){if(!navigator.geolocation)return note('This phone cannot share location. Type the numbers instead.');navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(6),lo=p.coords.longitude.toFixed(6);$('#ml').value=la;$('#mn').value=lo;saveGateInput('ml',la);saveGateInput('mn',lo);note('Location added.')},()=>note('Location was blocked. Type the numbers from Google Maps instead.'),{enableHighAccuracy:true,timeout:15000})}
+async function regShop(){if(S.busy)return;const v=id=>($(id)&&$(id).value||'').trim(),lat=Number(v('#ml').replace(',','.')),lon=Number(v('#mn').replace(',','.'));
+ const ownerName=v('#mo'),phoneVal=ph(v('#mp')),password=($('#mw')&&$('#mw').value)||'',shopName=v('#ms'),vertical=v('#mv'),address=v('#ma');
  if(!v('#ml')||!v('#mn')||isNaN(lat)||isNaN(lon))return note('Please add the shop location with the button, or type latitude and longitude.');
  if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
- S.busy=true;try{const r=await api('/merchant/register',{m:'POST',b:{cityId:S.city.id,ownerName:v('#mo'),phone:ph($('#mp').value),password:$('#mw').value,shopName:v('#ms'),vertical:$('#mv').value,address:v('#ma'),lat,lon}});
-  S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false}}
+ S.busy=true;S.busyKind='mreg';draw();
+ try{const r=await api('/merchant/register',{m:'POST',b:{cityId:S.city.id,ownerName,phone:phoneVal,password,shopName,vertical,address,lat,lon}});
+  S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';clearGateDraft();save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}}
 function viewShopMenu(id){
  const m=(S.mers||[]).find(x=>x.id==id);if(!m)return;
  closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
@@ -1210,7 +1453,7 @@ const ICO=l=>`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
 const PAYBOX=`<div style="margin:10px 0"><div class="mut" style="margin-bottom:6px">Payment</div><div class="row" style="justify-content:flex-start"><span class="pm on">${ICO('$')} Cash on delivery</span><button type="button" class="pm off" onclick="toast('Telebirr is coming soon. Please pay cash on delivery.')">${ICO('T')} Telebirr \u00b7 Coming soon</button><button type="button" class="pm off" onclick="toast('CBE Birr is coming soon. Please pay cash on delivery.')">${ICO('C')} CBE Birr \u00b7 Coming soon</button></div></div>`;
 function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);const dur=Math.max(2500,m.length*60);setTimeout(()=>{if(e.parentNode){e.classList.add('out');setTimeout(()=>e.remove(),260)}},dur)}
 function openShop(id){S.mer=id;S.cartOpen=false;draw();scrollTo(0,0)}
-function statsPanel(){const s=S.stats;if(!s)return '<p class="mut">Loading…</p>';const k=(l,v,sub)=>`<div class="card kpi"><span class="mut">${l}</span><b>${v}</b>${sub?`<span class="mut">${sub}</span>`:''}</div>`;const v=s.visitors||{todayUnique:0,todayVisits:0,totalUnique:0,totalVisits:0,webVisits:0,appVisits:0};
+function statsPanel(){const s=S.stats;if(!s)return skHtml('kpis')+skHtml('cards');const k=(l,v,sub)=>`<div class="card kpi"><span class="mut">${l}</span><b>${v}</b>${sub?`<span class="mut">${sub}</span>`:''}</div>`;const v=s.visitors||{todayUnique:0,todayVisits:0,totalUnique:0,totalVisits:0,webVisits:0,appVisits:0};
  return `<h2 style="margin:6px 0 8px">Overview</h2><div class="kpis">${k('Visitors today',v.todayUnique,v.todayVisits+' visits')}${k('Total visitors',v.totalUnique,v.totalVisits+' total visits')}${k('Orders today',s.today.orders,etb(s.today.sales)+' sales')}${k('Orders all time',s.all.orders,s.all.delivered+' delivered · '+s.all.cancelled+' cancelled')}${k('Sales (delivered)',etb(s.all.sales))}${k('Platform commission',etb(s.all.commission),etb(s.today.commission)+' today')}${k('Paid to drivers',etb(s.all.driverPay))}</div>
  <h3 style="margin:14px 0 8px">Drivers</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Today<th>Total earned</tr>${s.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Today">${etb(d.today)}<td data-l="Total earned">${etb(d.amount)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>
  <h3 style="margin:14px 0 8px">Restaurants</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission</tr>${s.shops.map(x=>`<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml({name:x.name})}<b>${esc(x.name)}</b></span><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>`}
@@ -1244,7 +1487,7 @@ function inboxPanel(){
   </div>`;
  }).join(''):`<div class="card" style="text-align:center"><div class="empty-ico">${ico('mail',32)}</div><b>No messages in this view</b><p class="mut">New feedback, rider requests, and partner inquiries appear here automatically.</p></div>`);
 }
-async function sendTestAdminEmail(){try{const r=await api('/admin/inquiries/test-email',{m:'POST'});toast('Test email sent to '+(r.notifyEmail||'admin'))}catch(e){pop(e.message==='SMTP_NOT_CONFIGURED'?'Set SMTP_USER and SMTP_PASS (Gmail App Password) in your server environment secrets to enable email delivery.':('Email error: '+e.message),'Email Forwarding')}}
+async function sendTestAdminEmail(){try{const r=await api('/admin/inquiries/test-email',{m:'POST'});toast('Test email sent to '+(r.notifyEmail||'admin'))}catch(e){pop(e.message==='SMTP_NOT_CONFIGURED'?'Set SMTP_USER and SMTP_PASS (Gmail App Password) in your server environment secrets to enable email delivery.':errTxt(e),'Email Forwarding')}}
 const setInqStatus=(id,status)=>act(()=>api(`/admin/inquiries/${id}`,{m:'PATCH',b:{status}}).then(()=>`Inquiry #${id} marked ${status.toLowerCase()}`));
 async function editInqNote(id){
  const cur=(S.inq&&S.inq.items||[]).find(x=>x.id==id);
@@ -1299,14 +1542,14 @@ async function adminSetupGo(){
  const p1=($('#adm_pw1')&&$('#adm_pw1').value)||'',p2=($('#adm_pw2')&&$('#adm_pw2').value)||'';
  if(p1.length<6)return note(errTxt({message:'INVALID'}));
  if(p1!==p2)return note(L('Passwords do not match.'));
- S.busy=true;draw();
+ S.busy=true;S.busyKind='admsetup';draw();
  try{
   if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
   const r=await api('/auth/admin-setup',{m:'POST',b:{password:p1}});
   S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';S.adminStatus=Object.assign({},S.adminStatus,{needsSetup:false});
-  try{localStorage.setItem('dmKnown','1')}catch{}
+  clearGateDraft();try{localStorage.setItem('dmKnown','1')}catch{}
   save();live();await load();toast(L('Admin password saved.'));
- }catch(e){note(errTxt(e))}finally{S.busy=false;draw()}
+ }catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}
 }
 async function changeAdminPw(){
  const cur=($('#cp_cur')&&$('#cp_cur').value)||'',nw=($('#cp_new')&&$('#cp_new').value)||'',nw2=($('#cp_new2')&&$('#cp_new2').value)||'';
@@ -1340,7 +1583,7 @@ function tgPanel(){const a=S.tgAdm||{configured:false,botUsername:null,botTokenS
 const saveTgPolling=()=>act(async()=>{await api('/admin/telegram/polling',{m:'POST'});return 'Automatic Telegram live polling enabled'});
 const saveTgWebhook=()=>act(async()=>{const webhookUrl=$('#tgwh').value.trim();if(!webhookUrl.startsWith('https://'))throw new Error('Webhook URL must start with https://');await api('/admin/telegram/set-webhook',{m:'POST',b:{webhookUrl}});return 'Telegram webhook updated'});
 const AM={"Home": "መነሻ", "Search": "ፈልግ", "Orders": "ትዕዛዞች", "Profile": "መገለጫ", "Good morning": "እንደምን አደሩ", "Good afternoon": "እንደምን ዋሉ", "Good evening": "እንደምን አመሹ", "What would you like to order?": "ዛሬ ምን ማዘዝ ይፈልጋሉ?", "Search shops, food, groceries & tools": "ሱቅ፣ ምግብ፣ ግሮሰሪ ወይም ዕቃ ይፈልጉ", "All": "ሁሉም", "Food": "ምግብ", "Grocery": "ግሮሰሪ እና አስቤዛ", "Construction Material": "የግንባታ ዕቃ", "Motorbike delivery only — compact tools & supplies": "በሞተር የሚጫኑ አነስተኛ የግንባታ ዕቃዎች", "Local Retail": "ልዩ ልዩ ሱቆች", "Go local. We deliver.": "ከአካባቢዎ ይዘዙ — እኛ እናደርሳለን", "Meals, groceries, tools & retail to your door": "ምግብ፣ አስቤዛ፣ የግንባታ ዕቃ እና የሱቅ ዕቃዎች በፍጥነት ወደ በርዎ", "Fair delivery fees": "ተመጣጣኝ የማድረሻ ዋጋ", "Delivery from": "ማድረሻ ከ", "Simple pricing by distance, no surprises": "እንደ ርቀቱ የሚሰላ ተመጣጣኝ ዋጋ", "Log in to see delivery fees and prices": "የዕቃና የማድረሻ ዋጋዎችን ለማየት ይግቡ", "Log in for prices": "ዋጋ ለማየት ይግቡ", "Log in for price": "ዋጋ ለማየት ይግቡ", "Log in to view item & delivery prices": "የዕቃና የማድረሻ ዋጋዎችን ለማየት ይግቡ", "verified shop": "የተረጋገጠ ሱቅ", "verified shops": "የተረጋገጡ ሱቆች", "Every order supports a neighbour": "እያንዳንዱ ትዕዛዝ የአካባቢውን ንግድ ይደግፋል", "Near you": "በአቅራቢያዎ", "All shops": "ሁሉም ሱቆች እና ምግብ ቤቶች", "All restaurants": "ሁሉም ሱቆች እና ምግብ ቤቶች", "Open now": "ክፍት ነው", "min": "ደቂቃ", "km": "ኪ.ሜ", "Too far": "በጣም ሩቅ ነው", "No shops yet": "እስካሁን የተመዘገበ ሱቅ የለም", "No restaurants yet": "እስካሁን የተመዘገበ ሱቅ የለም", "Nothing here yet": "እዚህ ምንም የለም", "We’re adding new places every week.": "በየሳምንቱ አዳዲስ ሱቆችን እየጨመርን ነው።", "Nearest": "በቅርብ ያለ", "Fastest": "ፈጣን", "Cheapest delivery": "ዝቅተኛ ማድረሻ", "Recent searches": "የቅርብ ጊዜ ፍለጋዎች", "Items & dishes": "ዕቃዎች እና ምግቦች", "Shops & restaurants": "ሱቆች እና ምግብ ቤቶች", "No match. Try another word.": "ምንም አልተገኘም። ሌላ ቃል ይሞክሩ።", "Type a shop or item name": "የሱቅ ወይም የዕቃ ስም ይጻፉ", "Back": "ተመለስ", "Menu": "ዝርዝር", "No items available right now.": "አሁን የሚገኝ ዕቃ የለም።", "Add": "ጨምር", "This shop is too far from you.": "ይህ ሱቅ ከእርስዎ ርቆ ይገኛል።", "We deliver up to": "የምናደርሰው እስከ", "View cart": "ጋሪ ይዩ", "Your cart": "የመረጧቸው ዕቃዎች", "Delivering to": "የሚደርስበት ቦታ", "Your current location": "አሁን ያሉበት ቦታ", "Saved addresses and a map pin are coming soon.": "የተቀመጡ አድራሻዎች በቅርቡ ይጀምራሉ።", "Driver tip (goes 100% to the rider)": "ለአድራሹ ጉርሻ (ሙሉ ለሙሉ ለራሱ)", "No tip": "ጉርሻ የለም", "Items": "ዕቃዎች", "Delivery": "ማድረሻ", "Tip": "ጉርሻ", "Total": "ጠቅላላ", "Place order": "ትዕዛዝ ላክ", "Placing your order…": "ትዕዛዝዎ እየተላከ ነው…", "Payment": "ክፍያ", "Cash on delivery": "ሲደርስ በጥሬ ገንዘብ", "Coming soon": "በቅርቡ", "ETB": "ብር", "Telebirr is coming soon. Please pay cash on delivery.": "ቴሌብር በቅርቡ ይጀምራል። ለጊዜው ሲደርስ በጥሬ ገንዘብ ይክፈሉ።", "CBE Birr is coming soon. Please pay cash on delivery.": "ሲቢኢ ብር በቅርቡ ይጀምራል። ለጊዜው ሲደርስ በጥሬ ገንዘብ ይክፈሉ።", "Order placed!": "ትዕዛዝዎ ተልኳል!", "Your orders": "ትዕዛዞችዎ", "You’ve spent": "ጠቅላላ ወጪዎ", "across": "በ", "delivered order": "የደረሰ ትዕዛዝ", "delivered orders": "የደረሱ ትዕዛዞች", "On its way": "በመንገድ ላይ", "History": "ያለፉ ትዕዛዞች", "No past orders yet": "ከዚህ በፊት ያዘዙት የለም", "Your delivered orders will show up here.": "ያዘዟቸው ትዕዛዞች እዚህ ይቀመጣሉ።", "Confirmed": "ተረጋግጧል", "Preparing": "እየተዘጋጀ ነው", "Rider assigned": "አድራሽ ተመድቧል", "On the way": "በመንገድ ላይ", "Delivered": "ደርሷል", "Order confirmed": "ትዕዛዝ ተረጋግጧል", "Driver assigned": "አድራሽ ተመድቧል", "Cancelled": "ተሰርዟል", "arriving in about": "የሚደርስበት ግምት", "Rider": "አድራሽ", "Waiting for a rider to be assigned": "አድራሽ እስኪመደብ በመጠበቅ ላይ", "Cancel order": "ትዕዛዝ ሰርዝ", "Cancel this order?": "ይህን ትዕዛዝ መሰረዝ ይፈልጋሉ?", "Order again": "እንደገና እዘዝ", "Refunded": "ገንዘብ ተመልሷል", "Browse shops": "ሱቆችን ይዩ", "Browse restaurants": "ሱቆችን ይዩ", "Those items are not available anymore.": "እነዚህ ዕቃዎች አሁን አይገኙም።", "This shop is not available right now.": "ይህ ሱቅ አሁን ዝግ ነው።", "customer": "ደንበኛ", "Total spent": "ጠቅላላ ወጪ", "Language": "ቋንቋ", "Log out": "ውጣ", "Cash on delivery today. Telebirr and CBE Birr are coming soon.": "ክፍያ ዕቃው ሲደርስ በጥሬ ገንዘብ ነው። ቴሌብር እና ሲቢኢ ብር በቅርቡ ይጀምራሉ።", "Welcome back": "እንኳን ደህና መጡ", "Join": "ይቀላቀሉ", "Log in": "ግባ", "Sign up": "ተመዝገብ", "Phone number": "ስልክ ቁጥር", "Password": "የይለፍ ቃል", "Password (6+ characters)": "የይለፍ ቃል (ቢያንስ 6 ፊደል/ቁጥር)", "Full name": "ሙሉ ስም", "Show password": "የይለፍ ቃል አሳይ", "Create account": "መለያ ክፈት", "New here?": "አዲስ ነዎት?", "Create an account": "መለያ ይክፈቱ", "Already have an account?": "መለያ አለዎት?", "Own a restaurant?": "ምግብ ቤት ወይም ሱቅ አለዎት?", "Partner with us": "ከእኛ ጋር ይስሩ", "is coming soon.": "በቅርቡ ይጀምራል።", "We launch in Durame first.": "መጀመሪያ በዱራሜ ጀምረናል።", "Not available in your region yet.": "በአካባቢዎ እስካሁን አልተጀመረም።", "Allow location so we can check that we deliver where you are.": "የት እንደሆኑ አውቀን ለማድረስ ቦታዎን ይፍቀዱ።", "Allow location": "ቦታዬን ፍቀድ", "Test as if I am in Durame": "በዱራሜ እንዳለሁ አሳይ", "This phone already has an account. Please log in.": "ይህ ስልክ ቁጥር ቀደም ብሎ ተመዝግቧል። እባክዎ ይግቡ።", "Cannot reach the server. Check your internet and try again.": "ኢንተርኔትዎን ወይም ሰርቨሩን ማግኘት አልተቻለም። እንደገና ይሞክሩ።", "That phone is already registered. Use Log in.": "ይህ ስልክ ቁጥር ተመዝግቧል። በግባ ይግቡ።", "Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.": "ስልክ ቁጥሩ ወይም የይለፍ ቃሉ ትክክል አይደለም። መለያ ከሌለዎት ተመዝገብን ይጫኑ።", "Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).": "ያስገቡትን መረጃ ያረጋግጡ (ስልክ በቁጥር፣ የይለፍ ቃል ቢያንስ 6፣ ስም ቢያንስ 2 ፊደል)።", "This shop is outside the delivery zone for your location.": "ይህ ሱቅ ከእርስዎ አካባቢ የማድረሻ ክልል ውጭ ነው።", "Please log in again.": "እባክዎ እንደገና ይግቡ።", "This shop is not taking orders right now.": "ይህ ሱቅ አሁን ትዕዛዝ እየተቀበለ አይደለም።", "This order can no longer be cancelled.": "ይህ ትዕዛዝ አሁን ሊሰረዝ አይችልም።", "An item in your cart just sold out. Please check your cart.": "ከመረጧቸው ዕቃዎች አንዱ አልቋል። እባክዎ ጋሪዎን ይመልከቱ።", "Register your restaurant": "ሱቅዎን ወይም ምግብ ቤትዎን ያስመዝግቡ", "We check every new restaurant before it goes live.": "አዲስ ሱቅ ከመከፈቱ በፊት መረጃውን እናረጋግጣለን።", "Your name": "ስምዎ", "Your phone (this is your login)": "ስልክ ቁጥርዎ (መግቢያዎ ይሆናል)", "Shop name": "የሱቅ ስም", "Restaurant or shop name": "የምግብ ቤት ወይም የሱቅ ስም", "Type": "ዓይነት", "Address": "አድራሻ", "Address or landmark": "አድራሻ ወይም መለያ ቦታ", "Use my current location (stand at the shop)": "አሁን ያለሁበትን ቦታ ተጠቀም (ሱቁ ጋር ሆነው)", "Latitude": "ላቲቲውድ (Latitude)", "Longitude": "ሎንጊቲውድ (Longitude)", "Register": "አስመዝግብ", "Durame, Ethiopia": "ዱራሜ፣ ኢትዮጵያ", "Observe Mode": "መመልከቻ", "Guest Mode": "እንግዳ", "Delivery address": "የማድረሻ አድራሻ", "Admin": "አስተዳዳሪ", "Set admin password": "የአስተዳዳሪ ይለፍ ቃል ያዘጋጁ", "Deliveries": "መላኪያዎች", "Earnings": "ገቢ", "Delivery Partner": "የማድረስ አጋር", "All-time earnings": "ጠቅላላ ገቢ", "Completed deliveries": "የተጠናቀቁ መላኪያዎች", "completed deliveries": "የተጠናቀቁ መላኪያዎች", "Tips go 100% to you": "ጉርሻ 100% የእርስዎ ነው", "Today": "ዛሬ", "Last 7 days": "ያለፉት 7 ቀናት", "All time": "ጠቅላላ", "deliveries": "መላኪያዎች", "Recent deliveries": "የቅርብ ጊዜ መላኪያዎች", "No deliveries yet.": "እስካሁን መላኪያ የለም።", "New delivery request": "አዲስ የማድረስ ጥያቄ", "You earn": "የሚያገኙት", "Collect": "ይቀበሉ", "Decline": "አልቀበልም", "Accept delivery": "ተቀበል", "Online": "መስመር ላይ", "Offline": "ከመስመር ውጭ", "On Delivery": "በማድረስ ላይ", "Go online": "መስመር ላይ ግባ", "Go offline": "ውጣ (Offline)", "Today deliveries": "የዛሬ መላኪያዎች", "Today earnings": "የዛሬ ገቢ", "New requests": "አዲስ ጥያቄዎች", "Active deliveries": "ንቁ መላኪያዎች", "Pickup": "መውሰጃ", "Drop-off": "መድረሻ", "cash on delivery": "ሲደርስ በጥሬ ገንዘብ", "Go to shop": "ወደ ሱቁ ሂድ", "Go to customer": "ወደ ደንበኛው ሂድ", "No active deliveries right now": "አሁን ንቁ መላኪያ የለም", "Open": "ክፍት", "Closed": "ዝግ", "Waiting for approval": "ማረጋገጫ በመጠበቅ ላይ", "Needs acceptance": "መቀበል የሚፈልጉ", "In progress": "በሂደት ላይ", "Delivered today": "ዛሬ የደረሱ", "Sales today": "የዛሬ ሽያጭ", "New orders": "አዲስ ትዕዛዞች", "Accept & prepare": "ተቀብለህ አዘጋጅ", "Reject": "አትቀበል", "Cancel (out of stock)": "ሰርዝ (አልቋል)", "Finding rider…": "አድራሽ በመፈለግ ላይ…", "min ago": "ደቂቃ በፊት", "Open shop": "ሱቁን ክፈት", "Close shop (stop orders)": "ሱቁን ዝጋ (ትዕዛዝ አቁም)", "Add new item": "አዲስ ዕቃ ጨምር", "Add item": "ዕቃ ጨምር", "New item name": "የአዲሱ ዕቃ ስም", "Price (birr)": "ዋጋ (በብር)", "Item name": "የዕቃው ስም", "Save": "አስቀምጥ", "Request change": "ለውጥ ጠይቅ", "Mark sold out": "አልቋል በል", "Back in stock": "ተመልሷል በል", "Live": "በመሸጥ ላይ", "Pending": "በመጠበቅ ላይ", "Pending approval": "ማረጋገጫ በመጠበቅ ላይ", "Sold out": "አልቋል", "Customer ratings": "የደንበኞች አስተያየት", "No ratings yet.": "እስካሁን አስተያየት የለም።", "Past orders": "ያለፉ ትዕዛዞች", "items": "ዕቃዎች", "delivered today": "ዛሬ የደረሱ", "Search your menu…": "ዝርዝርዎን ይፈልጉ…"};
-const L=s=>(S.lang=='am'&&AM[s])||s;Object.assign(AM,{'Notice':'ማስታወሻ','OK':'እሺ','Press back again to exit':'ለመውጣት ተመለስ የሚለውን በድጋሚ ይንኩ','Money':'ገንዘብ','Date range':'የጊዜ ገደብ','7d':'7 ቀን','30d':'30 ቀን','6m':'6 ወር','From date':'ከቀን','To date':'እስከ ቀን','Slide to accept':'ለመቀበል ወደ ቀኝ ይጎትቱ','Slide right to accept, left to decline':'ለመቀበል ወደ ቀኝ፣ ላለመቀበል ወደ ግራ ይጎትቱ','Est. prep':'ግምት ዝግጅት','riders':'አድራሾች','Still owed to you':'ገና ያልተከፈለዎት','Your net share':'የእርስዎ ድርሻ','Paid to you':'የተከፈለዎት','Total sales':'ጠቅላላ ሽያጭ','Commission':'ኮሚሽን','Platform share':'የመድረኩ ድርሻ','Should get':'ማግኘት ያለብዎት','After commission':'ከኮሚሽን በኋላ','Still owed':'ቀሪ ክፍያ','Selected period':'የተመረጠው ጊዜ','Payments received from GO DELIVERY':'ከGO DELIVERY የተቀበሉት ክፍያ','Shop payout':'የሱቅ ክፍያ','No payouts recorded in this period yet.':'በዚህ ጊዜ ውስጥ የተመዘገበ ክፍያ የለም።','Order settlement breakdown':'የትዕዛዞች ሂሳብ ዝርዝር','No delivered orders in this period yet.':'በዚህ ጊዜ ውስጥ የደረሰ ትዕዛዝ የለም።','orders':'ትዕዛዞች','Sales':'ሽያጭ'});
+const L=s=>(S.lang=='am'&&AM[s])||s;Object.assign(AM,{'Notice':'ማስታወሻ','OK':'እሺ','Press back again to exit':'ለመውጣት ተመለስ የሚለውን በድጋሚ ይንኩ','Money':'ገንዘብ','Date range':'የጊዜ ገደብ','7d':'7 ቀን','30d':'30 ቀን','6m':'6 ወር','From date':'ከቀን','To date':'እስከ ቀን','Slide to accept':'ለመቀበል ወደ ቀኝ ይጎትቱ','Slide right to accept, left to decline':'ለመቀበል ወደ ቀኝ፣ ላለመቀበል ወደ ግራ ይጎትቱ','Est. prep':'ግምት ዝግጅት','riders':'አድራሾች','Still owed to you':'ገና ያልተከፈለዎት','Your net share':'የእርስዎ ድርሻ','Paid to you':'የተከፈለዎት','Total sales':'ጠቅላላ ሽያጭ','Commission':'ኮሚሽን','Platform share':'የመድረኩ ድርሻ','Should get':'ማግኘት ያለብዎት','After commission':'ከኮሚሽን በኋላ','Still owed':'ቀሪ ክፍያ','Selected period':'የተመረጠው ጊዜ','Payments received from GO DELIVERY':'ከGO DELIVERY የተቀበሉት ክፍያ','Shop payout':'የሱቅ ክፍያ','No payouts recorded in this period yet.':'በዚህ ጊዜ ውስጥ የተመዘገበ ክፍያ የለም።','Order settlement breakdown':'የትዕዛዞች ሂሳብ ዝርዝር','No delivered orders in this period yet.':'በዚህ ጊዜ ውስጥ የደረሰ ትዕዛዝ የለም።','orders':'ትዕዛዞች','Sales':'ሽያጭ','Offline':'ከመስመር ውጭ','Connection issue':'የግንኙነት ችግር','Retry':'እንደገና ሞክር','Retrying…':'በመሞከር ላይ…','You are offline. Check your internet connection.':'ኢንተርኔትዎ ተቋርጧል። እባክዎ ግንኙነትዎን ያረጋግጡ።','Connection is slow. Please check your internet and try again.':'ግንኙነቱ ዘገየ። እባክዎ ኢንተርኔትዎን አይተው እንደገና ይሞክሩ።','Connection is slow. Request timed out — tap Retry.':'ግንኙነቱ ዘግይቷል። «እንደገና ሞክር» የሚለውን ይንኩ።','This order is already being sent. Please wait a moment.':'ትዕዛዝዎ እየተላከ ነው። ትንሽ ይጠብቁ።','Something went wrong. Please try again.':'ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።','Logging in…':'በመግባት ላይ…','Creating account…':'መለያ በመክፈት ላይ…','Sending code…':'ኮድ በመላክ ላይ…','Verifying…':'በማረጋገጥ ላይ…','Resetting…':'በመቀየር ላይ…','Saving…':'በማስቀመጥ ላይ…','Registering…':'በመመዝገብ ላይ…','Locating…':'ቦታዎን በመፈለግ ላይ…','Resetting…':'በመቀየር ላይ…'});
 const br=n=>(S.lang=='am'?'ብር ':'ETB ')+Math.round(n);
 function applyTheme(t){S.theme=t==='light'?'light':'dark';document.documentElement.dataset.theme=S.theme;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=S.theme==='light'?'#FFFFFF':'#080D18'}
 function setTheme(t){applyTheme(t);S.msg='';try{localStorage.setItem('dmTheme',S.theme)}catch{}draw()}
@@ -1526,7 +1769,7 @@ async function ensurePushSub(key){
  return sub;
 }
 async function enablePush(){try{const k=await api('/push/key');if(!k.key)return toast(L('Notifications are not set up yet.'));const perm=await Notification.requestPermission();if(perm!='granted')return toast(L('Notifications are blocked in your phone settings.'));
- await ensurePushSub(k.key);toast(L('Notifications are on.'));draw()}catch(e){toast('Push subscription failed: '+(e&&e.message?e.message:'Try opening directly outside an embedded frame.'))}}
+ await ensurePushSub(k.key);toast(L('Notifications are on.'));draw()}catch(e){toast(errTxt(e))}}
 async function disablePush(){try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/push/unsubscribe',{m:'POST',b:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe()}S.pushOn=false;draw()}catch(e){}}
 async function testPush(){
  try{
@@ -1539,9 +1782,9 @@ async function testPush(){
   let subErr=null;
   const k=await api('/push/key').catch(()=>null);
   if(k&&k.key&&S.tok&&'serviceWorker' in navigator&&'PushManager' in window){
-   try{await ensurePushSub(k.key)}catch(err){subErr=err&&err.message?err.message:'PUSH_SUBSCRIBE_BLOCKED'}
+   try{await ensurePushSub(k.key)}catch(err){subErr=errTxt(err)}
   }
-  const res=S.tok?await api('/push/test',{m:'POST'}).catch(e=>({sent:0,lastError:e.message})):{sent:0};
+  const res=S.tok?await api('/push/test',{m:'POST'}).catch(e=>({sent:0,lastError:errTxt(e)})):{sent:0};
   let shownLocal=false;
   try{
    const r=await getSwReg();
@@ -1552,10 +1795,10 @@ async function testPush(){
   }
   if(res&&res.sent>0){toast(L('Test notification sent.'));draw();return}
   if(res&&res.lastError&&res.lastError!=='NO_BROWSER_SUBSCRIPTION'){
-   toast((shownLocal?'Preview shown · ':'')+'Push notice: '+res.lastError);
+   toast((shownLocal?L('Test notification sent.'):errTxt({message:res.lastError})));
    return;
   }
-  toast(shownLocal?L('Local notification preview shown (device push pending).'):(subErr||'Could not display notification in this browser window.'));
+  toast(shownLocal?L('Local notification preview shown (device push pending).'):(subErr||L('Could not display notification in this browser window.')));
   draw();
  }catch(e){toast(errTxt(e))}
 }
@@ -1578,7 +1821,7 @@ function ensureOrderLocation(){
   const gBtn=d.querySelector('#loc_gps'),err=d.querySelector('#locerr');
   gBtn.onclick=()=>{
    if(!navigator.geolocation){err.textContent=L('Location was blocked.');return}
-   gBtn.disabled=true;gBtn.textContent=L('Loading…');err.textContent='';
+   gBtn.disabled=true;gBtn.textContent=L('Locating…');err.textContent='';
    getPos().then(async p=>{
     const lat=p.coords.latitude,lon=p.coords.longitude;
     const r=await api(`/cities/resolve?lat=${lat}&lon=${lon}`);
@@ -1599,21 +1842,39 @@ function ensureOrderLocation(){
  });
 }
 async function loadCfg(){try{const [cfgRes,admRes]=await Promise.allSettled([api('/auth/config'),api('/auth/admin-status')]);if(cfgRes.status==='fulfilled'){S.cfg=cfgRes.value;S.cfgLoaded=true}if(admRes.status==='fulfilled')S.adminStatus=admRes.value}catch{if(!S.cfgLoaded)S.cfg=null}if(S.gate=='auth'||S.gate=='admsetup')draw()}
-async function signupGo(){if(S.busy)return;const name=$('#an').value.trim(),phone=ph($('#ap').value),password=$('#aw').value,referralCode=($('#aref')&&$('#aref').value||'').trim();
+async function signupGo(){if(S.busy)return;const name=($('#an')&&$('#an').value||'').trim(),phoneRaw=($('#ap')&&$('#ap').value)||'',phone=ph(phoneRaw),password=($('#aw')&&$('#aw').value)||'',referralCode=($('#aref')&&$('#aref').value||'').trim();
  if(name.length<2||phone.length<9||password.length<6)return note(errTxt({message:'INVALID'}));
- if(!S.cfgLoaded)await loadCfg();
- if(!S.cfgLoaded)return note(errTxt({message:'NO_BACKEND'}));
- if(!S.cfg||!S.cfg.otp)return auth('signup');
- S.busy=true;try{const r=await api('/auth/otp/request',{m:'POST',b:{phone,purpose:'signup'}});S.otp={name,phone,password,referralCode:referralCode||undefined,requestId:r.requestId,sent:r.sent,linkUrl:r.linkUrl,channel:r.channel};S.gate='otp';S.msg='';draw()}
- catch(e){if(e.message=='PHONE_TAKEN'){S.prefill=phone;S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}else note(errTxt(e))}finally{S.busy=false}}
-async function verifySignup(){if(S.busy)return;const code=($('#oc').value||'').trim();if(!/^\d{6}$/.test(code))return note(errTxt({message:'BAD_CODE'}));S.busy=true;
- try{if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};const o=S.otp,r=await api('/auth/signup',{m:'POST',b:{name:o.name,phone:o.phone,password:o.password,code,requestId:o.requestId,...(o.referralCode?{referralCode:o.referralCode}:{})}});S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';S.otp=null;try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false}}
+ S.busy=true;S.busyKind='signup';draw();
+ try{
+  if(!S.cfgLoaded)await loadCfg();
+  if(!S.cfgLoaded){S.busy=false;S.busyKind='';draw();return note(errTxt({message:'NO_BACKEND'}))}
+  if(!S.cfg||!S.cfg.otp){S.busy=false;S.busyKind='';return authWithValues('signup',{name,phone,password,referralCode,rawPhone:phoneRaw})}
+  S.busyKind='otp';draw();
+  const r=await api('/auth/otp/request',{m:'POST',b:{phone,purpose:'signup'}});S.otp={name,phone,password,referralCode:referralCode||undefined,requestId:r.requestId,sent:r.sent,linkUrl:r.linkUrl,channel:r.channel};S.gate='otp';S.msg='';draw();
+ }catch(e){
+  if(e.message=='PHONE_TAKEN'){S.prefill=phoneRaw;saveGateInput('ap',phoneRaw);S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}
+  else note(errTxt(e));
+ }finally{S.busy=false;S.busyKind='';draw()}
+}
+async function authWithValues(kind,vals){
+ if(S.busy)return;S.busy=true;S.busyKind=kind;draw();
+ try{
+  if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
+  const b={phone:vals.phone,password:vals.password};if(kind=='signup'){b.name=vals.name;if(vals.referralCode)b.referralCode=vals.referralCode}
+  const r=await api('/auth/'+kind,{m:'POST',b});S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';clearGateDraft();try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load();
+ }catch(e){
+  if(kind=='signup'&&e.message=='PHONE_TAKEN'){S.prefill=vals.rawPhone||vals.phone;saveGateInput('ap',S.prefill);S.auth='login';S.msg=L('This phone already has an account. Please log in.');draw()}
+  else note(errTxt(e));
+ }finally{S.busy=false;S.busyKind='';draw()}
+}
+async function verifySignup(){if(S.busy)return;const code=($('#oc')&&$('#oc').value||'').trim();if(!/^\d{6}$/.test(code))return note(errTxt({message:'BAD_CODE'}));S.busy=true;S.busyKind='verify';draw();
+ try{if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};const o=S.otp,r=await api('/auth/signup',{m:'POST',b:{name:o.name,phone:o.phone,password:o.password,code,requestId:o.requestId,...(o.referralCode?{referralCode:o.referralCode}:{})}});S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';S.otp=null;clearGateDraft();try{localStorage.setItem('dmKnown','1')}catch{}save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}}
 async function resendCode(){try{await api('/auth/otp/resend',{m:'POST',b:{requestId:(S.gate=='reset'?S.rs:S.otp).requestId}});toast(L('Code sent again.'))}catch(e){note(errTxt(e))}}
 async function startReset(){if(!S.cfgLoaded)await loadCfg();if(!S.cfgLoaded)return note(errTxt({message:'NO_BACKEND'}));if(!S.cfg||!S.cfg.otp)return note(L('Phone codes are not turned on yet. Please contact support to reset your password.'));S.rs={step:'phone'};S.gate='reset';S.msg='';draw()}
-async function resetReq(){if(S.busy)return;const phone=ph($('#rp').value);if(phone.length<9)return note(errTxt({message:'INVALID'}));S.busy=true;
- try{const r=await api('/auth/otp/request',{m:'POST',b:{phone,purpose:'reset'}});S.rs={step:'code',phone,requestId:r.requestId,sent:r.sent,linkUrl:r.linkUrl,channel:r.channel};S.msg='';draw()}catch(e){note(errTxt(e))}finally{S.busy=false}}
-async function resetDo(){if(S.busy)return;const code=($('#oc').value||'').trim(),pw=$('#rw').value;if(!/^\d{6}$/.test(code)||pw.length<6)return note(errTxt({message:'INVALID'}));S.busy=true;
- try{await api('/auth/reset',{m:'POST',b:{phone:S.rs.phone,requestId:S.rs.requestId,code,password:pw}});S.prefill=S.rs.phone;S.auth='login';S.gate='auth';S.rs=null;S.msg=L('Password changed. Please log in.');draw()}catch(e){note(errTxt(e))}finally{S.busy=false}}
+async function resetReq(){if(S.busy)return;const phone=ph(($('#rp')&&$('#rp').value)||'');if(phone.length<9)return note(errTxt({message:'INVALID'}));S.busy=true;S.busyKind='resetReq';draw();
+ try{const r=await api('/auth/otp/request',{m:'POST',b:{phone,purpose:'reset'}});S.rs={step:'code',phone,requestId:r.requestId,sent:r.sent,linkUrl:r.linkUrl,channel:r.channel};S.msg='';draw()}catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}}
+async function resetDo(){if(S.busy)return;const code=($('#oc')&&$('#oc').value||'').trim(),pw=($('#rw')&&$('#rw').value)||'';if(!/^\d{6}$/.test(code)||pw.length<6)return note(errTxt({message:'INVALID'}));S.busy=true;S.busyKind='resetDo';draw();
+ try{await api('/auth/reset',{m:'POST',b:{phone:S.rs.phone,requestId:S.rs.requestId,code,password:pw}});S.prefill=S.rs.phone;saveGateInput('ap',S.rs.phone);S.auth='login';S.gate='auth';S.rs=null;S.msg=L('Password changed. Please log in.');draw()}catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}}
 try{S.loc=JSON.parse(localStorage.getItem('dmLoc')||'null')}catch{S.loc=null}
 function custMain(){if(!['home','search','orders','me'].includes(S.tab))S.tab='home';if(S.cartOpen&&(S.cartM==null||!S.cart.length))S.cartOpen=false;
  if(S.pickOpen)return pickPage();if(S.addrOpen)return addrPage();if(S.cartOpen)return cartPage();
@@ -1635,7 +1896,7 @@ function homePage(){const authed=!!S.tok,obs=S.gate=='observe'||!authed,nm=S.use
  <div class="search" role="button" tabindex="0" onclick="goTab('search')" onkeydown="if(event.key=='Enter')goTab('search')">${IC.search}${L('Search shops, food, groceries & tools')}</div>
  <div class="cats">${CATS.map(c=>`<button class="cat ${(S.cat||'All')==c[0]?'on':''}" onclick="S.cat='${c[0]}';draw()"><div class="ic">${ico(c[1],26)}</div><span>${L(c[0])}</span></button>`).join('')}</div>
  <div class="banners">${bn.map(b=>`<div class="bn" style="background:linear-gradient(135deg,${b.g})"><h3>${b.t}</h3><p>${b.p}</p><span class="em">${b.e}</span></div>`).join('')}</div>
- ${S.loading&&!S.merchants.length?'<div class="sk"></div><div class="sk"></div>':''}
+ ${S.loading&&!S.merchants.length?skHtml('cards'):''}
  ${ms.length?`<div class="sec"><h3>${L('Near you')}</h3></div><div class="hrow">${near.map(m=>rcard(m,1)).join('')}</div><div class="sec"><h3>${L('All shops')}</h3><span class="mut">${ms.length}</span></div><div class="lst">${ms.map(m=>rcard(m)).join('')}</div>`
  :(S.loading?'':`<div class="card" style="text-align:center"><div class="empty-ico">${ico('compass',34)}</div><b>${S.cat&&S.cat!='All'?L('Nothing here yet'):L('No shops yet')}</b><p class="mut">${L('We’re adding new places every week.')}</p></div>`)}</div>`}
 const getRecent=()=>{try{return JSON.parse(localStorage.getItem('dmRecent')||'[]')}catch{return[]}};
@@ -1661,21 +1922,21 @@ async function addI(mid,iid,d){const ok=await addItem(mid,iid,d);if(!ok)return;i
 function cartBar(){if(S.cartM==null||!S.cart.length)return '';const n=S.cart.reduce((s,c)=>s+c.n,0),sub=S.cart.reduce((s,c)=>s+c.p*c.n,0);return `<div class="cartbar" role="button" tabindex="0" onclick="openCart()"><span><span class="cnt">${n}</span>${L('View cart')}</span><span>${br(sub)}</span></div>`}
 function openCart(){S.cartOpen=true;draw();scrollTo(0,0)}
 function payBox(){return `<div class="mut" style="margin-bottom:8px">${L('Payment')}</div><div class="row" style="justify-content:flex-start"><span class="pm on">${ICO('$')} ${L('Cash on delivery')}</span><button type="button" class="pm off" onclick="toast(L('Telebirr is coming soon. Please pay cash on delivery.'))">${ICO('T')} Telebirr · ${L('Coming soon')}</button><button type="button" class="pm off" onclick="toast(L('CBE Birr is coming soon. Please pay cash on delivery.'))">${ICO('C')} CBE Birr · ${L('Coming soon')}</button></div>`}
-function clearCart(){S.cart=[];S.cartM=null;S.cartOpen=false;draw()}
+function clearCart(){S.cart=[];S.cartM=null;S.cartOpen=false;S.checkoutKey=null;saveDraft();draw()}
 function cartPage(){const m=S.merchants.find(x=>x.id==S.cartM);if(!m)return '';const q=(S.qs||{})[m.id],sub=S.cart.reduce((s,c)=>s+c.p*c.n,0),fee=q?q.fee:0,tip=S.tip,ok=!q||q.inZone,curLoc=locNow();
  return `<div class="view"><div class="row" style="justify-content:space-between"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.cartOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Your cart')}</h2></div><button class="alt" style="padding:6px 12px;font-size:12px" onclick="clearCart()">${L('Clear')}</button></div>
  <div class="card" style="margin-top:12px"><b style="display:inline-flex;align-items:center;gap:8px">${shopEmoji(m)} ${esc(m.name)}</b>${S.cart.map(c=>`<div class="row" style="margin:12px 0 0"><span>${esc(c.name)}<br><span class="mut">${br(c.p)}</span></span><div class="step"><button aria-label="−" onclick="addI(${m.id},${c.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${c.id},1)">+</button></div></div>`).join('')}</div>
- <div class="card"><div class="row"><div><div class="mut">${L('Delivering to')}</div><b>${ico('pin',15,'si')}${curLoc?locLabel():L('Choose where to deliver.')}</b>${curLoc&&curLoc.note?`<div class="mut">${esc(curLoc.note)}</div>`:''}</div><button class="alt" onclick="S.addrOpen=true;draw()">${L('Change')}</button></div><input id="dn" type="text" maxlength="120" style="width:100%;margin-top:10px" placeholder="${L('Note for the rider (optional)')}" value="${esc(S.dnote||'')}" oninput="S.dnote=this.value"></div>
- <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button class="pill2 ${tip==t?'on':''}" onclick="S.tip=${t};draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
+ <div class="card"><div class="row"><div><div class="mut">${L('Delivering to')}</div><b>${ico('pin',15,'si')}${curLoc?locLabel():L('Choose where to deliver.')}</b>${curLoc&&curLoc.note?`<div class="mut">${esc(curLoc.note)}</div>`:''}</div><button class="alt" onclick="S.addrOpen=true;draw()">${L('Change')}</button></div><input id="dn" type="text" maxlength="120" style="width:100%;margin-top:10px" placeholder="${L('Note for the rider (optional)')}" value="${esc(S.dnote||'')}" oninput="S.dnote=this.value;saveDraft()"></div>
+ <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button class="pill2 ${tip==t?'on':''}" onclick="S.tip=${t};saveDraft();draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
  <div class="card">${payBox()}</div>
  <div class="card"><div class="row"><span>${L('Items')}</span>${br(sub)}</div><div class="row"><span>${L('Delivery')}${q?' ('+q.distanceKm.toFixed(1)+' '+L('km')+')':''}</span>${br(fee)}</div>${q&&q.baseFee?`<div class="mut" style="font-size:12px;margin-top:2px">${br(q.baseFee)} ${L('base')} (${L('first')} ${q.baseKm} ${L('km')})${q.extraKm>0?` + ${q.extraKm} × ${br(q.perKm)}`:''}</div>`:''}<div class="row"><span>${L('Tip')}</span>${br(tip)}</div><hr><div class="row"><b>${L('Total')}</b><b class="disp" style="font-size:20px">${br(sub+fee+tip)}</b></div></div>
  ${ok?'':`<p class="err">${L('This shop is too far from you.')} ${L('We deliver up to')} ${q.maxKm} ${L('km')}</p>`}
  <button style="width:100%;padding:16px;font-size:16px;border-radius:16px" ${S.busy||!ok?'disabled':''} onclick="placeOrder()">${S.busy?L('Placing your order…'):L('Place order')+' · '+br(sub+fee+tip)}</button></div>`}
 function confetti(){const c=document.createElement('div');c.className='confetti';for(let i=0;i<48;i++){const p=document.createElement('i');p.style.left=Math.random()*100+'%';p.style.background=['#8CC8FF','#2589FF','#F5B942','#22C55E','#EF4444'][i%5];p.style.animationDelay=Math.random()*.4+'s';c.append(p)}document.body.append(c);setTimeout(()=>c.remove(),2600)}
-async function placeOrder(){if(S.busy||S.cartM==null||!S.cart.length)return;let c=locNow();if(!c){const ok=await ensureOrderLocation();if(!ok)return;c=locNow();if(!c)return}S.busy=true;draw();
- try{await api('/orders',{m:'POST',b:{merchantId:S.cartM,items:S.cart.map(x=>({menuItemId:x.id,qty:x.n})),lat:c.lat,lon:c.lon,tip:S.tip,deliveryNote:[S.dnote,c.note].filter(Boolean).join(' · ').slice(0,200)||undefined}});
-  S.cart=[];S.cartM=null;S.mer=null;S.cartOpen=false;S.tab='orders';S.msg='';S.busy=false;S.dnote='';if(S.loc&&!S.loc.id)S.loc=null;await load();confetti();toast(L('Order placed!'));if(navigator.vibrate)navigator.vibrate([60,40,60])}
- catch(e){S.busy=false;if(e.message=='BAD_ITEM'){S.cart=[];S.cartM=null;S.cartOpen=false}
+async function placeOrder(){if(S.busy||S.cartM==null||!S.cart.length)return;let c=locNow();if(!c){const ok=await ensureOrderLocation();if(!ok)return;c=locNow();if(!c)return}const key=ensureCheckoutKey();S.busy=true;draw();
+ try{await api('/orders',{m:'POST',idemKey:key,b:{merchantId:S.cartM,items:S.cart.map(x=>({menuItemId:x.id,qty:x.n})),lat:c.lat,lon:c.lon,tip:S.tip,deliveryNote:[S.dnote,c.note].filter(Boolean).join(' · ').slice(0,200)||undefined,idempotencyKey:key}});
+  clearCheckoutDraft();S.tab='orders';S.msg='';S.busy=false;if(S.loc&&!S.loc.id)S.loc=null;await load();confetti();toast(L('Order placed!'));if(navigator.vibrate)navigator.vibrate([60,40,60])}
+ catch(e){S.busy=false;if(e.message=='BAD_ITEM'){clearCheckoutDraft()}
   if(e.message=='OUT_OF_ZONE')say(L('This shop is too far from you.')+' '+L('We deliver up to')+' '+e.j.maxKm+' '+L('km'));else fail(e)}}
 function trackCard(o){const i=ST.indexOf(o.status),pct=Math.round(i/4*100),prev=_ordSt[o.id],pi=prev?ST.indexOf(prev):-1,chg=pi>=0&&pi!==i,spct=chg?Math.round(pi/4*100):pct,q=(S.qs||{})[o.merchantId],el=Math.floor((Date.now()-new Date(o.createdAt))/60000),left=q?Math.max(3,q.etaMax-el):null,scol=ST_COLOR[o.status]||'#2589FF';
  const Ls=[[ico('check',15),'Confirmed'],[ico('chef',15),'Preparing'],[ico('bike',15),'Rider assigned'],[ico('pin',15),'On the way'],[ico('award',15),'Delivered']];
@@ -1686,7 +1947,7 @@ function pastCard(o){const x=o.status=='CANCELLED',m=S.merchants.find(z=>z.id==o
  return `<div class="item${justDone?' item-delivered':''}">${tileHtml(o.merchant.name,m?m.vertical:'Food',m?shopImg(m):IMG.k)}<div class="tx"><div class="row" style="gap:6px;align-items:center"><b>${esc(o.merchant.name)}</b>${statusPillHtml(o.status)}</div><div class="mut">${d} · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="pr">${br(o.total)}${o.refunded?' · '+L('Refunded'):''}</div></div><button class="alt" onclick="reorder(${o.id})">${L('Order again')}</button></div>`}
 async function reorder(id){if(!locNow()&&!(await ensureOrderLocation()))return;const o=S.orders.find(x=>x.id==id);if(!o)return;const m=S.merchants.find(x=>x.id==o.merchantId);if(!m)return toast(L('This shop is not available right now.'));
  const cart=[];o.items.forEach(it=>{const mi=m.items.find(x=>x.name==it.name);if(mi)cart.push({id:mi.id,p:mi.priceEtb,name:mi.name,n:it.qty})});
- if(!cart.length)return toast(L('Those items are not available anymore.'));S.cart=cart;S.cartM=m.id;S.mer=m.id;S.cartOpen=true;draw();scrollTo(0,0)}
+ if(!cart.length)return toast(L('Those items are not available anymore.'));S.cart=cart;S.cartM=m.id;S.mer=m.id;S.cartOpen=true;S.checkoutKey=null;saveDraft();draw();scrollTo(0,0)}
 function ordersPage(){const t=S.sum,act=S.orders.filter(o=>OPEN.includes(o.status)),past=S.orders.filter(o=>!OPEN.includes(o.status));
  return `<div class="view"><h2 style="margin:2px 0 12px;font-size:26px">${L('Your orders')}</h2>${t&&t.count?`<div class="adm-glass-hero"><div class="mut">${L('You’ve spent')}</div><div class="adm-hero-val">${br(t.spent)}</div><div class="adm-delta" style="margin-top:4px">${L('across')} ${t.count} ${L(t.count==1?'delivered order':'delivered orders')}</div></div>`:''}
  ${act.length?`<div class="sec"><h3>${L('On its way')}</h3></div>`+act.map(trackCard).join(''):''}
@@ -1742,7 +2003,8 @@ function profilePage(){const t=S.sum||{spent:0,count:0},am=S.lang=='am';
  ${tgProfileCard()}${profileExtras()}${themeCardHtml()}<div class="card" style="text-align:left"><b>${L('Language')}</b><div class="seg"><button class="${am?'':'on'}" onclick="setLang('en')">English</button><button class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div></div>
  <button class="alt" style="width:100%" onclick="logout()">${L('Log out')}</button></div>`}
 
-const act=async f=>{try{const m=await f();try{document.activeElement&&document.activeElement.blur()}catch{}S.msg='';if(typeof m=='string'&&m)toast(m);await load()}catch(e){fail(e);load()}};
+let _actBusy=false;
+const act=async f=>{if(_actBusy)return;_actBusy=true;const ae=document.activeElement&&document.activeElement.tagName==='BUTTON'?document.activeElement:null;if(ae)ae.disabled=true;try{const m=await f();try{document.activeElement&&document.activeElement.blur()}catch{}S.msg='';if(typeof m=='string'&&m)toast(m);await load()}catch(e){fail(e);load()}finally{_actBusy=false;if(ae&&ae.isConnected)ae.disabled=false}};
 const setSt=(id,s)=>act(()=>api(`/admin/orders/${id}/status`,{m:'PATCH',b:{status:s}}));
 const assign=(id,d)=>d&&act(()=>api(`/admin/orders/${id}/assign`,{m:'POST',b:{driverId:+d}}));
 const autoD=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST'});return `${r.assigned.length} assigned, ${r.skipped.length} still waiting (no free driver)`});
@@ -1759,7 +2021,7 @@ function renderApkDlgBody(info){
  const sz=info&&info.fileSizeBytes?((info.fileSizeBytes/(1024*1024)).toFixed(1)+' MB'):'';
  const botHref=typeof tgBotHref==='function'?tgBotHref():'';
  if(!info){
-  return `<p class="mut" style="margin:8px 0 0">${esc(L('Checking Android app package…'))}</p>`;
+  return skHtml('card');
  }
  if(!has){
   return `<div class="card" style="margin:10px 0;border-color:rgba(245,130,32,.36)">
@@ -1848,12 +2110,14 @@ async function openApkDownloadDlg(){
 }
 function installApp(){return isIosDevice()?openIosOrderDlg():openApkDownloadDlg()}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(r=>r.update().catch(()=>{})).catch(()=>{});
-async function wake(){S.waking=true;const w=()=>{let e=document.getElementById('wkp');if(S.waking){if(!e){e=document.createElement('div');e.id='wkp';e.className='wkp';e.setAttribute('role','status');e.setAttribute('aria-label','Loading');e.innerHTML='<div class="wkc"><div class="ring"></div></div>';document.body.append(e)}}else if(e)e.remove()};setTimeout(w,700);
- for(let i=0;i<30;i++){try{const r=await fetch(API+'/health');if(r.ok)break}catch{}await new Promise(r=>setTimeout(r,3000))}S.waking=false;w();
+async function wake(){
+ for(let i=0;i<6;i++){try{const ctrl=typeof AbortController!=='undefined'?new AbortController():null,tid=ctrl?setTimeout(()=>ctrl.abort(),6000):0;const r=await fetch(API+'/health',{credentials:'same-origin',signal:ctrl?ctrl.signal:undefined});if(tid)clearTimeout(tid);if(r.ok){if(S.connErr&&navigator.onLine!==false){S.connErr='';updateConnBar()}break}}catch{}if(i===0&&navigator.onLine===false){S.connErr='OFFLINE';updateConnBar()}await new Promise(r=>setTimeout(r,2000))}
  if(!S.cfgLoaded)loadCfg();
  if(!S.tgBot)api('/telegram/bot').then(r=>{S.tgBot=r;deferDraw()}).catch(()=>{});
  if(!S.apkInfo)api('/app/download-info').then(r=>{S.apkInfo=r}).catch(()=>{});
 }
+loadDraft();
+loadGateDraft();
 try{S.auth=localStorage.getItem('dmKnown')?'login':'signup'}catch{S.auth='signup'}
 try{S.lang=localStorage.getItem('dmLang')||((navigator.language||'').startsWith('am')?'am':'en')}catch{S.lang='en'}
 try{applyTheme(localStorage.getItem('dmTheme')==='light'?'light':'dark')}catch{applyTheme('dark')}

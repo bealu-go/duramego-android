@@ -1140,6 +1140,10 @@ body.dm-web-on #app{padding-top:0}
     const btn = document.querySelector('.dm-mmenu');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
+  window._closeWebMenuIfOpen = function () {
+    if (S.webMenuOpen) { closeWebMenu(); return true; }
+    return false;
+  };
 
   function renderWebMenu() {
     const old = document.getElementById('dmWebMenu');
@@ -1269,6 +1273,7 @@ body.dm-web-on #app{padding-top:0}
     S.observe = false;
     S.mer = null;
     S.cartOpen = false;
+    S.errandOpen = false;
     S.addrOpen = false;
     S.pickOpen = false;
     S.notesOpen = false;

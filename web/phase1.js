@@ -97,10 +97,13 @@ function askInput(title,msg,ph,ok,no,o){o=o||{};
   setTimeout(()=>{const i=document.getElementById('ai3');if(i)i.focus()},50)})}
 
 /* ---- driver: finish a delivery with the customer's SMS PIN ---- */
+let _dDeliverBusy=false;
 async function dDeliver(id){
+ if(_dDeliverBusy)return;
  const pin=await askInput('Delivery PIN','Ask the customer for the 4-digit PIN sent via SMS to finish this delivery.','0000','Confirm delivery','Back',{numeric:1,max:4,big:1});
  if(pin===null)return;
  if(!/^\d{4}$/.test(pin))return toast(L('Enter the 4-digit PIN.'));
+ _dDeliverBusy=true;
  try{
   await api(`/driver/orders/${id}/status`,{m:'PATCH',b:{status:'DELIVERED',pin}});
   S.msg='';
@@ -113,7 +116,7 @@ async function dDeliver(id){
    fail(e);
   }
   load();
- }
+ }finally{_dDeliverBusy=false}
 }
 const _dov=driverOrdersView;
 driverOrdersView=function(){return _dov().replace(/dStatus\((\d+),'DELIVERED'\)/g,'dDeliver($1)').replace(/>Delivered<\/button>/g,'>Delivered \u00b7 enter PIN</button>')};
@@ -166,7 +169,7 @@ function fitTrackMap(){
  if(pts.length)try{tmap.fitBounds(pts,{padding:[42,42],maxZoom:16})}catch{}
 }
 function trackInfo(){
- const d=S.trackData;if(!d)return `<p class="mut">${L('Loading\u2026')}</p>`;
+ const d=S.trackData;if(!d)return typeof skHtml==='function'?skHtml('card'):`<p class="mut">${L('Loading\u2026')}</p>`;
  const r=d.driver,shopKm=trackKm(d.merchant,d.cust),riderKm=r?trackKm(r,d.cust):null;
  const pill=typeof statusPillHtml=='function'?statusPillHtml(d.status):`<span class="pill">${esc(L(LBL[d.status]||d.status))}</span>`;
  const stageMsg=d.status==='CONFIRMED'?L('Waiting for a rider to be assigned'):d.status==='PREPARING'?L('Preparing'):d.status==='ASSIGNED'?L('Rider assigned'):L('On the way');
@@ -216,7 +219,7 @@ const tIcon=(k,bg)=>window.L.divIcon({html:`<div style="width:34px;height:34px;b
 async function initTrack(){
  const el=document.getElementById('tmap');if(!el)return;if(tmap&&tmap.getContainer()===el)return;
  if(tmap){try{tmap.remove()}catch{}tmap=null;tmkR=null;tLine=null}
- try{await loadLeaflet()}catch{const m=document.getElementById('tmerr');if(m)m.textContent=L('The map could not load. Check your internet and try again.');return}
+ try{await loadLeaflet()}catch{const m=document.getElementById('tmerr');if(m)m.innerHTML=esc(L('The map could not load. Check your internet and try again.'))+' <button type="button" class="alt" style="min-height:30px;padding:3px 10px;margin-left:6px;font-size:12px" onclick="initTrack()">'+esc(L('Retry'))+'</button>';return}
  const Lf=window.L,d=S.trackData;if(!d||!document.getElementById('tmap'))return;
  const c=d.driver||{lat:d.cust.lat,lon:d.cust.lon};
  tmap=Lf.map(document.getElementById('tmap')).setView([c.lat,c.lon],15);
@@ -288,7 +291,7 @@ async function openGeneratePinPrompt(){
 async function openAdminPinDlg(id){
  closeDlg();
  const d=document.createElement('div');d.id='dlg';d.className='dlg';
- d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:520px"><div class="row"><h3 style="margin:0">Delivery PIN · #${esc(id)}</h3><button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">\u2715</button></div><p class="mut" style="margin:12px 0 0">Loading order details\u2026</p></div>`;
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:520px"><div class="row"><h3 style="margin:0">Delivery PIN · #${esc(id)}</h3><button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">\u2715</button></div><div style="margin-top:12px">${typeof skHtml==='function'?skHtml('card'):'<p class="mut">Loading order details\u2026</p>'}</div></div>`;
  d.addEventListener('click',e=>{if(e.target===d)closeDlg()});
  document.body.append(d);
  try{
@@ -366,7 +369,9 @@ function copyAdmPinSms(){
  if(!_admPinCache||!_admPinCache.smsMessage)return;
  copySmsText(_admPinCache.smsMessage,'SMS message copied');
 }
+let _admPinBusy=false;
 async function admGenerateNewPin(id){
+ if(_admPinBusy)return;_admPinBusy=true;
  try{
   const data=await api(`/admin/orders/${id}/pin/generate`,{m:'POST',b:{channel:'ADMIN_WEB'}});
   _admPinCache=data;
@@ -376,20 +381,23 @@ async function admGenerateNewPin(id){
  }catch(e){
   if(e.message=='PIN_ALREADY_EXISTS')openAdminPinDlg(id);
   else fail(e);
- }
+ }finally{_admPinBusy=false}
 }
 async function admRegeneratePin(id){
+ if(_admPinBusy)return;
  const ok=await ask('Regenerate Delivery PIN?','This immediately invalidates the previous 4-digit PIN for Order #'+id+'. You must send the new SMS to the customer.','Authorize Regenerate','Keep Same PIN',true);
  if(!ok)return;
+ _admPinBusy=true;
  try{
   const data=await api(`/admin/orders/${id}/pin/generate`,{m:'POST',b:{regenerate:true,authorizeRegenerate:true,channel:'ADMIN_WEB'}});
   _admPinCache=data;
   renderAdminPinDlg(id,data);
   toast('New Delivery PIN generated');
   load();
- }catch(e){fail(e)}
+ }catch(e){fail(e)}finally{_admPinBusy=false}
 }
 async function setAdmPinSmsStatus(id,status){
+ if(_admPinBusy)return;_admPinBusy=true;
  try{
   const data=await api(`/admin/orders/${id}/pin/sms-status`,{m:'PATCH',b:{status,channel:'ADMIN_WEB'}});
   _admPinCache=data;
@@ -397,16 +405,17 @@ async function setAdmPinSmsStatus(id,status){
   const meta=PIN_SMS_META[status];
   toast(meta?meta.label:'SMS status updated');
   load();
- }catch(e){fail(e)}
+ }catch(e){fail(e)}finally{_admPinBusy=false}
 }
 async function resendAdmPinSms(id){
+ if(_admPinBusy)return;_admPinBusy=true;
  try{
   const data=await api(`/admin/orders/${id}/pin/resend-log`,{m:'POST',b:{channel:'ADMIN_WEB'}});
   _admPinCache=data;
   renderAdminPinDlg(id,data);
   if(data.smsMessage)copySmsText(data.smsMessage,'Same PIN SMS copied for resend');
   load();
- }catch(e){fail(e)}
+ }catch(e){fail(e)}finally{_admPinBusy=false}
 }
 
 /* ---- admin: estimated prep minutes prompt on PREPARING, cancel reason, dispatch summary ---- */

@@ -63,17 +63,7 @@ custMain=function(){
  if(S.notesOpen)return notesPage();
  return _p3cm();
 };
-/* Android back button: close our pages (and the rider map) instead of leaving the app */
-(function(){
- const ob=onBack;
- removeEventListener('popstate',ob);
- addEventListener('popstate',function(){
-  if(document.getElementById('dlg3')||document.getElementById('dlg2'))return ob();
-  if(S.gate=='ok'&&(S.rv||S.rc||S.notesOpen)){closeP3();draw();scrollTo(0,0);history.pushState({go:1},'');return}
-  if(S.gate=='ok'&&S.trackOpen!=null){closeTrack();history.pushState({go:1},'');return}
-  return ob();
- });
-})();
+/* Back handling is consolidated dynamically inside index.html onBack() */
 
 /* ---- notification centre ---- */
 async function openNotes(){
@@ -119,7 +109,7 @@ function receiptPage(){
  const r=S.rc,back=`<div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" onclick="closeReceipt()" aria-label="${L('Back')}">${ico('arrowLeft',18)}</button><h2 style="margin:0;font-size:24px">${L('Receipt')}</h2></div>`;
  if(r.err)return `<div class="view">${back}<div class="card" style="margin-top:12px">${L('Receipt not found.')}</div></div>`;
  const d=r.d;
- if(!d)return `<div class="view">${back}<p class="mut">${L('Loading\u2026')}</p></div>`;
+ if(!d)return `<div class="view">${back}<div style="margin-top:12px">${typeof skHtml==='function'?skHtml('card'):`<p class="mut">${L('Loading\u2026')}</p>`}</div></div>`;
  const ln=(a,b,bold)=>`<div class="row" style="margin:6px 0${bold?';font-weight:800;font-size:18px':''}"><span>${a}</span><span>${b}</span></div>`;
  return `<div class="view">${back}<div class="card" style="margin-top:12px"><div style="text-align:center"><b style="font-size:20px">GO DELIVERY</b><div class="mut">${L('Receipt no.')} ${esc(d.receiptNo)}</div><div class="mut">${new Date(d.at).toLocaleString()}</div></div>
  <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>${esc(d.shop)}</b>${d.shopAddress?`<div class="mut">${esc(d.shopAddress)}</div>`:''}
@@ -219,13 +209,10 @@ async function downloadStatement(){
 if(S.tok&&S.user)api('/notifications').then(n=>{S.nlist=n.items;S.nunread=n.unread;if(!editing())draw()}).catch(()=>{});
 if(S.tok&&S.user&&S.user.role=='MERCHANT')api('/merchant/reviews').then(r=>{S.mrev=r;if(!editing())draw()}).catch(()=>{});
 
-/* ---- v1.18: loading animation on login, notifications switch on by themselves ---- */
+/* ---- v1.18: inline button busy feedback handles auth; notifications switch on cleanly ---- */
 Object.assign(AM,{'Turn on notifications?':'ማሳወቂያዎችን ያብሩ?','Not now':'አሁን አይደለም'});
-let _spT=null;
-function spinOn(){if(document.getElementById('ldp'))return;const e=document.createElement('div');e.id='ldp';e.className='wkp';e.setAttribute('role','status');e.setAttribute('aria-label','Loading');e.innerHTML='<div class="wkc"><div class="ring"></div></div>';document.body.append(e)}
-function spinOff(){clearTimeout(_spT);_spT=null;const e=document.getElementById('ldp');if(e)e.remove()}
-const _p4api=api;
-api=async function(p){const slow=typeof p=='string'&&/^\/auth\/(login|signup|reset|otp)/.test(p);if(slow){clearTimeout(_spT);_spT=setTimeout(spinOn,120)}try{return await _p4api.apply(this,arguments)}finally{if(slow)spinOff()}};
+function spinOn(){}
+function spinOff(){}
 async function autoPush(){
  try{
   if(!S.tok||S.gate!='ok'||!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return;

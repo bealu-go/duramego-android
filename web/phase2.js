@@ -16,7 +16,7 @@ load=async function(){
 /* ---- the Money screen ---- */
 function moneyPanel(){
  const m=S.money;
- if(!m)return '<h2 style="margin:6px 0 8px">Money</h2><p class="mut">Loading\u2026</p>';
+ if(!m)return `<h2 style="margin:6px 0 8px">Money</h2>${typeof skHtml==='function'?skHtml('kpis')+skHtml('list'):'<p class="mut">Loading\u2026</p>'}`;
  const t=m.totals,k=(l,v,sub)=>`<div class="adm-stat"><div class="adm-stat-k">${l}</div><div class="adm-stat-v">${v}</div>${sub?`<div class="adm-stat-s">${sub}</div>`:''}</div>`;
  const dr=m.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Cash collected">${etb(d.collected)}<td data-l="Driver keeps">${etb(d.driverKeeps)}<td data-l="Must hand in">${etb(d.mustHandIn)}<td data-l="Handed in">${etb(d.handedIn)}<td data-l="Still to hand in"><b>${etb(d.toHandIn)}</b><td class="act"><button ${d.toHandIn>0?'':'disabled'} onclick="payRec('HANDIN',${d.id})">Record hand-in</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const sh=m.shops.map(x=>`<tr><td data-l="Restaurant"><b>${esc(x.name)}</b><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}<td data-l="Should get">${etb(x.owed)}<td data-l="Paid">${etb(x.paidOut)}<td data-l="Still owed"><b>${etb(x.stillOwed)}</b><td class="act"><button ${x.stillOwed>0?'':'disabled'} onclick="payRec('SHOP_PAYOUT',${x.id})">Record payment</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';

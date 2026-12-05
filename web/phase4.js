@@ -17,7 +17,9 @@ Object.assign(TXT,{
  INVALID_REFERRAL_CODE:'That referral code was not found. Check spelling or leave it blank.',
  CANNOT_SELF_REFER:'You cannot use your own referral code.',
  ALREADY_REFERRED:'A referral code is already linked to your account.',
- REFERRAL_AFTER_ORDER_BLOCKED:'Referral codes can only be applied before your first delivered order.'
+ REFERRAL_AFTER_ORDER_BLOCKED:'Referral codes can only be applied before your first delivered order.',
+ REFERRAL_ALREADY_APPLIED:'A referral code is already linked to your account.',
+ REFERRAL_BEFORE_FIRST_ORDER_ONLY:'Referral codes can only be applied before your first delivered order.'
 });
 
 Object.assign(AM,{
@@ -76,7 +78,25 @@ Object.assign(AM,{
  'Pause 60m':'ለ60 ደቂቃ አቁም',
  'Resume orders':'ትዕዛዝ ቀጥል',
  'Add-ons':'ተጨማሪዎች',
- 'Cash on delivery & supported prepaid transfers.':'ሲደርስ በጥሬ ገንዘብ ወይም በቅድመ ክፍያ (ቴሌብር/ሲቢኢ) ይክፈሉ።'
+ 'Cash on delivery & supported prepaid transfers.':'ሲደርስ በጥሬ ገንዘብ ወይም በቅድመ ክፍያ (ቴሌብር/ሲቢኢ) ይክፈሉ።',
+ 'Choose a valid scheduled delivery time.':'እባክዎ ትክክለኛ የቀጠሮ ሰዓት ይምረጡ።',
+ 'Scheduled time must be between 40 minutes and 7 days from now.':'የቀጠሮ ሰዓት ከአሁን ከ40 ደቂቃ እስከ 7 ቀን ውስጥ መሆን አለበት።',
+ 'That payment method is currently turned off. Choose another method.':'ይህ የክፍያ ዘዴ ለጊዜው ተዘግቷል። ሌላ ዘዴ ይምረጡ።',
+ 'Upload your payment screenshot or enter the transaction reference code.':'እባክዎ የክፍያ ስክሪንሾት ይላኩ ወይም የግብይት ቁጥሩን ያስገቡ።',
+ 'Could not read payment screenshot image. Try another photo.':'የክፍያ ስክሪንሾቱን ማንበብ አልተቻለም። ሌላ ፎቶ ይሞክሩ።',
+ 'That referral code was not found. Check spelling or leave it blank.':'ይህ የግብዣ ኮድ አልተገኘም። ትክክለኛነቱን ያረጋግጡ ወይም ባዶ ይተዉት።',
+ 'You cannot use your own referral code.':'የራስዎን የግብዣ ኮድ መጠቀም አይችሉም።',
+ 'A referral code is already linked to your account.':'የግብዣ ኮድ ቀደም ብሎ ከመለያዎ ጋር ተገናኝቷል።',
+ 'Referral codes can only be applied before your first delivered order.':'የግብዣ ኮድ መጠቀም የሚቻለው ከመጀመሪያው የደረሰ ትዕዛዝዎ በፊት ብቻ ነው።',
+ 'Enter what item you want to send (2+ chars).':'የሚላከውን ዕቃ ስም ያስገቡ (ቢያንስ 2 ፊደል)።',
+ 'Enter pickup address or landmark.':'መውሰጃ አድራሻ ወይም መለያ ቦታ ያስገቡ።',
+ 'Enter receiver full name.':'የተቀባዩን ሙሉ ስም ያስገቡ።',
+ 'Enter valid receiver phone number (09XXXXXXXX).':'ትክክለኛ የተቀባይ ስልክ ቁጥር ያስገቡ (09XXXXXXXX)።',
+ 'Pickup and drop-off must both be within Durame delivery zone.':'መውሰጃውም ሆነ መድረሻው በዱራሜ የማድረሻ ክልል ውስጥ መሆን አለበት።',
+ 'Errand pickup requested!':'የዕቃ መላኪያ ትዕዛዝዎ ተልኳል!',
+ 'Drop-off':'መድረሻ',
+ 'Referral code linked!':'የግብዣ ኮዱ ተገናኝቷል!',
+ 'Enter a referral code first.':'መጀመሪያ የግብዣ ኮድ ያስገቡ።'
 });
 
 /* ---- State & helpers ---- */
@@ -127,16 +147,17 @@ if(!document.getElementById('dm-phase4-css')){
  st.id='dm-phase4-css';
  st.textContent=`
 .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.pm-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surf);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;text-align:left}
+.pm-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surf);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;text-align:left;min-width:0;overflow-wrap:anywhere}
 .pm-btn.on{border-color:var(--g);background:rgba(37,137,255,.13);box-shadow:0 0 0 1px rgba(37,137,255,.25)}
 .pm-badge{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;flex:0 0 auto}
-.acct-box{margin-top:10px;padding:12px;border-radius:14px;border:1px dashed rgba(37,137,255,.45);background:var(--tint-bg,rgba(37,137,255,.08))}
+.acct-box{margin-top:10px;padding:12px;border-radius:14px;border:1px dashed rgba(37,137,255,.45);background:var(--tint-bg,rgba(37,137,255,.08));min-width:0;overflow-wrap:anywhere}
 .proof-thumb{max-width:100%;max-height:180px;border-radius:12px;border:1px solid var(--line);display:block;margin-top:8px;object-fit:contain;background:#000}
-.errand-hero{background:linear-gradient(135deg,rgba(245,130,32,.18),rgba(37,137,255,.16));border:1px solid rgba(245,130,32,.38);border-radius:20px;padding:14px 16px;margin:12px 0;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.errand-hero{background:linear-gradient(135deg,rgba(245,130,32,.18),rgba(37,137,255,.16));border:1px solid rgba(245,130,32,.38);border-radius:20px;padding:14px 16px;margin:12px 0;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow-wrap:anywhere}
 .errand-hero:hover{border-color:#F58220}
 .reord-row{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
 .reord-row::-webkit-scrollbar{display:none}
-.reord-card{min-width:210px;max-width:240px;flex:0 0 auto;background:var(--glass-bg,var(--card));border:1px solid var(--glass-bdr,var(--line));border-radius:16px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.reord-card{min-width:210px;max-width:240px;flex:0 0 auto;background:var(--glass-bg,var(--card));border:1px solid var(--glass-bdr,var(--line));border-radius:16px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+@media(max-width:520px){.er-recv-row{flex-direction:column;align-items:stretch}.er-recv-row input{width:100%}}
 .pay-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700}
 .pay-paid{background:rgba(34,197,94,.16);color:#22C55E}
 .pay-pend{background:rgba(245,158,11,.18);color:#F59E0B}
@@ -189,10 +210,11 @@ window.handleProofUpload=async function(inp){
   const dataUrl=await compressProofFile(f);
   S.payProof=dataUrl;
   S.payProofName=f.name||'screenshot.jpg';
+  if(typeof saveDraft==='function')saveDraft();
   toast(L('Screenshot attached'));
   draw();
  }catch(e){
-  toast(L(TXT.INVALID_PAYMENT_PROOF||'Could not read image'));
+  toast(L(TXT.INVALID_PAYMENT_PROOF||'Could not read payment screenshot image. Try another photo.'));
  }
 };
 
@@ -238,7 +260,7 @@ const _p4Logout=logout;
 logout=function(){
  S.errandOpen=false;S.errandQuote=null;S.ref=null;S.admPayCfg=null;S.drvLead=null;
  S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';
- S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';
+ S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';S.checkoutKey=null;S.errandKey=null;
  return _p4Logout.apply(this,arguments);
 };
 
@@ -247,12 +269,7 @@ goTab=function(t){
  S.errandOpen=false;
  return _p4GoTab.apply(this,arguments);
 };
-
-const _p4OnBack=onBack;
-onBack=function(){
- if(S.gate==='ok'&&S.errandOpen){S.errandOpen=false;draw();history.pushState({go:1},'');return}
- return _p4OnBack.apply(this,arguments);
-};
+/* Back handling for S.errandOpen lives dynamically in index.html onBack() */
 
 /* Fetch public payment config early if already authed */
 if(S.tok){
@@ -307,6 +324,7 @@ window.viewMyPaymentProof=async function(id){
 /* ---- Customer: Dynamic Prepaid Selector (replaces payBox) ---- */
 window.selectPayMethod=function(m){
  S.payMethod=m;
+ if(typeof saveDraft==='function')saveDraft();
  draw();
 };
 window.copyAcct=function(num){
@@ -341,14 +359,14 @@ window.payBox=function(totalAfterPts){
     <button type="button" class="alt" style="min-height:34px;padding:5px 12px" onclick="copyAcct('${esc(cur.acct.accountNumber||'')}')">${L('Copy')}</button>
    </div>
    <label style="display:block;margin-top:10px;font-size:12.5px">${L('Transaction reference (optional if screenshot uploaded)')}
-    <input type="text" maxlength="80" placeholder="e.g. TXN123456 or FT26..." value="${esc(S.payRef||'')}" oninput="S.payRef=this.value" style="width:100%;margin-top:4px">
+    <input type="text" maxlength="80" placeholder="e.g. TXN123456 or FT26..." value="${esc(S.payRef||'')}" oninput="S.payRef=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:4px">
    </label>
    <div style="margin-top:10px">
     <label class="btn alt" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
      ${ico('receipt',15,'si')}${S.payProof?L('Screenshot attached'):L('Upload payment screenshot')}
      <input type="file" accept="image/*" style="display:none" onchange="handleProofUpload(this)">
     </label>
-    ${S.payProof?`<button type="button" class="alt" style="margin-left:8px" onclick="S.payProof='';S.payProofName='';draw()">${L('Remove')}</button><img class="proof-thumb" src="${esc(S.payProof)}" alt="Proof">`:''}
+    ${S.payProof?`<button type="button" class="alt" style="margin-left:8px" onclick="S.payProof='';S.payProofName='';if(typeof saveDraft==='function')saveDraft();draw()">${L('Remove')}</button><img class="proof-thumb" src="${esc(S.payProof)}" alt="Proof">`:''}
    </div>
   </div>`;
  }
@@ -381,16 +399,21 @@ window.copyReferralLink=function(){
  else toast(code);
 };
 
+let _refApplying=false;
 window.applyReferralCode=async function(){
+ if(_refApplying)return;
  const inp=document.getElementById('refApplyIn');
  const code=(inp&&inp.value||'').trim().toUpperCase();
  if(code.length<3)return toast(L('Enter a referral code first.'));
+ _refApplying=true;
+ const btn=inp&&inp.parentElement&&inp.parentElement.querySelector('button');
+ if(btn)btn.disabled=true;
  try{
   await api('/referrals/apply',{m:'POST',b:{code}});
-  toast('Referral code linked!');
+  toast(L('Referral code linked!'));
   await loadMyRef();
   draw();
- }catch(e){fail(e)}
+ }catch(e){fail(e)}finally{_refApplying=false;if(btn&&btn.isConnected)btn.disabled=false}
 };
 
 window.referralProfileCardHtml=function(){
@@ -430,7 +453,7 @@ function pointsCheckoutBox(sub,fee,isErrand){
  const maxFree=Math.min(pts,fee),maxFull=Math.min(pts,(isErrand?0:sub)+fee);
  const opts=[['NONE',L('Don’t use')],['FREE_DELIVERY',`${L('Free delivery')} (-${br(maxFree)})`]];
  if(!isErrand&&maxFull>maxFree)opts.push(['FULL_DISCOUNT',`${L('Redeem max points')} (-${br(maxFull)})`]);
- return `<div class="card"><div class="row" style="margin-bottom:8px"><b>★ ${L('Use GO Points')}</b><span class="pill">${pts} pts (${br(pts)})</span></div><div class="pills">${opts.map(([k,lbl])=>`<button type="button" class="pill2 ${cur===k?'on':''}" onclick="S.usePtsMode='${k}';draw()">${esc(lbl)}</button>`).join('')}</div></div>`;
+ return `<div class="card"><div class="row" style="margin-bottom:8px"><b>★ ${L('Use GO Points')}</b><span class="pill">${pts} pts (${br(pts)})</span></div><div class="pills">${opts.map(([k,lbl])=>`<button type="button" class="pill2 ${cur===k?'on':''}" onclick="S.usePtsMode='${k}';if(typeof saveDraft==='function')saveDraft();draw()">${esc(lbl)}</button>`).join('')}</div></div>`;
 }
 function calcPointsDiscount(sub,fee,isErrand){
  const pts=(S.ref&&S.ref.points!=null)?S.ref.points:(S.user&&S.user.points)||0;
@@ -453,11 +476,11 @@ function scheduleBoxHtml(){
  return `<div class="card">
   <div class="row">
    <b>${ico('clock',15,'si')}${L('Schedule for later')}</b>
-   <div class="seg" style="margin:0;width:auto"><button type="button" class="${!S.schedOn?'on':''}" style="padding:5px 12px" onclick="S.schedOn=false;draw()">${L('Deliver now')}</button><button type="button" class="${S.schedOn?'on':''}" style="padding:5px 12px" onclick="S.schedOn=true;ensureDefaultSched();draw()">${L('Schedule')}</button></div>
+   <div class="seg" style="margin:0;width:auto"><button type="button" class="${!S.schedOn?'on':''}" style="padding:5px 12px" onclick="S.schedOn=false;if(typeof saveDraft==='function')saveDraft();draw()">${L('Deliver now')}</button><button type="button" class="${S.schedOn?'on':''}" style="padding:5px 12px" onclick="S.schedOn=true;ensureDefaultSched();if(typeof saveDraft==='function')saveDraft();draw()">${L('Schedule')}</button></div>
   </div>
   ${S.schedOn?`<div style="margin-top:10px">
-   <div class="pills" style="margin-bottom:8px">${presets.map(p=>`<button type="button" class="pill2" onclick="S.schedAt='${fmtDtLocal(Date.now()+p.ms)}';draw()">${p.lbl}</button>`).join('')}</div>
-   <input type="datetime-local" min="${minDt}" max="${maxDt}" value="${esc(val)}" oninput="S.schedAt=this.value" style="width:100%">
+   <div class="pills" style="margin-bottom:8px">${presets.map(p=>`<button type="button" class="pill2" onclick="S.schedAt='${fmtDtLocal(Date.now()+p.ms)}';if(typeof saveDraft==='function')saveDraft();draw()">${p.lbl}</button>`).join('')}</div>
+   <input type="datetime-local" min="${minDt}" max="${maxDt}" value="${esc(val)}" oninput="S.schedAt=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%">
    <div class="mut" style="margin-top:4px;font-size:12px">Must be 40 min to 7 days ahead. Order activates automatically 35 min before delivery.</div>
   </div>`:''}
  </div>`;
@@ -522,6 +545,8 @@ window.openAddOnsDlg=function(mid,iid){
    S.cart.push(line);
   }
   line.n=Math.min(20,line.n+qty);
+  S.checkoutKey=null;
+  if(typeof saveDraft==='function')saveDraft();
   closeDlg();
   draw();
  };
@@ -532,6 +557,8 @@ window.stepCartIdx=function(idx,d){
  c.n=Math.min(20,c.n+d);
  if(c.n<=0)S.cart.splice(idx,1);
  if(!S.cart.length)S.cartOpen=false;
+ S.checkoutKey=null;
+ if(typeof saveDraft==='function')saveDraft();
  draw();
 };
 
@@ -577,9 +604,9 @@ cartPage=function(){
  return `<div class="view"><div class="row" style="justify-content:space-between"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.cartOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Your cart')}</h2></div><button class="alt" style="padding:6px 12px;font-size:12px" onclick="clearCart()">${L('Clear')}</button></div>
  ${m.isPaused?`<div class="pause-ban"><b>⏸ ${L('Kitchen Paused')}</b><div class="mut">${L(TXT.MERCHANT_PAUSED)}</div></div>`:''}
  <div class="card" style="margin-top:12px"><b style="display:inline-flex;align-items:center;gap:8px">${shopEmoji(m)} ${esc(m.name)}</b>${S.cart.map((c,idx)=>`<div class="row" style="margin:12px 0 0"><span>${esc(c.name)}<br><span class="mut">${br(c.p)}</span></span><div class="step"><button aria-label="−" onclick="stepCartIdx(${idx},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="stepCartIdx(${idx},1)">+</button></div></div>`).join('')}</div>
- <div class="card"><div class="row"><div><div class="mut">${L('Delivering to')}</div><b>${ico('pin',15,'si')}${curLoc?locLabel():L('Choose where to deliver.')}</b>${curLoc&&curLoc.note?`<div class="mut">${esc(curLoc.note)}</div>`:''}</div><button class="alt" onclick="S.addrOpen=true;draw()">${L('Change')}</button></div><input id="dn" type="text" maxlength="120" style="width:100%;margin-top:10px" placeholder="${L('Note for the rider (optional)')}" value="${esc(S.dnote||'')}" oninput="S.dnote=this.value"></div>
+ <div class="card"><div class="row"><div><div class="mut">${L('Delivering to')}</div><b>${ico('pin',15,'si')}${curLoc?locLabel():L('Choose where to deliver.')}</b>${curLoc&&curLoc.note?`<div class="mut">${esc(curLoc.note)}</div>`:''}</div><button class="alt" onclick="S.addrOpen=true;draw()">${L('Change')}</button></div><input id="dn" type="text" maxlength="120" style="width:100%;margin-top:10px" placeholder="${L('Note for the rider (optional)')}" value="${esc(S.dnote||'')}" oninput="S.dnote=this.value;if(typeof saveDraft==='function')saveDraft()"></div>
  ${scheduleBoxHtml()}
- <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button class="pill2 ${tip==t?'on':''}" onclick="S.tip=${t};draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
+ <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button class="pill2 ${tip==t?'on':''}" onclick="S.tip=${t};if(typeof saveDraft==='function')saveDraft();draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
  ${pointsCheckoutBox(sub,fee,false)}
  <div class="card">${payBox(finalTotal)}</div>
  <div class="card">
@@ -614,6 +641,7 @@ placeOrder=async function(){
   if(diff<40*60000||diff>7*86400000)return toast(L(TXT.SCHEDULE_OUT_OF_RANGE));
   scheduledFor=dt.toISOString();
  }
+ const key=typeof ensureCheckoutKey==='function'?ensureCheckoutKey():undefined;
  S.busy=true;draw();
  try{
   const body={
@@ -625,16 +653,18 @@ placeOrder=async function(){
    ...(finalTotal>0&&method!=='CASH'&&S.payRef?{paymentRef:S.payRef.trim()}:{}),
    ...(finalTotal>0&&method!=='CASH'&&S.payProof?{paymentProof:S.payProof}:{}),
    ...(S.usePtsMode&&S.usePtsMode!=='NONE'?{usePointsMode:S.usePtsMode}:{}),
-   ...(scheduledFor?{scheduledFor}:{})
+   ...(scheduledFor?{scheduledFor}:{}),
+   ...(key?{idempotencyKey:key}:{})
   };
-  await api('/orders',{m:'POST',b:body});
-  S.cart=[];S.cartM=null;S.mer=null;S.cartOpen=false;S.tab='orders';S.msg='';S.busy=false;S.dnote='';
-  S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';
+  await api('/orders',{m:'POST',idemKey:key,b:body});
+  if(typeof clearCheckoutDraft==='function')clearCheckoutDraft();
+  else{S.cart=[];S.cartM=null;S.mer=null;S.cartOpen=false;S.dnote='';S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';S.checkoutKey=null}
+  S.tab='orders';S.msg='';S.busy=false;
   if(S.loc&&!S.loc.id)S.loc=null;
   await load();confetti();toast(L('Order placed!'));if(navigator.vibrate)navigator.vibrate([60,40,60]);
  }catch(e){
   S.busy=false;
-  if(e.message=='BAD_ITEM'){S.cart=[];S.cartM=null;S.cartOpen=false}
+  if(e.message=='BAD_ITEM'){if(typeof clearCheckoutDraft==='function')clearCheckoutDraft();else{S.cart=[];S.cartM=null;S.cartOpen=false}}
   if(e.message=='OUT_OF_ZONE')say(L('This shop is too far from you.')+' '+L('We deliver up to')+' '+e.j.maxKm+' '+L('km'));
   else fail(e);
   draw();
@@ -678,6 +708,8 @@ window.erSetSpot=function(which,lat,lon,lbl){
   S.er.dropLat=lat;S.er.dropLon=lon;
   if(lbl)S.er.dropLabel=lbl;
  }
+ S.errandKey=null;
+ if(typeof saveDraft==='function')saveDraft();
  fetchErrandQuote();draw();
 };
 
@@ -690,13 +722,13 @@ window.erUseGps=function(which){
 
 window.submitErrand=async function(){
  const er=S.er;if(!er||S.busy)return;
- if((er.title||'').trim().length<2)return toast('Enter what item you want to send (2+ chars).');
- if((er.pickupAddr||'').trim().length<2)return toast('Enter pickup address or landmark.');
- if((er.recName||'').trim().length<2)return toast('Enter receiver full name.');
+ if((er.title||'').trim().length<2)return toast(L('Enter what item you want to send (2+ chars).'));
+ if((er.pickupAddr||'').trim().length<2)return toast(L('Enter pickup address or landmark.'));
+ if((er.recName||'').trim().length<2)return toast(L('Enter receiver full name.'));
  const rPhone=ph(er.recPhone||'');
- if(!/^\d{9,15}$/.test(rPhone))return toast('Enter valid receiver phone number (09XXXXXXXX).');
+ if(!/^\d{9,15}$/.test(rPhone))return toast(L('Enter valid receiver phone number (09XXXXXXXX).'));
  const q=S.errandQuote;
- if(q&&!q.inZone)return toast('Pickup and drop-off must both be within Durame delivery zone.');
+ if(q&&!q.inZone)return toast(L('Pickup and drop-off must both be within Durame delivery zone.'));
  const fee=q?q.fee:35,disc=calcPointsDiscount(0,fee,true),finalTotal=Math.max(0,fee+(er.tip||0)-disc);
  const method=finalTotal===0?'CASH':(S.payMethod||'CASH');
  if(finalTotal>0&&method!=='CASH'){
@@ -711,9 +743,10 @@ window.submitErrand=async function(){
   if(diff<40*60000||diff>7*86400000)return toast(L(TXT.SCHEDULE_OUT_OF_RANGE));
   scheduledFor=dt.toISOString();
  }
+ const key=typeof ensureErrandKey==='function'?ensureErrandKey():undefined;
  S.busy=true;draw();
  try{
-  await api('/errands',{m:'POST',b:{
+  await api('/errands',{m:'POST',idemKey:key,b:{
    errandTitle:er.title.trim(),
    errandDetails:(er.details||'').trim()||undefined,
    pickupAddress:er.pickupAddr.trim(),
@@ -727,11 +760,13 @@ window.submitErrand=async function(){
    ...(finalTotal>0&&method!=='CASH'&&S.payRef?{paymentRef:S.payRef.trim()}:{}),
    ...(finalTotal>0&&method!=='CASH'&&S.payProof?{paymentProof:S.payProof}:{}),
    ...(S.usePtsMode&&S.usePtsMode!=='NONE'?{usePointsMode:'FREE_DELIVERY'}:{}),
-   ...(scheduledFor?{scheduledFor}:{})
+   ...(scheduledFor?{scheduledFor}:{}),
+   ...(key?{idempotencyKey:key}:{})
   }});
-  S.errandOpen=false;S.er=null;S.errandQuote=null;S.tab='orders';S.busy=false;
-  S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE';
-  await load();confetti();toast('Errand pickup requested!');if(navigator.vibrate)navigator.vibrate([60,40,60]);
+  if(typeof clearErrandDraft==='function')clearErrandDraft();
+  else{S.errandOpen=false;S.er=null;S.errandQuote=null;S.errandKey=null;S.payMethod='CASH';S.payRef='';S.payProof='';S.payProofName='';S.schedOn=false;S.schedAt='';S.usePtsMode='NONE'}
+  S.tab='orders';S.busy=false;
+  await load();confetti();toast(L('Errand pickup requested!'));if(navigator.vibrate)navigator.vibrate([60,40,60]);
  }catch(e){
   S.busy=false;fail(e);draw();
  }
@@ -745,25 +780,25 @@ function errandPage(){
   <div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.errandOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">📦 ${L('Send Anything')}</h2></div>
   <p class="mut" style="margin:6px 0 12px">${L('Courier pickup & drop-off across Durame')} (keys, documents, groceries, packages).</p>
   <div class="card">
-   <label style="display:block;font-weight:700">${L('Item to send')}<input type="text" maxlength="80" placeholder="e.g. House keys, envelope, charger" value="${esc(er.title||'')}" oninput="S.er.title=this.value" style="width:100%;margin-top:4px"></label>
-   <label style="display:block;font-weight:700;margin-top:10px">${L('Details (optional)')}<input type="text" maxlength="250" placeholder="Size, fragile note, instructions" value="${esc(er.details||'')}" oninput="S.er.details=this.value" style="width:100%;margin-top:4px"></label>
+   <label style="display:block;font-weight:700">${L('Item to send')}<input type="text" maxlength="80" placeholder="e.g. House keys, envelope, charger" value="${esc(er.title||'')}" oninput="S.er.title=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:4px"></label>
+   <label style="display:block;font-weight:700;margin-top:10px">${L('Details (optional)')}<input type="text" maxlength="250" placeholder="Size, fragile note, instructions" value="${esc(er.details||'')}" oninput="S.er.details=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:4px"></label>
   </div>
   <div class="card">
    <div class="row"><b>1. ${L('Pickup address')}</b><button type="button" class="alt" style="min-height:32px;padding:4px 10px;font-size:12px" onclick="erUseGps('pickup')">${IC.pin}${L('Use my GPS')}</button></div>
-   <input type="text" maxlength="140" placeholder="Shop/house/landmark to pick up from" value="${esc(er.pickupAddr||'')}" oninput="S.er.pickupAddr=this.value" style="width:100%;margin-top:8px">
+   <input type="text" maxlength="140" placeholder="Shop/house/landmark to pick up from" value="${esc(er.pickupAddr||'')}" oninput="S.er.pickupAddr=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:8px">
    <div class="pills" style="margin-top:8px">${spots.map(lm=>`<button type="button" class="pill2 ${Math.abs((er.pickupLat||0)-lm.lat)<0.0002?'on':''}" onclick="erSetSpot('pickup',${lm.lat},${lm.lon},'${esc(landmarkName(lm))}')">${esc(landmarkName(lm))}</button>`).join('')}</div>
   </div>
   <div class="card">
    <div class="row"><b>2. ${L('Drop-off')} (${esc(er.dropLabel||'Durame')})</b><button type="button" class="alt" style="min-height:32px;padding:4px 10px;font-size:12px" onclick="erUseGps('drop')">${IC.pin}${L('Use my GPS')}</button></div>
    <div class="pills" style="margin-top:8px">${(S.addrs||[]).map(a=>`<button type="button" class="pill2" onclick="erSetSpot('drop',${a.lat},${a.lon},'${esc(a.label+(a.note?' · '+a.note:''))}')">${esc(alabel(a.label))}</button>`).join('')}${spots.map(lm=>`<button type="button" class="pill2 ${Math.abs((er.dropLat||0)-lm.lat)<0.0002?'on':''}" onclick="erSetSpot('drop',${lm.lat},${lm.lon},'${esc(landmarkName(lm))}')">${esc(landmarkName(lm))}</button>`).join('')}</div>
-   <div class="row" style="gap:8px;margin-top:10px">
-    <input type="text" maxlength="60" placeholder="${L('Receiver name')}" value="${esc(er.recName||'')}" oninput="S.er.recName=this.value" style="flex:1">
-    <input type="tel" inputmode="numeric" placeholder="${L('Receiver phone')}" value="${esc(er.recPhone||'')}" oninput="S.er.recPhone=this.value" style="flex:1">
+   <div class="row er-recv-row" style="gap:8px;margin-top:10px">
+    <input type="text" maxlength="60" placeholder="${L('Receiver name')}" value="${esc(er.recName||'')}" oninput="S.er.recName=this.value;if(typeof saveDraft==='function')saveDraft()" style="flex:1">
+    <input type="tel" inputmode="numeric" placeholder="${L('Receiver phone')}" value="${esc(er.recPhone||'')}" oninput="S.er.recPhone=this.value;if(typeof saveDraft==='function')saveDraft()" style="flex:1">
    </div>
-   <input type="text" maxlength="200" placeholder="${L('Note for the rider (optional)')}" value="${esc(er.note||'')}" oninput="S.er.note=this.value" style="width:100%;margin-top:8px">
+   <input type="text" maxlength="200" placeholder="${L('Note for the rider (optional)')}" value="${esc(er.note||'')}" oninput="S.er.note=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:8px">
   </div>
   ${scheduleBoxHtml()}
-  <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button type="button" class="pill2 ${(er.tip||0)===t?'on':''}" onclick="S.er.tip=${t};draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
+  <div class="card"><div class="mut" style="margin-bottom:8px">${L('Driver tip (goes 100% to the rider)')}</div><div class="pills">${[0,10,20,30].map(t=>`<button type="button" class="pill2 ${(er.tip||0)===t?'on':''}" onclick="S.er.tip=${t};if(typeof saveDraft==='function')saveDraft();draw()">${t?br(t):L('No tip')}</button>`).join('')}</div></div>
   ${pointsCheckoutBox(0,fee,true)}
   <div class="card">${payBox(finalTotal)}</div>
   <div class="card">
@@ -1183,7 +1218,7 @@ mMenuListHtml=function(m){
 /* ---- STEP 4E: DRIVER PREPAID 0-CASH, ERRAND PICKUP/RECEIVER & WEEKLY LEADERBOARD ---- */
 function driverLeadView(){
  const lb=S.drvLead;
- if(!lb)return `<h2 style="margin:6px 0 8px">${L('Weekly Rankings')}</h2><p class="mut">${L('Loading…')}</p>`;
+ if(!lb)return `<h2 style="margin:6px 0 8px">${L('Weekly Rankings')}</h2>${typeof skHtml==='function'?skHtml('kpis')+skHtml('list'):`<p class="mut">${L('Loading…')}</p>`}`;
  const rows=lb.leaders||[];
  const meRow=rows.find(x=>x.isMe);
  return `<h2 style="margin:6px 0 8px">🏆 ${L('Weekly Rankings')}</h2>
@@ -1229,7 +1264,7 @@ offerCardHtml=function(f){
 };
 
 driverOrdersView=function(){
- const d=S.dme;if(!d)return `<p>${S.loading?L('Loading…'):L('No driver profile found for this login. Ask the admin.')}</p>`;
+ const d=S.dme;if(!d)return S.loading?(typeof skHtml==='function'?skHtml('kpis')+skHtml('cards'):`<p class="mut">${L('Loading…')}</p>`):`<p>${L('No driver profile found for this login. Ask the admin.')}</p>`;
  const on=d.status!=='OFFLINE',busy=d.status==='ON_DELIVERY',offers=(S.doffers||[]),ords=(S.dord||[]),e=S.dearn;
  const stCls=busy?'st-ON_THE_WAY':on?'st-DELIVERED':'st-CANCELLED',stTxt=busy?L('On Delivery'):on?L('Online'):L('Offline');
  const statusCard=`<div class="card"><div class="row"><div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">${esc(d.name)}</h2><span class="st-pill ${stCls}">${on?'<span class="st-dot" aria-hidden="true"></span>':''}${esc(stTxt)}</span></div><div class="mut" style="margin-top:3px">${esc(d.vehicle)} · ${esc(d.zone.name)}</div></div><button class="${on?'alt':''}" ${busy?'disabled':''} onclick="goOnline(${on?0:1})">${on?L('Go offline'):L('Go online')}</button></div><div class="mut" style="margin-top:8px">${on?L('You are online. New delivery requests arrive here with a sound alert.'):L('You are offline. Turn online to receive new delivery requests.')}</div></div>`;
