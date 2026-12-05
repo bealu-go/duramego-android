@@ -147,7 +147,7 @@ let dbReadyPromise: Promise<void> | null = null
 let dbReadyDone = false
 app.use(async (_req, _res, next) => {
   if (dbReadyPromise && !dbReadyDone) {
-    await Promise.race([dbReadyPromise, new Promise((r) => setTimeout(r, 16000))]).catch(() => {})
+    await Promise.race([dbReadyPromise, new Promise((r) => setTimeout(r, 25000))]).catch(() => {})
   }
   next()
 })
@@ -4475,10 +4475,10 @@ async function ensureDurameDatabase() {
         db.orderPinHistory.count(),
         db.referral.count(),
         db.pointTx.count(),
-        db.user.findFirst({ select: { id: true, referralCode: true, points: true } }),
+        db.user.findFirst({ select: { id: true, referralCode: true, referredById: true, points: true } }),
         db.merchant.findFirst({ select: { id: true, pausedUntil: true } }),
         db.menuItem.findFirst({ select: { id: true, optionsJson: true } }),
-        db.order.findFirst({ select: { id: true, orderType: true, pinSmsStatus: true, pinAttempts: true, prepMinutes: true, prepReadyAt: true, paymentMethod: true, paymentStatus: true, scheduledFor: true, pointsDiscount: true, surgeFee: true } }),
+        db.order.findFirst({ select: { id: true, orderType: true, pinSmsStatus: true, pinAttempts: true, prepMinutes: true, prepReadyAt: true, paymentMethod: true, paymentStatus: true, paymentRef: true, paymentProof: true, paymentVerifiedAt: true, paymentVerifiedById: true, pickupLat: true, pickupLon: true, pickupAddress: true, errandTitle: true, errandDetails: true, receiverName: true, receiverPhone: true, scheduledFor: true, pointsUsed: true, pointsDiscount: true, surgeFee: true } }),
         db.dispatchOffer.findFirst({ select: { id: true, wave: true } }),
       ])
     } catch (schemaErr: any) {
@@ -4488,7 +4488,7 @@ async function ensureDurameDatabase() {
         log('info', 'prisma_db_push_start')
         const execFileAsync = promisify(execFile)
         const prismaBin = path.resolve(__dirname, '../node_modules/.bin/prisma')
-        await execFileAsync(prismaBin, ['db', 'push', '--skip-generate'], { env: process.env, timeout: 45000 })
+        await execFileAsync(prismaBin, ['db', 'push', '--skip-generate', '--accept-data-loss'], { env: process.env, timeout: 45000 })
         log('info', 'prisma_db_push_done')
       } else {
         throw schemaErr
