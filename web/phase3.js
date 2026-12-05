@@ -10,7 +10,17 @@ Object.assign(TXT,{ALREADY_REVIEWED:'You already rated this order.'});
  'You already rated this order.':'ለዚህ ትዕዛዝ አስቀድመው ደረጃ ሰጥተዋል።','Receipt no.':'የደረሰኝ ቁጥር','Date':'ቀን','Subtotal':'የዕቃዎቹ ዋጋ',
  'Delivery fee':'የማድረሻ ዋጋ','Tip':'ጉርሻ','Total':'ጠቅላላ','Paid in cash on delivery':'ሲደርስ በጥሬ ገንዘብ ተከፍሏል','Refunded':'ገንዘብ ተመልሷል',
  'Share':'አጋራ','Close':'ዝጋ','Receipt copied':'ደረሰኙ ተቀድቷል','Could not share. Take a screenshot instead.':'ማጋራት አልተቻለም። ስክሪን ሾት ያንሱ።',
- 'Loading\u2026':'በመጫን ላይ…','Receipt not found.':'ደረሰኙ አልተገኘም።'};
+ 'Loading\u2026':'በመጫን ላይ…','Receipt not found.':'ደረሰኙ አልተገኘም።',
+ 'Your Delivery PIN':'የመረከቢያ ኮድዎ (PIN)','Copy PIN':'ኮዱን ቅዳ',
+ 'Your 4-digit delivery PIN will appear right here as soon as a rider is assigned.':'አድራሽ እንደተመደበ ባለ 4 ቁጥር የመረከቢያ ኮድዎ እዚሁ ላይ ይታያል።',
+ 'Share this 4-digit PIN with your rider only after receiving your order.':'ትዕዛዝዎን ከተቀበሉ በኋላ ብቻ ይህን ባለ 4 ቁጥር ኮድ ለአድራሹ ይንገሩት።',
+ 'Delivery PIN via Telegram':'የመረከቢያ ኮድ በቴሌግራም',
+ 'Your 4-digit PIN was sent directly to your Telegram Bot chat. Share it with your rider only after receiving your order.':'ባለ 4 ቁጥር ኮድዎ በቴሌግራም ቦት ተልኳል። ትዕዛዝዎን ከተቀበሉ በኋላ ለአድራሹ ይንገሩት።',
+ 'Still to hand in to owner':'ለባለቤቱ የሚያስረክቡት ቀሪ ገንዘብ','Must hand in':'ማስረከብ ያለብዎት','Handed in':'ያስረከቡት',
+ 'Cash collected':'የሰበሰቡት ገንዘብ','You keep':'የእርስዎ ድርሻ','Tips':'ጉርሻ','Collected':'የተሰበሰበ','Hand in':'የሚረከብ',
+ 'Hand-in payment records':'ያስረከቡት ገንዘብ ዝርዝር','Cash handed in':'የገንዘብ ርክክብ',
+ 'No hand-ins recorded in this period yet.':'በዚህ ጊዜ ውስጥ የተመዘገበ ርክክብ የለም።',
+ 'No deliveries in this period yet.':'በዚህ ጊዜ ውስጥ መላኪያ የለም።'};
  for(const k in add)AM[k]=add[k]})();
 
 const starSvg=(on,sz)=>`<svg class="ico" viewBox="0 0 24 24" width="${sz||14}" height="${sz||14}" fill="${on?'#F5B942':'none'}" stroke="${on?'#F5B942':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/></svg>`;

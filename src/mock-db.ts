@@ -87,10 +87,10 @@ export function createMockPrisma() {
       { id: 2, cityId: 1, name: 'Durame North', maxRadiusKm: 10, baseFee: 30 },
     ] as Row[],
     user: [
-      { id: 1, name: 'Durame Admin', phone: '0974550540', passwordHash: adminHash, role: 'ADMIN', createdAt: now },
-      { id: 2, name: 'Selamawit K.', phone: '0911000002', passwordHash: demoHash, role: 'CUSTOMER', createdAt: now },
-      { id: 3, name: 'Kambata Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', createdAt: now },
-      { id: 4, name: 'Abebe T.', phone: '0911000004', passwordHash: demoHash, role: 'DRIVER', createdAt: now },
+      { id: 1, name: 'Durame Admin', phone: '0974550540', passwordHash: adminHash, role: 'ADMIN', referralCode: 'GO-ADMIN1', referredById: null, points: 0, createdAt: now },
+      { id: 2, name: 'Selamawit K.', phone: '0911000002', passwordHash: demoHash, role: 'CUSTOMER', referralCode: 'GO-SELA2', referredById: null, points: 0, createdAt: now },
+      { id: 3, name: 'Kambata Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', referralCode: 'GO-KAMB3', referredById: null, points: 0, createdAt: now },
+      { id: 4, name: 'Abebe T.', phone: '0911000004', passwordHash: demoHash, role: 'DRIVER', referralCode: 'GO-ABEB4', referredById: null, points: 0, createdAt: now },
     ] as Row[],
     merchant: [
       { id: 1, cityId: 1, zoneId: 1, name: 'Kambata Kitchen', vertical: 'Food', lat: 7.2355, lon: 37.9015, commissionPct: 8, active: true, approved: true, address: 'Main Square, Durame', ownerId: 3 },
@@ -157,31 +157,43 @@ export function createMockPrisma() {
     ] as Row[],
     order: [
       {
-        id: 1, userId: 2, merchantId: 1, zoneId: 1, driverId: 1, status: 'DELIVERED',
-        subtotal: 630, deliveryFee: 25, tip: 20, total: 675, custLat: 7.236, custLon: 37.902,
+        id: 1, userId: 2, merchantId: 1, zoneId: 1, driverId: 1, orderType: 'SHOP', status: 'DELIVERED',
+        subtotal: 630, deliveryFee: 25, surgeFee: 0, tip: 20, pointsUsed: 0, pointsDiscount: 0, total: 675,
+        custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
+        errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
+        paymentMethod: 'CASH', paymentStatus: 'PAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
         refunded: false, deliveryNote: 'Blue gate near Main Square',
         deliveredAt: new Date(now.getTime() - 2 * 3600000), deliveryPin: null,
         pinSmsStatus: 'CUSTOMER_CONFIRMED', pinGeneratedAt: new Date(now.getTime() - 2.5 * 3600000),
         pinGeneratedById: 1, pinGeneratedByName: 'Durame Admin', pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        prepMinutes: null, prepReadyAt: null,
         createdAt: new Date(now.getTime() - 3 * 3600000),
       },
       {
-        id: 2, userId: 2, merchantId: 1, zoneId: 1, driverId: null, status: 'CONFIRMED',
-        subtotal: 420, deliveryFee: 25, tip: 10, total: 455, custLat: 7.236, custLon: 37.902,
+        id: 2, userId: 2, merchantId: 1, zoneId: 1, driverId: null, orderType: 'SHOP', status: 'CONFIRMED',
+        subtotal: 420, deliveryFee: 25, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 455,
+        custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
+        errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
+        paymentMethod: 'CASH', paymentStatus: 'UNPAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
         refunded: false, deliveryNote: 'Call on arrival',
         deliveredAt: null, deliveryPin: null,
         pinSmsStatus: null, pinGeneratedAt: null, pinGeneratedById: null, pinGeneratedByName: null, pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        prepMinutes: null, prepReadyAt: null,
         createdAt: new Date(now.getTime() - 8 * 60000),
       },
       {
-        id: 3, userId: 2, merchantId: 2, zoneId: 1, driverId: null, status: 'PREPARING',
-        subtotal: 430, deliveryFee: 25, tip: 10, total: 465, custLat: 7.236, custLon: 37.902,
+        id: 3, userId: 2, merchantId: 2, zoneId: 1, driverId: null, orderType: 'SHOP', status: 'PREPARING',
+        subtotal: 430, deliveryFee: 25, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 465,
+        custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
+        errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
+        paymentMethod: 'CASH', paymentStatus: 'UNPAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
         refunded: false, deliveryNote: null,
         deliveredAt: null, deliveryPin: null,
         pinSmsStatus: null, pinGeneratedAt: null, pinGeneratedById: null, pinGeneratedByName: null, pinAttempts: 0,
         cancelReason: null, cancelledBy: null, platformCut: 5, refundReason: null, refundedAt: null,
+        prepMinutes: 15, prepReadyAt: new Date(now.getTime() + 11 * 60000),
         createdAt: new Date(now.getTime() - 4 * 60000),
       },
     ] as Row[],
@@ -199,6 +211,8 @@ export function createMockPrisma() {
       { key: 'platformCut', value: 5 },
       { key: 'autoAccept', value: 1 },
       { key: 'askDriverFirst', value: 1 },
+      { key: 'surgeActive', value: 0 },
+      { key: 'surgeFee', value: 15 },
     ] as Row[],
     savedAddress: [
       { id: 1, userId: 2, label: 'Home', note: 'Blue gate near Main Square', lat: 7.236, lon: 37.902, createdAt: now },
@@ -218,12 +232,15 @@ export function createMockPrisma() {
     appConfig: [] as Row[],
     inquiry: [] as Row[],
     orderPinHistory: [] as Row[],
+    referral: [] as Row[],
+    pointTx: [] as Row[],
   }
 
   const nextId: Record<string, number> = {
     city: 2, zone: 3, user: 5, merchant: 12, menuItem: 45, driver: 3,
     order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
     payout: 1, review: 2, notice: 3, dispatchOffer: 1, inquiry: 1, orderPinHistory: 1,
+    referral: 1, pointTx: 1,
   }
 
   function applySelect(obj: Row, select?: Row): Row {
@@ -324,13 +341,27 @@ export function createMockPrisma() {
           return d ? hydrate('driver', d, subArgs) : null
         }
       }
+      if (model === 'referral') {
+        if (relName === 'referrer') {
+          const u = store.user.find((x) => x.id === row.referrerId)
+          return u ? hydrate('user', u, subArgs) : null
+        }
+        if (relName === 'referee') {
+          const u = store.user.find((x) => x.id === row.refereeId)
+          return u ? hydrate('user', u, subArgs) : null
+        }
+      }
+      if (model === 'pointTx' && relName === 'user') {
+        const u = store.user.find((x) => x.id === row.userId)
+        return u ? hydrate('user', u, subArgs) : null
+      }
       return null
     }
 
     if (sel) {
       for (const [k, v] of Object.entries(sel)) {
         if (!v) continue
-        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review', 'order', 'offers', 'pinHistory'].includes(k) && !(k in row)) {
+        if (['zone', 'city', 'owner', 'items', 'merchant', 'user', 'driver', 'review', 'order', 'offers', 'pinHistory', 'referrer', 'referee'].includes(k) && !(k in row)) {
           base[k] = resolveRel(k, v)
         } else {
           base[k] = row[k]
@@ -375,7 +406,7 @@ export function createMockPrisma() {
         if (model !== 'setting' && model !== 'telegramLink' && model !== 'appConfig' && d.id === undefined) {
           d.id = nextId[model]++
         }
-        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer', 'inquiry', 'orderPinHistory'].includes(model)) {
+        if (d.createdAt === undefined && ['user', 'order', 'savedAddress', 'pushSub', 'otpRequest', 'telegramLink', 'payout', 'review', 'notice', 'dispatchOffer', 'inquiry', 'orderPinHistory', 'referral', 'pointTx'].includes(model)) {
           d.createdAt = new Date()
         }
         if (model === 'appConfig') d.updatedAt = new Date()
@@ -387,11 +418,47 @@ export function createMockPrisma() {
           d.adminNote = d.adminNote ?? null
         }
         // defaults
-        if (model === 'user' && !d.role) d.role = 'CUSTOMER'
-        if (model === 'dispatchOffer' && !d.status) d.status = 'PENDING'
+        if (model === 'user') {
+          if (!d.role) d.role = 'CUSTOMER'
+          d.points = d.points ?? 0
+          d.referralCode = d.referralCode ?? null
+          d.referredById = d.referredById ?? null
+        }
+        if (model === 'referral') {
+          d.status = d.status ?? 'SIGNED_UP'
+          d.batchNo = d.batchNo ?? null
+          d.qualifiedAt = d.qualifiedAt ?? null
+          d.rewardedAt = d.rewardedAt ?? null
+        }
+        if (model === 'pointTx') {
+          d.orderId = d.orderId ?? null
+          d.note = d.note ?? null
+        }
+        if (model === 'dispatchOffer') {
+          d.status = d.status ?? 'PENDING'
+          d.wave = d.wave ?? 1
+        }
         if (model === 'order') {
+          d.orderType = d.orderType ?? 'SHOP'
           d.status = d.status ?? 'CONFIRMED'
           d.driverId = d.driverId ?? null
+          d.surgeFee = d.surgeFee ?? 0
+          d.pointsUsed = d.pointsUsed ?? 0
+          d.pointsDiscount = d.pointsDiscount ?? 0
+          d.pickupLat = d.pickupLat ?? null
+          d.pickupLon = d.pickupLon ?? null
+          d.pickupAddress = d.pickupAddress ?? null
+          d.errandTitle = d.errandTitle ?? null
+          d.errandDetails = d.errandDetails ?? null
+          d.receiverName = d.receiverName ?? null
+          d.receiverPhone = d.receiverPhone ?? null
+          d.scheduledFor = d.scheduledFor ?? null
+          d.paymentMethod = d.paymentMethod ?? 'CASH'
+          d.paymentStatus = d.paymentStatus ?? 'UNPAID'
+          d.paymentRef = d.paymentRef ?? null
+          d.paymentProof = d.paymentProof ?? null
+          d.paymentVerifiedAt = d.paymentVerifiedAt ?? null
+          d.paymentVerifiedById = d.paymentVerifiedById ?? null
           d.refunded = d.refunded ?? false
           d.tip = d.tip ?? 0
           d.platformCut = d.platformCut ?? 0
@@ -401,6 +468,8 @@ export function createMockPrisma() {
           d.pinGeneratedById = d.pinGeneratedById ?? null
           d.pinGeneratedByName = d.pinGeneratedByName ?? null
           d.pinAttempts = d.pinAttempts ?? 0
+          d.prepMinutes = d.prepMinutes ?? null
+          d.prepReadyAt = d.prepReadyAt ?? null
           if (d.items?.create) {
             for (const item of d.items.create) {
               store.orderItem.push({ id: nextId.orderItem++, orderId: d.id, name: item.name, qty: item.qty, price: item.price })
@@ -412,12 +481,14 @@ export function createMockPrisma() {
           d.commissionPct = d.commissionPct ?? 8
           d.active = d.active ?? true
           d.approved = d.approved ?? true
+          d.pausedUntil = d.pausedUntil ?? null
         }
         if (model === 'menuItem') {
           d.available = d.available ?? true
           d.approved = d.approved ?? true
           d.pendingName = d.pendingName ?? null
           d.pendingPrice = d.pendingPrice ?? null
+          d.optionsJson = d.optionsJson ?? null
         }
         if (model === 'otpRequest') d.attempts = d.attempts ?? 0
         if (model === 'notice') d.read = d.read ?? false
@@ -435,6 +506,8 @@ export function createMockPrisma() {
         for (const [k, v] of Object.entries(args.data)) {
           if (v && typeof v === 'object' && !(v instanceof Date) && 'increment' in v) {
             r[k] = (r[k] ?? 0) + (v as any).increment
+          } else if (v && typeof v === 'object' && !(v instanceof Date) && 'decrement' in v) {
+            r[k] = (r[k] ?? 0) - (v as any).decrement
           } else {
             r[k] = v
           }
@@ -541,6 +614,8 @@ export function createMockPrisma() {
     appConfig: makeRepo('appConfig', ['key']),
     inquiry: makeRepo('inquiry'),
     orderPinHistory: makeRepo('orderPinHistory'),
+    referral: makeRepo('referral'),
+    pointTx: makeRepo('pointTx'),
     async $transaction(fn: (tx: any) => Promise<any>) {
       return fn(client)
     },

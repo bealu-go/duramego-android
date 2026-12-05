@@ -1,7 +1,5 @@
 // Keeps the app shell available even with a weak connection. Orders and data always go to the live server.
-// Self-updating: the cache name never changes and pages are always fetched fresh when online,
-// so you do NOT need to raise a version number when you upload new files.
-const CACHE = 'go-shell-v2';
+const CACHE = 'go-shell-v3';
 const SHELL = [
   './',
   './index.html',
@@ -102,8 +100,6 @@ self.addEventListener('periodicsync', (e) => {
   }
 });
 
-// Notifications: one clean notification that is replaced by the newest status (no stack of old ones),
-// with a plain white badge for the phone's status bar.
 self.addEventListener('push', (e) => {
   let d = {};
   try {
@@ -112,18 +108,39 @@ self.addEventListener('push', (e) => {
     try { d = { body: e.data ? e.data.text() : '' }; } catch (e2) {}
   }
   const title = d.title || 'GO DELIVERY';
-  e.waitUntil(self.registration.showNotification(title, {
+  const isOffer = d.kind === 'driver.offer';
+  const tag = d.tag || (d.orderId ? `go-order-${d.orderId}` : 'go-order');
+  const opts = {
     body: d.body || '',
     icon: './icon-192.png',
     badge: './badge-96.png',
-    tag: 'go-order',
+    tag,
     renotify: true,
-    vibrate: [200, 100, 200],
+    requireInteraction: isOffer,
+    vibrate: isOffer ? [280, 110, 280, 110, 320] : [200, 100, 200],
     timestamp: Date.now(),
-    data: { url: './' }
-  }));
+    data: { url: d.url || './', orderId: d.orderId || null, kind: d.kind || 'order' }
+  };
+  if (isOffer) {
+    opts.actions = [
+      { action: 'open', title: 'Open Request' }
+    ];
+  }
+  e.waitUntil(self.registration.showNotification(title, opts));
 });
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { for (const c of cs) { if ('focus' in c) return c.focus() } return self.clients.openWindow('./') }));
+  const targetUrl = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+      for (const c of cs) {
+        if ('focus' in c) {
+          c.postMessage({ type: 'go-notif-click', data: e.notification.data || {} });
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    })
+  );
 });

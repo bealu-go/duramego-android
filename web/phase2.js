@@ -9,7 +9,7 @@ Object.assign(TXT,{
 const _p2load=load;
 load=async function(){
  const r=await _p2load.apply(this,arguments);
- if(S.user&&S.user.role=='ADMIN'){try{S.money=await api('/admin/money');if((S.atab||'')=='money')draw()}catch(e){}}
+ if(S.user&&S.user.role=='ADMIN'){try{const qs=typeof gdRangeQs=='function'?gdRangeQs('admMoney'):'';S.money=await api('/admin/money'+qs);if((S.atab||'')=='money')draw()}catch(e){}}
  return r;
 };
 
@@ -22,7 +22,8 @@ function moneyPanel(){
  const sh=m.shops.map(x=>`<tr><td data-l="Restaurant"><b>${esc(x.name)}</b><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}<td data-l="Should get">${etb(x.owed)}<td data-l="Paid">${etb(x.paidOut)}<td data-l="Still owed"><b>${etb(x.stillOwed)}</b><td class="act"><button ${x.stillOwed>0?'':'disabled'} onclick="payRec('SHOP_PAYOUT',${x.id})">Record payment</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const kinds={HANDIN:'Hand-in',SHOP_PAYOUT:'Paid restaurant'};
  const rc=m.recent.map(p=>`<tr><td data-l="When">${new Date(p.at).toLocaleString()}<td data-l="Type">${kinds[p.kind]||esc(p.kind)}<td data-l="Who">${esc(p.who)}<td data-l="Amount"><b>${etb(p.amount)}</b><td data-l="Note">${esc(p.note||'')}</tr>`).join('')||'<tr><td colspan="5">Nothing recorded yet.</td></tr>';
- return `<h2 style="margin:6px 0 8px">Money</h2><div class="adm-stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers))}${k('You still owe restaurants',etb(t.owedToShops))}</div>
+ const rngBar=typeof gdRangeBarHtml=='function'?gdRangeBarHtml('admMoney'):'';
+ return `<h2 style="margin:6px 0 8px">Money</h2>${rngBar}<div class="adm-stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers))}${k('You still owe restaurants',etb(t.owedToShops))}</div>
 <p class="mut" style="margin:0 0 10px">Only delivered orders count. Tips belong to the drivers and are never counted as yours.</p>
 <h3 style="margin:14px 0 8px">Drivers: cash to hand in</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Cash collected<th>Driver keeps<th>Must hand in<th>Handed in<th>Still to hand in<th></tr>${dr}</table></div>
 <h3 style="margin:14px 0 8px">Restaurants: money you owe</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission<th>Should get<th>Paid<th>Still owed<th></tr>${sh}</table></div>
@@ -79,13 +80,25 @@ statsPanel=function(){return _st2().replace('Paid to drivers','Driver earnings')
 
 if(S.user&&S.user.role=='ADMIN'&&!S.money)api('/admin/money').then(m=>{S.money=m;if((S.atab||'')=='money')draw()}).catch(()=>{});
 
-/* ---- driver app: cash to hand in, and what the driver keeps from each order ---- */
+/* ---- driver app: cash to hand in, hand-in records, 6-month filter & what the driver keeps ---- */
 const _eV2=earnView;
 earnView=function(){
- const h=_eV2().replace('You earn the delivery fee plus the tip on every delivered order.','You earn your part of the delivery fee plus the tip on every delivered order. Tips are always yours.'),e=S.dearn;
- if(!e||!e.cash)return h;
- const c=e.cash;
- return `<div class="adm-glass-hero"><span class="mut">Cash to hand in to the owner</span><div class="adm-hero-val">${etb(c.toHandIn)}</div><div class="adm-delta" style="margin-top:4px">Collected for the owner: ${etb(c.mustHandIn)} \u00b7 Already handed in: ${etb(c.handedIn)}</div></div>`+h+(e.tips?`<p class="mut">Tips so far: ${etb(e.tips)}</p>`:'');
+ const e=S.dearn;
+ if(!e||!e.cash)return _eV2();
+ const c=e.cash,f=e.filtered||e.all,recs=e.records||[],trips=e.recent||[];
+ const rngBar=typeof gdRangeBarHtml=='function'?gdRangeBarHtml('drvEarn'):'';
+ return `<div class="adm-glass-hero"><div class="mut">${L('Still to hand in to owner')}</div><div class="adm-hero-val">${br(c.toHandIn)}</div><div class="adm-delta" style="margin-top:4px">${L('Must hand in')}: ${br(c.mustHandIn)} \u00b7 ${L('Handed in')}: ${br(c.handedIn)}</div></div>`
+ +`<div class="adm-stat-grid">
+  <div class="adm-stat"><div class="adm-stat-k">${L('Cash collected')}</div><div class="adm-stat-v">${br(c.collected)}</div><div class="adm-stat-s">${e.all.count} ${L('deliveries')}</div></div>
+  <div class="adm-stat"><div class="adm-stat-k">${L('You keep')}</div><div class="adm-stat-v">${br(c.driverKeeps)}</div><div class="adm-stat-s">${L('Tips')}: ${br(e.tips||0)}</div></div>
+  <div class="adm-stat"><div class="adm-stat-k">${L('Today')}</div><div class="adm-stat-v">${br(e.today.amount)}</div><div class="adm-stat-s">${e.today.count} ${L('deliveries')}</div></div>
+  <div class="adm-stat"><div class="adm-stat-k">${L('Selected period')}</div><div class="adm-stat-v">${br(f.amount)}</div><div class="adm-stat-s">${f.count} ${L('deliveries')}</div></div>
+ </div>`
+ +rngBar
+ +`<div class="sec"><h3>${L('Hand-in payment records')}</h3><span class="mut">${recs.length}</span></div>`
+ +(recs.length?recs.map(r=>`<div class="card row"><div><b>${new Date(r.at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</b><div class="mut">${esc(r.note||L('Cash handed in'))}</div></div><b class="mono">${br(r.amount)}</b></div>`).join(''):`<div class="card mut">${L('No hand-ins recorded in this period yet.')}</div>`)
+ +`<div class="sec"><h3>${L('Completed deliveries')}</h3><span class="mut">${trips.length}</span></div>`
+ +(trips.length?trips.map(r=>`<div class="card row"><div><b class="mono">#${r.id}</b> \u00b7 ${esc(r.shop)}<div class="mut">${r.at?new Date(r.at).toLocaleDateString():''}${r.collected!=null?' \u00b7 '+L('Collected')+' '+br(r.collected):''}${r.handIn!=null?' \u00b7 '+L('Hand in')+' '+br(r.handIn):''}</div></div><b class="mono" style="color:var(--ok)">+${br(r.amount)}</b></div>`).join(''):`<div class="card mut">${L('No deliveries in this period yet.')}</div>`);
 };
 const _dov2=driverOrdersView;
 driverOrdersView=function(){

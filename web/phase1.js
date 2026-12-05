@@ -44,7 +44,7 @@ Object.assign(AM,{
 let esT=0,esTry=0,drvLocAt=0;
 live=function(){
  if(es){try{es.close()}catch{}es=null}clearTimeout(esT);
- const types=['order.created','order.status','order.refunded','order.assigned','order.cancelled','driver.offer','driver.offer.closed','merchant.registered','menu.pending','inquiry.created','inquiry.updated'];
+ const types=['order.created','order.status','order.refunded','order.assigned','order.pin','order.cancelled','driver.offer','driver.offer.closed','merchant.registered','menu.pending','inquiry.created','inquiry.updated'];
  const connect=async()=>{
   if(!S.tok)return;
   try{
@@ -53,6 +53,7 @@ live=function(){
    const e=new EventSource(API+'/events?ticket='+encodeURIComponent(t.ticket));es=e;
    types.forEach(k=>e.addEventListener(k,ev=>{
     if((k=='order.assigned'||k=='driver.offer'||k=='order.cancelled'||(k=='order.created'&&S.user&&S.user.role=='MERCHANT')||(k=='inquiry.created'&&S.user&&S.user.role=='ADMIN'))&&navigator.vibrate)navigator.vibrate([300,150,300]);
+    if(k=='driver.offer'&&typeof gdPlayOfferChime=='function')gdPlayOfferChime();
     if(['order.created','order.status','order.assigned','driver.offer','order.cancelled','inquiry.created'].includes(k)){
      try{
       const d=ev&&ev.data?JSON.parse(ev.data):{};
@@ -117,14 +118,25 @@ async function dDeliver(id){
 const _dov=driverOrdersView;
 driverOrdersView=function(){return _dov().replace(/dStatus\((\d+),'DELIVERED'\)/g,'dDeliver($1)').replace(/>Delivered<\/button>/g,'>Delivered \u00b7 enter PIN</button>')};
 
-/* ---- customer: SMS verification notice & live map tracking (never displays PIN) ---- */
+/* ---- customer: channel-specific PIN notice & live map tracking (never displays any countdown timer) ---- */
 const _tc=trackCard;
 trackCard=function(o){
  let h=_tc(o),extra='';
  const on=o.status=='ASSIGNED'||o.status=='ON_THE_WAY';
  if(on){
-  const smsSent=o.pinSmsStatus=='SMS_SENT'||o.pinSmsStatus=='CUSTOMER_CONFIRMED';
-  extra+=`<div class="card" style="margin:10px 0 0;background:var(--tint-bg,rgba(37,137,255,.12))"><div style="font-weight:700">${L('Delivery PIN via SMS')}</div><div class="mut" style="margin-top:4px">${smsSent?L('Verification PIN SMS sent — check your phone messages.'):L('Your 4-digit verification PIN is sent via SMS once a rider is assigned. Share it with your rider only after receiving your order.')}</div></div>`;
+  const ch=o.orderChannel||(String(o.deliveryNote||'').startsWith('[Telegram Bot]')?'TELEGRAM':String(o.deliveryNote||'').startsWith('[Phone Call]')?'PHONE':'APP');
+  if(ch==='APP'){
+   if(o.myDeliveryPin){
+    extra+=`<div class="card gd-pin-card"><div style="font-weight:700">${L('Your Delivery PIN')}</div><div class="gd-pin-row"><span class="gd-pin-code" id="pin_${o.id}">${esc(o.myDeliveryPin)}</span><button type="button" class="alt" onclick="copySmsText('${esc(o.myDeliveryPin)}','Delivery PIN copied')">${L('Copy PIN')}</button></div><div class="mut" style="margin-top:4px">${L('Share this 4-digit PIN with your rider only after receiving your order.')}</div></div>`;
+   }else{
+    extra+=`<div class="card" style="margin:10px 0 0;background:var(--tint-bg,rgba(37,137,255,.12))"><div style="font-weight:700">${L('Your Delivery PIN')}</div><div class="mut" style="margin-top:4px">${L('Your 4-digit delivery PIN will appear right here as soon as a rider is assigned.')}</div></div>`;
+   }
+  }else if(ch==='TELEGRAM'){
+   extra+=`<div class="card" style="margin:10px 0 0;background:var(--tint-bg,rgba(37,137,255,.12))"><div style="font-weight:700">${L('Delivery PIN via Telegram')}</div><div class="mut" style="margin-top:4px">${L('Your 4-digit PIN was sent directly to your Telegram Bot chat. Share it with your rider only after receiving your order.')}</div></div>`;
+  }else{
+   const smsSent=o.pinSmsStatus=='SMS_SENT'||o.pinSmsStatus=='CUSTOMER_CONFIRMED';
+   extra+=`<div class="card" style="margin:10px 0 0;background:var(--tint-bg,rgba(37,137,255,.12))"><div style="font-weight:700">${L('Delivery PIN via SMS')}</div><div class="mut" style="margin-top:4px">${smsSent?L('Verification PIN SMS sent — check your phone messages.'):L('Your 4-digit verification PIN is sent via SMS once a rider is assigned. Share it with your rider only after receiving your order.')}</div></div>`;
+  }
  }
  if(OPEN.includes(o.status)){
   extra+=`<p style="margin:10px 0 0"><button class="ibtn" onclick="openTrack(${o.id})">${ico(on?'bike':'pin',16)} ${L(on&&o.driver?'Track rider':'Track on map')}</button></p>`;
@@ -397,11 +409,40 @@ async function resendAdmPinSms(id){
  }catch(e){fail(e)}
 }
 
-/* ---- admin: cancel with a reason, clearer dispatch result, PIN workflow hooks, backup download ---- */
+/* ---- admin: estimated prep minutes prompt on PREPARING, cancel reason, dispatch summary ---- */
+function askPrepMinutesDlg(id){
+ return new Promise(res=>{
+  const old=document.getElementById('dlg3');if(old)old.remove();
+  const d=document.createElement('div');d.id='dlg3';d.className='dlg';
+  const chips=[10,15,20,30,45].map(m=>`<button type="button" class="pill2" onclick="document.getElementById('pm_in').value='${m}'">${m} min</button>`).join('');
+  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true">
+   <h3>Estimated Prep Time · #${esc(id)}</h3>
+   <p class="mut" style="margin:6px 0 0">Ask the restaurant how many minutes the food needs, then start the 4-minute driver dispatch race.</p>
+   <div class="gd-prep-chips">${chips}</div>
+   <label style="margin-top:12px">Estimated minutes (1–180)<input id="pm_in" type="number" inputmode="numeric" min="1" max="180" step="1" value="15" style="width:100%;margin-top:4px"></label>
+   <p class="err" id="pm_err" role="alert" style="margin:6px 0 0"></p>
+   <div class="btns"><button type="button" class="alt" id="pm_no">Cancel</button><button type="button" id="pm_ok">Save &amp; Notify Riders</button></div>
+  </div>`;
+  const end=v=>{document.removeEventListener('keydown',kd);d.remove();res(v)};
+  const submit=()=>{
+   const n=parseInt(String(document.getElementById('pm_in')?.value||'').trim(),10);
+   if(!Number.isInteger(n)||n<1||n>180){const er=document.getElementById('pm_err');if(er)er.textContent='Enter whole minutes between 1 and 180.';return}
+   end(n);
+  };
+  const kd=e=>{if(e.key=='Escape')end(null);if(e.key=='Enter')submit()};
+  d.addEventListener('click',e=>{if(e.target===d)end(null)});
+  document.addEventListener('keydown',kd);
+  document.body.append(d);
+  document.getElementById('pm_no').onclick=()=>end(null);
+  document.getElementById('pm_ok').onclick=submit;
+  setTimeout(()=>{const i=document.getElementById('pm_in');if(i){i.focus();i.select()}},50);
+ });
+}
 async function setSt2(id,s){
- let reason;
+ let reason,prepMinutes;
  if(s=='CANCELLED'){reason=await askInput('Cancel order #'+id+'?','Tell the customer why (optional).','Reason','Cancel order','Back',{danger:1,max:120});if(reason===null){await load();return}}
- act(()=>api(`/admin/orders/${id}/status`,{m:'PATCH',b:Object.assign({status:s},reason?{reason}:{})}));
+ if(s=='PREPARING'){prepMinutes=await askPrepMinutesDlg(id);if(prepMinutes===null){await load();return}}
+ act(()=>api(`/admin/orders/${id}/status`,{m:'PATCH',b:Object.assign({status:s},reason?{reason}:{},prepMinutes?{prepMinutes}:{})}));
 }
 const autoD2=()=>act(async()=>{const r=await api('/admin/dispatch/auto',{m:'POST'});const g=(r.skipped||[]).filter(x=>x.reason=='GPS_OUT_OF_DATE').length,off=(r.offered||[]).length,asg=(r.assigned||[]).length,sk=(r.skipped||[]).filter(x=>x.reason!='WAITING_DRIVER_RESPONSE').length;
  const parts=[];if(off)parts.push(`${off} rider${off==1?'':'s'} asked`);if(asg)parts.push(`${asg} assigned`);if(sk)parts.push(`${sk} waiting`);

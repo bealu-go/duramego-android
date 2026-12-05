@@ -14,7 +14,7 @@ import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
 import { fallbackToMockDatabase, initDatabase, isDbConnectivityError, isMockDatabase } from './mock-db'
-import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, gpsFresh, haversineKm, isInEthiopia, makePin, MAX_PIN_ATTEMPTS, MIN_STARTING_FEE, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, splitOrder, OPEN_STATUSES } from './rules'
+import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DEFAULT_PAYMENT_CONFIG, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, getOrderChannel, gpsFresh, haversineKm, isInEthiopia, isPrepaidOrder, makePin, makeReferralCode, MAX_PIN_ATTEMPTS, MIN_STARTING_FEE, ORDER_LOYALTY_POINTS, parseMenuOptions, PaymentConfig, PaymentMethodCode, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, rankDrivers, REFEREE_BATCH_POINTS, REFERRAL_BATCH_SIZE, REFERRER_BATCH_POINTS, sanitizeImageDataUrl, splitOrder, surgeOf, OPEN_STATUSES } from './rules'
 import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
@@ -43,7 +43,13 @@ app.use((req, res, next) => {
   const allowed = !origin || sameOrigin || allowedOrigins.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
   return cors({ origin: allowed ? (origin || false) : false, credentials: true })(req, res, next)
 })
-app.use(express.json({ limit: '100kb' }))
+const jsonSmall = express.json({ limit: '100kb' })
+const jsonOrder = express.json({ limit: '600kb' })
+app.use((req, res, next) => (
+  req.method === 'POST' && (req.path === '/orders' || req.path === '/errands')
+    ? jsonOrder(req, res, next)
+    : jsonSmall(req, res, next)
+))
 const log = (level: string, msg: string, extra: object = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...extra }))
 const isHttpsReq = (req: Request) => req.secure || req.headers['x-forwarded-proto'] === 'https'
 const CSP_HEADER = [
@@ -171,7 +177,7 @@ const userRateKey = (req: Request) => {
   const a = authOf(req)
   return a ? `u:${a.id}` : (req.ip || 'anon')
 }
-let feesCache: { value: { feeBase: number; feeBaseKm: number; feePerKm: number; platformCut: number; autoAccept: number; askDriverFirst: number }; exp: number } | null = null
+let feesCache: { value: { feeBase: number; feeBaseKm: number; feePerKm: number; platformCut: number; autoAccept: number; askDriverFirst: number; surgeActive: number; surgeFee: number }; exp: number } | null = null
 const invalidateFeesCache = () => { feesCache = null }
 const getFees = async () => {
   const now = Date.now()
@@ -185,9 +191,182 @@ const getFees = async () => {
     platformCut: m.platformCut ?? 0,
     autoAccept: m.autoAccept ?? 1,
     askDriverFirst: m.askDriverFirst ?? 1,
+    surgeActive: m.surgeActive ? 1 : 0,
+    surgeFee: Math.max(0, m.surgeFee ?? 15),
   }
   feesCache = { value, exp: now + 30_000 }
   return value
+}
+
+const PAYMENT_CONFIG_KEY = 'payment_config'
+let paymentConfigCache: { value: PaymentConfig; exp: number } | null = null
+const invalidatePaymentConfigCache = () => { paymentConfigCache = null }
+function mergePaymentConfig(raw?: any): PaymentConfig {
+  const src = raw && typeof raw === 'object' ? raw : {}
+  const srcMethods = src.methods && typeof src.methods === 'object' ? src.methods : {}
+  const mergeOne = (k: 'TELEBIRR' | 'CBE' | 'CBE_BIRR') => {
+    const def = DEFAULT_PAYMENT_CONFIG.methods[k]
+    const cur = srcMethods[k] && typeof srcMethods[k] === 'object' ? srcMethods[k] : {}
+    return {
+      enabled: typeof cur.enabled === 'boolean' ? cur.enabled : def.enabled,
+      label: typeof cur.label === 'string' && cur.label.trim() ? cur.label.trim().slice(0, 60) : def.label,
+      accountName: typeof cur.accountName === 'string' && cur.accountName.trim() ? cur.accountName.trim().slice(0, 80) : def.accountName,
+      accountNumber: typeof cur.accountNumber === 'string' && cur.accountNumber.trim() ? cur.accountNumber.trim().slice(0, 40) : def.accountNumber,
+      note: typeof cur.note === 'string' ? cur.note.trim().slice(0, 140) : def.note,
+    }
+  }
+  return {
+    prepaidEnabled: typeof src.prepaidEnabled === 'boolean' ? src.prepaidEnabled : DEFAULT_PAYMENT_CONFIG.prepaidEnabled,
+    methods: {
+      TELEBIRR: mergeOne('TELEBIRR'),
+      CBE: mergeOne('CBE'),
+      CBE_BIRR: mergeOne('CBE_BIRR'),
+    },
+  }
+}
+async function getPaymentConfig(): Promise<PaymentConfig> {
+  const now = Date.now()
+  if (paymentConfigCache && paymentConfigCache.exp > now) return paymentConfigCache.value
+  let parsed: any = null
+  try {
+    const row = await db.appConfig.findUnique({ where: { key: PAYMENT_CONFIG_KEY } })
+    if (row?.value) parsed = JSON.parse(row.value)
+  } catch { /* fallback to default */ }
+  const cfg = mergePaymentConfig(parsed)
+  paymentConfigCache = { value: cfg, exp: now + 30_000 }
+  return cfg
+}
+
+const isMerchantPaused = (m: { pausedUntil?: Date | string | null }) =>
+  !!m.pausedUntil && new Date(m.pausedUntil).getTime() > Date.now()
+
+async function ensureErrandMerchant() {
+  const existing = await db.merchant.findFirst({ where: { vertical: 'Errand' }, include: { zone: true, city: true } })
+  if (existing) return existing
+  const city = await db.city.findFirst({ where: { live: true }, orderBy: { id: 'asc' } })
+    ?? await db.city.findFirst({ orderBy: { id: 'asc' } })
+  if (!city) throw httpErr(500, 'CITY_MISSING')
+  const zone = await db.zone.findFirst({ where: { cityId: city.id }, orderBy: { id: 'asc' } })
+  if (!zone) throw httpErr(500, 'ZONE_MISSING')
+  return db.merchant.create({
+    data: {
+      cityId: city.id,
+      zoneId: zone.id,
+      name: 'GO Errand · Send Anything',
+      vertical: 'Errand',
+      lat: city.lat,
+      lon: city.lon,
+      commissionPct: 0,
+      active: false,
+      approved: false,
+      address: 'Point-to-Point Courier, Durame',
+    },
+    include: { zone: true, city: true },
+  })
+}
+
+async function ensureUserReferralCode(userId: number, name: string): Promise<string> {
+  const u = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, referralCode: true } })
+  if (u?.referralCode) return u.referralCode
+  const base = makeReferralCode(name || u?.name || 'GO', userId)
+  for (let i = 0; i < 4; i++) {
+    const candidate = i === 0 ? base : `${base}${crypto.randomInt(10, 99)}`
+    try {
+      const updated = await db.user.update({ where: { id: userId }, data: { referralCode: candidate }, select: { referralCode: true } })
+      if (updated.referralCode) return updated.referralCode
+    } catch { /* retry on rare collision */ }
+  }
+  return base
+}
+
+async function linkReferralCodeToUser(refereeId: number, rawCode: string) {
+  const clean = String(rawCode || '').trim().toUpperCase()
+  if (!clean) return { ok: false as const, error: 'INVALID_REFERRAL_CODE' }
+  const referee = await db.user.findUnique({ where: { id: refereeId }, select: { id: true, referredById: true } })
+  if (!referee) return { ok: false as const, error: 'NOT_FOUND' }
+  if (referee.referredById) return { ok: false as const, error: 'REFERRAL_ALREADY_APPLIED' }
+  const allUsers = await db.user.findMany({ where: { referralCode: { not: null } }, select: { id: true, referralCode: true } })
+  const referrer = allUsers.find((u) => String(u.referralCode || '').toUpperCase() === clean)
+  if (!referrer || referrer.id === refereeId) return { ok: false as const, error: 'INVALID_REFERRAL_CODE' }
+  const deliveredBefore = await db.order.count({ where: { userId: refereeId, status: 'DELIVERED' } })
+  if (deliveredBefore > 0) return { ok: false as const, error: 'REFERRAL_BEFORE_FIRST_ORDER_ONLY' }
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: refereeId }, data: { referredById: referrer.id } })
+    const existingRef = await tx.referral.findUnique({ where: { refereeId } })
+    if (!existingRef) {
+      await tx.referral.create({ data: { referrerId: referrer.id, refereeId, status: 'SIGNED_UP' } })
+    }
+  })
+  return { ok: true as const, referrerId: referrer.id }
+}
+
+async function refundOrderPointsIfNeeded(tx: any, order: { id: number; userId: number; pointsUsed?: number | null }, kindNote: string) {
+  const used = Math.max(0, Math.round(order.pointsUsed ?? 0))
+  if (!used) return 0
+  const alreadyRefunded = await tx.pointTx.findFirst({ where: { orderId: order.id, kind: 'ORDER_REFUNDED' } })
+  if (alreadyRefunded) return 0
+  await tx.user.update({ where: { id: order.userId }, data: { points: { increment: used } } })
+  await tx.pointTx.create({
+    data: { userId: order.userId, delta: used, kind: 'ORDER_REFUNDED', orderId: order.id, note: kindNote },
+  })
+  return used
+}
+
+async function handleOrderDeliveredRewards(orderId: number, customerId: number) {
+  const notices: Array<{ userId: number; en: string; am: string; orderId?: number }> = []
+  await db.$transaction(async (tx) => {
+    const ord = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, refunded: true } })
+    if (!ord || ord.refunded) return
+    const existingEarn = await tx.pointTx.findFirst({ where: { orderId, kind: 'ORDER_EARNED' } })
+    if (!existingEarn) {
+      await tx.user.update({ where: { id: customerId }, data: { points: { increment: ORDER_LOYALTY_POINTS } } })
+      await tx.pointTx.create({
+        data: { userId: customerId, delta: ORDER_LOYALTY_POINTS, kind: 'ORDER_EARNED', orderId, note: `Earned ${ORDER_LOYALTY_POINTS} GO Points for delivered order #${orderId}` },
+      })
+    }
+    const myRef = await tx.referral.findUnique({ where: { refereeId: customerId } })
+    if (myRef && myRef.status === 'SIGNED_UP') {
+      await tx.referral.update({ where: { id: myRef.id }, data: { status: 'QUALIFIED', qualifiedAt: new Date() } })
+    }
+    const checkReferrerId = myRef?.referrerId
+    if (!checkReferrerId) return
+    const qualified = await tx.referral.findMany({
+      where: { referrerId: checkReferrerId, status: 'QUALIFIED' },
+      orderBy: [{ qualifiedAt: 'asc' }, { id: 'asc' }],
+    })
+    if (qualified.length < REFERRAL_BATCH_SIZE) return
+    const rewardedCount = await tx.referral.count({ where: { referrerId: checkReferrerId, status: 'REWARDED' } })
+    let nextBatchNo = Math.floor(rewardedCount / REFERRAL_BATCH_SIZE) + 1
+    for (let i = 0; i + REFERRAL_BATCH_SIZE <= qualified.length; i += REFERRAL_BATCH_SIZE) {
+      const group = qualified.slice(i, i + REFERRAL_BATCH_SIZE)
+      const now = new Date()
+      for (const g of group) {
+        await tx.referral.update({ where: { id: g.id }, data: { status: 'REWARDED', batchNo: nextBatchNo, rewardedAt: now } })
+        await tx.user.update({ where: { id: g.refereeId }, data: { points: { increment: REFEREE_BATCH_POINTS } } })
+        await tx.pointTx.create({
+          data: { userId: g.refereeId, delta: REFEREE_BATCH_POINTS, kind: 'REFERRAL_FRIEND_BONUS', orderId, note: `Group of ${REFERRAL_BATCH_SIZE} referral milestone completed (+${REFEREE_BATCH_POINTS} GO Points)` },
+        })
+        notices.push({
+          userId: g.refereeId,
+          en: `Referral group completed! You received +${REFEREE_BATCH_POINTS} GO Points 🎁`,
+          am: `የ5 ጓደኞች ግብዣ ተጠናቋል! +${REFEREE_BATCH_POINTS} GO ነጥቦች አግኝተዋል 🎁`,
+        })
+      }
+      await tx.user.update({ where: { id: checkReferrerId }, data: { points: { increment: REFERRER_BATCH_POINTS } } })
+      await tx.pointTx.create({
+        data: { userId: checkReferrerId, delta: REFERRER_BATCH_POINTS, kind: 'REFERRAL_HOST_BONUS', orderId, note: `Invited ${REFERRAL_BATCH_SIZE} friends who ordered (+${REFERRER_BATCH_POINTS} GO Points)` },
+      })
+      notices.push({
+        userId: checkReferrerId,
+        en: `${REFERRAL_BATCH_SIZE} invited friends ordered! You earned +${REFERRER_BATCH_POINTS} GO Points 🎉`,
+        am: `የጋበዟቸው ${REFERRAL_BATCH_SIZE} ጓደኞች ስላዘዙ +${REFERRER_BATCH_POINTS} GO ነጥቦች አግኝተዋል 🎉`,
+      })
+      nextBatchNo++
+    }
+  })
+  for (const n of notices) {
+    pushUser(n.userId, { en: n.en, am: n.am }, n.orderId, { kind: 'referral' }).catch(() => {})
+  }
 }
 let cityZonesCache: { cities: Awaited<ReturnType<typeof db.city.findMany>>; zones: Awaited<ReturnType<typeof db.zone.findMany>>; exp: number } | null = null
 const invalidateCityZonesCache = () => { cityZonesCache = null }
@@ -220,6 +399,26 @@ const etaOf = (km: number) => { const a = Math.round(12 + km * 4); return { etaM
 const todayStartEAT = () => { const off = 3 * 3600 * 1000; return Math.floor((Date.now() + off) / 86400000) * 86400000 - off }
 const eatDateStr = (ts = Date.now()) => new Date(ts + 3 * 3600 * 1000).toISOString().slice(0, 10)
 
+const MAX_HISTORY_DAYS = 185
+function parseRangeQuery(q: any, defaultDays = 180) {
+  const eatOffset = 3 * 3600 * 1000
+  const todayStr = eatDateStr()
+  const rawFrom = typeof q?.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q.from.trim()) ? q.from.trim() : null
+  const rawTo = typeof q?.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(q.to.trim()) ? q.to.trim() : null
+  const reqDays = Number(q?.days)
+  const days = Number.isFinite(reqDays) && reqDays >= 1 ? Math.min(MAX_HISTORY_DAYS, Math.round(reqDays)) : Math.min(MAX_HISTORY_DAYS, defaultDays)
+  const minFromStr = eatDateStr(Date.now() - (MAX_HISTORY_DAYS - 1) * 86400000)
+  let fromStr = rawFrom || eatDateStr(Date.now() - (days - 1) * 86400000)
+  if (fromStr < minFromStr) fromStr = minFromStr
+  let toStr = rawTo || todayStr
+  if (toStr > todayStr) toStr = todayStr
+  if (toStr < fromStr) toStr = fromStr
+  const fromMs = new Date(`${fromStr}T00:00:00.000Z`).getTime() - eatOffset
+  const toMs = new Date(`${toStr}T23:59:59.999Z`).getTime() - eatOffset
+  const spanDays = Math.max(1, Math.min(MAX_HISTORY_DAYS, Math.round((toMs - fromMs) / 86400000) + 1))
+  return { fromMs, toMs, fromStr, toStr, days: rawFrom || rawTo ? spanDays : days, isExplicit: !!(rawFrom || rawTo || q?.days) }
+}
+
 const VISITOR_KEY = 'visitor_stats'
 const VISITOR_COOKIE = 'gd_vid'
 type VisitorDay = { date: string; visits: number; unique: number }
@@ -239,7 +438,7 @@ async function ensureVisitorState(): Promise<VisitorState> {
         totalUnique: Number(p.totalUnique) || 0,
         webVisits: Number(p.webVisits) || 0,
         appVisits: Number(p.appVisits) || 0,
-        daily: Array.isArray(p.daily) ? p.daily.slice(-30) : [],
+        daily: Array.isArray(p.daily) ? p.daily.slice(-MAX_HISTORY_DAYS) : [],
       }
       return visitorState
     }
@@ -248,10 +447,14 @@ async function ensureVisitorState(): Promise<VisitorState> {
   return visitorState
 }
 
-async function getVisitorSummary() {
+async function getVisitorSummary(days = 14, fromStr?: string, toStr?: string) {
   const st = await ensureVisitorState()
   const today = eatDateStr()
   const td = st.daily.find((d) => d.date === today)
+  const capDays = Math.min(MAX_HISTORY_DAYS, Math.max(1, Math.round(days || 14)))
+  const daily = (fromStr && toStr)
+    ? st.daily.filter((d) => d.date >= fromStr && d.date <= toStr)
+    : st.daily.slice(-capDays)
   return {
     todayUnique: td?.unique ?? 0,
     todayVisits: td?.visits ?? 0,
@@ -259,7 +462,9 @@ async function getVisitorSummary() {
     totalVisits: st.totalVisits,
     webVisits: st.webVisits,
     appVisits: st.appVisits,
-    daily: st.daily.slice(-14),
+    rangeUnique: daily.reduce((s, d) => s + (d.unique || 0), 0),
+    rangeVisits: daily.reduce((s, d) => s + (d.visits || 0), 0),
+    daily,
   }
 }
 
@@ -363,7 +568,7 @@ app.post('/visit', rateLimit({ windowMs: 60 * 1000, max: 30 }), wrap(async (req,
     if (!day) {
       day = { date: today, visits: 0, unique: 0 }
       st.daily.push(day)
-      if (st.daily.length > 30) st.daily = st.daily.slice(-30)
+      if (st.daily.length > MAX_HISTORY_DAYS) st.daily = st.daily.slice(-MAX_HISTORY_DAYS)
     }
     day.visits++
     if (isNewToday) day.unique++
@@ -428,13 +633,17 @@ const envVapidPriv = cleanVapid(process.env.VAPID_PRIVATE_KEY)
 const runtimeVapid = (!envVapidPub || !envVapidPriv) ? webpush.generateVAPIDKeys() : null
 const VAPID_PUB = envVapidPub || runtimeVapid!.publicKey
 const VAPID_PRIV = envVapidPriv || runtimeVapid!.privateKey
+const rawVapidSub = cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:adikafx1@gmail.com'
+const VAPID_SUBJECT = /^(mailto:|https?:\/\/)/i.test(rawVapidSub) ? rawVapidSub : (rawVapidSub.includes('@') ? `mailto:${rawVapidSub}` : 'mailto:adikafx1@gmail.com')
 let PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
+let lastPushError: string | null = null
 if (PUSH_ON) {
   try {
-    webpush.setVapidDetails(cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:godelivery251@gmail.com', VAPID_PUB, VAPID_PRIV)
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUB, VAPID_PRIV)
   } catch (e: any) {
     PUSH_ON = false
-    log('warn', 'vapid_invalid', { err: String(e?.message || e) })
+    lastPushError = String(e?.message || e)
+    log('warn', 'vapid_invalid', { err: lastPushError })
   }
 }
 const BOT_TOKEN = cleanToken(process.env.TELEGRAM_BOT_TOKEN)
@@ -452,7 +661,7 @@ const pushUser = async (
   userId: number,
   msg: { en: string; am: string },
   orderId?: number,
-  opts?: { sendTelegram?: boolean | 'ifBotOrder'; deliveryNote?: string | null }
+  opts?: { sendTelegram?: boolean | 'ifBotOrder'; deliveryNote?: string | null; kind?: string; offerId?: number; url?: string; tag?: string }
 ) => {
   db.notice.create({ data: { userId, en: msg.en, am: msg.am, orderId: orderId ?? null } }).catch(() => {}) // the in-app notification centre
   if (TG_ON && opts?.sendTelegram) {
@@ -479,26 +688,41 @@ const pushUser = async (
       } catch { /* never fail caller on Telegram push error */ }
     })()
   }
-  if (!PUSH_ON) return { sent: 0, failed: 0 }
+  if (!PUSH_ON) return { sent: 0, failed: 0, lastError: lastPushError || 'VAPID_NOT_CONFIGURED' }
   const subs = await db.pushSub.findMany({ where: { userId } })
   let sent = 0
   let failed = 0
+  let lastError: string | null = null
+  const payload = {
+    title: 'GO DELIVERY',
+    body: '',
+    orderId: orderId ?? null,
+    offerId: opts?.offerId ?? null,
+    kind: opts?.kind ?? 'order',
+    url: opts?.url ?? './',
+    tag: opts?.tag ?? (orderId ? `go-order-${orderId}` : 'go-order'),
+  }
   await Promise.all(subs.map(async (s) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: 'GO DELIVERY', body: s.lang === 'am' ? msg.am : msg.en }))
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify({ ...payload, body: s.lang === 'am' ? msg.am : msg.en })
+      )
       sent++
     } catch (e: any) {
       failed++
       const sc = Number(e?.statusCode || 0)
+      lastError = `${sc ? `HTTP ${sc}: ` : ''}${String(e?.message || e)}`
+      lastPushError = lastError
       log('warn', 'webpush_failed', { userId, statusCode: sc, err: String(e?.message || e) })
       if ([400, 401, 403, 404, 410].includes(sc)) await db.pushSub.delete({ where: { id: s.id } }).catch(() => {})
     }
   }))
-  return { sent, failed }
+  return { sent, failed, lastError }
 }
 const notifyOrder = (type: string, order: { id: number; userId: number; deliveryNote?: string | null }, extra: object) => {
   const e = extra as { status?: string; reason?: string; by?: string }
-  const tgOpt = { sendTelegram: 'ifBotOrder' as const, deliveryNote: order.deliveryNote }
+  const tgOpt = { sendTelegram: 'ifBotOrder' as const, deliveryNote: order.deliveryNote, kind: type }
   if (type === 'order.created') {
     const msg = e.status === 'PREPARING'
       ? { en: 'Order confirmed & preparing 👨‍🍳', am: 'ትዕዛዝዎ ተቀብሎ እየተዘጋጀ ነው 👨‍🍳' }
@@ -510,11 +734,22 @@ const notifyOrder = (type: string, order: { id: number; userId: number; delivery
     pushUser(order.userId, { en: STATUS_MSG.CANCELLED.en + why, am: STATUS_MSG.CANCELLED.am + why }, order.id, tgOpt).catch(() => {})
   } else if (type === 'order.status' && e.status && STATUS_MSG[e.status]) pushUser(order.userId, STATUS_MSG[e.status], order.id, tgOpt).catch(() => {})
 }
-const notifyUser = (userId: number, type: string) => {
-  if (type === 'order.created') pushUser(userId, { en: 'New order received 🍽️', am: 'አዲስ ትዕዛዝ ደርሷል 🍽️' }).catch(() => {})
-  else if (type === 'order.assigned') pushUser(userId, { en: 'New delivery assigned 🛵', am: 'አዲስ ማድረስ ተመድቧል 🛵' }).catch(() => {})
-  else if (type === 'driver.offer') pushUser(userId, { en: 'New delivery request — tap to accept 🛵', am: 'አዲስ የማድረስ ጥያቄ — ለመቀበል ይንኩ 🛵' }).catch(() => {})
-  else if (type === 'order.cancelled') pushUser(userId, { en: 'An order was cancelled ❌', am: 'አንድ ትዕዛዝ ተሰርዟል ❌' }).catch(() => {})
+const notifyUser = (userId: number, type: string, extra: any = {}) => {
+  if (type === 'order.created') pushUser(userId, { en: 'New order received 🍽️', am: 'አዲስ ትዕዛዝ ደርሷል 🍽️' }, extra?.orderId, { kind: type }).catch(() => {})
+  else if (type === 'order.assigned') pushUser(userId, { en: 'New delivery assigned 🛵', am: 'አዲስ ማድረስ ተመድቧል 🛵' }, extra?.orderId, { kind: type }).catch(() => {})
+  else if (type === 'driver.offer') {
+    const wTag = extra?.wave ? `Wave ${extra.wave}` : 'New'
+    const prepTxt = extra?.prepMinutes ? ` · Est. prep ${extra.prepMinutes}m` : ''
+    pushUser(
+      userId,
+      {
+        en: `${wTag} delivery request (#${extra?.orderId || ''}${prepTxt}) — slide to accept 🛵`,
+        am: `አዲስ የማድረስ ጥያቄ (#${extra?.orderId || ''}) — ለመቀበል ያንሸራትቱ 🛵`,
+      },
+      extra?.orderId,
+      { kind: 'driver.offer', offerId: extra?.offerId, tag: extra?.orderId ? `go-offer-${extra.orderId}` : 'go-offer' }
+    ).catch(() => {})
+  } else if (type === 'order.cancelled') pushUser(userId, { en: 'An order was cancelled ❌', am: 'አንድ ትዕዛዝ ተሰርዟል ❌' }, extra?.orderId, { kind: type }).catch(() => {})
 }
 const emit = (type: string, order: { id: number; userId: number; deliveryNote?: string | null }, extra: object = {}) => {
   const data = `event: ${type}\ndata: ${JSON.stringify({ orderId: order.id, ...extra })}\n\n`
@@ -524,7 +759,7 @@ const emit = (type: string, order: { id: number; userId: number; deliveryNote?: 
 const emitUser = (userId: number, type: string, extra: object = {}) => {
   const data = `event: ${type}\ndata: ${JSON.stringify(extra)}\n\n`
   clients.forEach((c) => { if (c.userId === userId) c.res.write(data) })
-  notifyUser(userId, type)
+  notifyUser(userId, type, extra)
 }
 const sseUser = (userId: number, type: string, extra: object = {}) => {
   const data = `event: ${type}\ndata: ${JSON.stringify(extra)}\n\n`
@@ -570,12 +805,15 @@ app.get('/events', (req, res) => {
 
 /* ---------- order helpers ---------- */
 // Delivery PINs are generated and viewed ONLY by authorized admins and never exposed in bulk list, customer, driver, or merchant payloads.
-const noPin = <T extends { deliveryPin?: string | null; platformCut?: number }>(o: T) => { const { deliveryPin, platformCut, ...rest } = o; return rest }
+const noPin = <T extends { deliveryPin?: string | null; platformCut?: number; paymentProof?: string | null }>(o: T) => {
+  const { deliveryPin, platformCut, paymentProof, ...rest } = o
+  return { ...rest, hasPaymentProof: !!paymentProof }
+}
 const loginFails = new FailCounter(8, 15 * 60 * 1000)
 const accountFails = new FailCounter(30, 15 * 60 * 1000)
 const pinFails = new FailCounter(MAX_PIN_ATTEMPTS, 30 * 60 * 1000)
 
-const OFFER_TTL_MS = 45000
+const OFFER_TTL_MS = 4 * 60 * 1000
 type CancelBy = 'CUSTOMER' | 'MERCHANT' | 'ADMIN'
 async function closePendingOffersForOrder(orderId: number, excludeDriverId?: number) {
   const pending = await db.dispatchOffer.findMany({ where: { orderId, status: 'PENDING' }, include: { driver: { select: { userId: true } } } })
@@ -588,7 +826,7 @@ async function closePendingOffersForOrder(orderId: number, excludeDriverId?: num
 async function cancelOrder(id: number, by: CancelBy, reason: string | null, from: OrderStatus[], extraWhere: object = {}) {
   const pending = await db.dispatchOffer.findMany({ where: { orderId: id, status: 'PENDING' }, include: { driver: { select: { userId: true } } } })
   const o = await db.$transaction(async (tx) => {
-    const existing = await tx.order.findFirst({ where: { id, status: { in: from }, ...extraWhere }, select: { id: true, deliveryPin: true } })
+    const existing = await tx.order.findFirst({ where: { id, status: { in: from }, ...extraWhere }, select: { id: true, userId: true, pointsUsed: true, deliveryPin: true } })
     if (!existing) return null
     const hadPin = !!existing.deliveryPin
     const u = await tx.order.updateMany({
@@ -596,6 +834,7 @@ async function cancelOrder(id: number, by: CancelBy, reason: string | null, from
       data: { status: 'CANCELLED', cancelledBy: by, cancelReason: reason, deliveryPin: null, pinAttempts: 0 },
     })
     if (u.count === 0) return null
+    await refundOrderPointsIfNeeded(tx, existing, `Refunded points for cancelled order #${id}`)
     if (hadPin) {
       await tx.orderPinHistory.create({
         data: {
@@ -623,7 +862,7 @@ async function cancelOrder(id: number, by: CancelBy, reason: string | null, from
   return o
 }
 
-/* ---------- automatic dispatch (asks nearest driver first, then cascades if declined or timed out) ---------- */
+/* ---------- automatic wave dispatch (Wave 1: 5 closest 4m -> Wave 2: next 5 closest 4m -> Wave 3: all close riders competition) ---------- */
 let lastOfferExpireCheck = 0
 async function expireOldOffers(force: boolean = false) {
   const nowMs = Date.now()
@@ -645,65 +884,119 @@ async function autoDispatch(statuses: OrderStatus[]) {
     where: { driverId: null, status: { in: statuses } }, orderBy: { createdAt: 'asc' }, include: { merchant: true },
   })
   const assigned: { orderId: number; driverId: number }[] = []
-  const offered: { orderId: number; driverId: number; offerId: number }[] = []
+  const offered: { orderId: number; driverId: number; offerId: number; wave?: number }[] = []
   const skipped: { orderId: number; reason: string }[] = []
   const now = new Date()
   const activePending = cfg.askDriverFirst
     ? await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { gt: now } } })
     : []
   const pendingOrderIds = new Set(activePending.map((p) => p.orderId))
-  const busyDriverIds = new Set(activePending.map((p) => p.driverId))
+  const busyDirectIds = new Set<number>()
 
   for (const o of queue) {
+    const schedAt = (o as any).scheduledFor ? new Date((o as any).scheduledFor).getTime() : 0
+    if (schedAt && schedAt - now.getTime() > 35 * 60000) {
+      skipped.push({ orderId: o.id, reason: 'SCHEDULED_FOR_LATER' })
+      continue
+    }
     if (cfg.askDriverFirst && pendingOrderIds.has(o.id)) {
       skipped.push({ orderId: o.id, reason: 'WAITING_DRIVER_RESPONSE' })
       continue
     }
     const freeAll = (await db.driver.findMany({ where: { status: 'AVAILABLE', cityId: o.merchant.cityId } })).map(overlayDriverPos)
-    const free = freeAll.filter((d) => !busyDriverIds.has(d.id))
+    const free = freeAll.filter((d) => !busyDirectIds.has(d.id))
     if (!free.length) { skipped.push({ orderId: o.id, reason: 'NO_FREE_DRIVER' }); continue }
 
+    const pickupLat = (o as any).pickupLat ?? o.merchant.lat
+    const pickupLon = (o as any).pickupLon ?? o.merchant.lon
+
     if (!cfg.askDriverFirst) {
-      const best = pickDriver(free, { lat: o.merchant.lat, lon: o.merchant.lon, zoneId: o.zoneId })
+      const best = pickDriver(free, { lat: pickupLat, lon: pickupLon, zoneId: o.zoneId })
       if (!best) { skipped.push({ orderId: o.id, reason: free.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' }); continue }
       try {
         const u = await assignDriver(o.id, best.id)
         emit('order.status', u, { status: u.status, driverId: u.driverId })
         await driverNotify(u.driverId, 'order.assigned', { orderId: u.id })
         assigned.push({ orderId: o.id, driverId: best.id })
-        busyDriverIds.add(best.id)
+        busyDirectIds.add(best.id)
       } catch { skipped.push({ orderId: o.id, reason: 'ASSIGN_FAILED' }) }
       continue
     }
 
     const prevOffers = await db.dispatchOffer.findMany({ where: { orderId: o.id } })
     const declinedIds = new Set(prevOffers.filter((p) => p.status === 'DECLINED').map((p) => p.driverId))
+    const triedWave1Ids = new Set(prevOffers.filter((p) => Number((p as any).wave ?? 1) === 1).map((p) => p.driverId))
     const expiredRecentIds = new Set(
       prevOffers
         .filter((p) => p.status === 'EXPIRED' && now.getTime() - new Date(p.expiresAt).getTime() < 15000)
         .map((p) => p.driverId),
     )
-    const expiredAllIds = new Set(prevOffers.filter((p) => p.status === 'EXPIRED').map((p) => p.driverId))
-    const unaskedPool = free.filter((d) => !declinedIds.has(d.id) && !expiredAllIds.has(d.id))
-    const retryPool = free.filter((d) => !declinedIds.has(d.id) && !expiredRecentIds.has(d.id))
-    const pool = unaskedPool.length ? unaskedPool : retryPool
-    if (!pool.length) {
-      skipped.push({ orderId: o.id, reason: free.some((d) => declinedIds.has(d.id)) ? 'DRIVER_DECLINED' : 'NO_FREE_DRIVER' })
+    const maxWave = prevOffers.reduce((mx, p) => Math.max(mx, Number((p as any).wave ?? 1)), 0)
+    const shopPos = { lat: pickupLat, lon: pickupLon }
+
+    let wave = 1
+    let candidates: { d: (typeof free)[number]; km: number }[] = []
+    if (maxWave === 0) {
+      const w1Pool = free.filter((d) => !declinedIds.has(d.id))
+      candidates = rankDrivers(w1Pool, shopPos).slice(0, 5)
+      wave = 1
+    } else if (maxWave === 1) {
+      const w2Pool = free.filter((d) => !declinedIds.has(d.id) && !triedWave1Ids.has(d.id))
+      const w2Ranked = rankDrivers(w2Pool, shopPos).slice(0, 5)
+      if (w2Ranked.length) {
+        candidates = w2Ranked
+        wave = 2
+      } else {
+        const w3Pool = free.filter((d) => !declinedIds.has(d.id) && !expiredRecentIds.has(d.id))
+        candidates = rankDrivers(w3Pool, shopPos)
+        wave = 3
+      }
+    } else {
+      const w3Pool = free.filter((d) => !declinedIds.has(d.id) && !expiredRecentIds.has(d.id))
+      candidates = rankDrivers(w3Pool, shopPos)
+      wave = 3
+    }
+
+    if (!candidates.length) {
+      const eligibleLeft = free.filter((d) => !declinedIds.has(d.id))
+      if (!eligibleLeft.length) skipped.push({ orderId: o.id, reason: 'DRIVER_DECLINED' })
+      else if (expiredRecentIds.size && eligibleLeft.every((d) => expiredRecentIds.has(d.id))) skipped.push({ orderId: o.id, reason: 'WAITING_WAVE_COOLDOWN' })
+      else skipped.push({ orderId: o.id, reason: eligibleLeft.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' })
       continue
     }
-    const best = pickDriver(pool, { lat: o.merchant.lat, lon: o.merchant.lon, zoneId: o.zoneId })
-    if (!best) { skipped.push({ orderId: o.id, reason: pool.some((d) => gpsFresh(d.lastSeen)) ? 'DRIVER_TOO_FAR' : 'GPS_OUT_OF_DATE' }); continue }
-    try {
-      const expiresAt = new Date(now.getTime() + OFFER_TTL_MS)
-      const offer = await db.dispatchOffer.create({ data: { orderId: o.id, driverId: best.id, status: 'PENDING', expiresAt } })
+
+    const expiresAt = new Date(now.getTime() + OFFER_TTL_MS)
+    let createdCount = 0
+    for (const c of candidates) {
+      try {
+        const offer = await db.dispatchOffer.create({
+          data: { orderId: o.id, driverId: c.d.id, status: 'PENDING', wave, expiresAt },
+        })
+        createdCount++
+        offered.push({ orderId: o.id, driverId: c.d.id, offerId: offer.id, wave })
+        await driverNotify(c.d.id, 'driver.offer', {
+          offerId: offer.id,
+          orderId: o.id,
+          wave,
+          expiresAt,
+          prepMinutes: (o as any).prepMinutes ?? null,
+        })
+        log('info', 'driver_offer_sent', { order: o.id, driver: c.d.id, offer: offer.id, wave })
+      } catch { /* skip single driver failure */ }
+    }
+    if (createdCount > 0) {
       pendingOrderIds.add(o.id)
-      busyDriverIds.add(best.id)
-      offered.push({ orderId: o.id, driverId: best.id, offerId: offer.id })
-      await driverNotify(best.id, 'driver.offer', { offerId: offer.id, orderId: o.id, expiresAt })
       adminEmit('order.status', { orderId: o.id })
       sseUser(o.userId, 'order.status', { orderId: o.id })
-      log('info', 'driver_offer_sent', { order: o.id, driver: best.id, offer: offer.id })
-    } catch { skipped.push({ orderId: o.id, reason: 'OFFER_FAILED' }) }
+      if (wave >= 3 && maxWave < 3) {
+        tellAdmins({
+          en: `All ${createdCount} riders notified for Order #${o.id} (Wave 3 competition)`,
+          am: `ለትዕዛዝ #${o.id} ሁሉም ${createdCount} ሹፌሮች ተጋብዘዋል`,
+        }, o.id)
+      }
+    } else {
+      skipped.push({ orderId: o.id, reason: 'OFFER_FAILED' })
+    }
   }
   if (expiredAny && !offered.length) adminEmit('order.status', {})
   return { assigned, offered, skipped, waiting: skipped.length }
@@ -711,23 +1004,45 @@ async function autoDispatch(statuses: OrderStatus[]) {
 let dispatchTimer: NodeJS.Timeout | null = null
 let dispatchUntil = 0
 let dispatching = false
-// Called when an order needs a rider or a rider responds/becomes free: checks right away, then every 5 s for up to 10 minutes.
-const scheduleDispatch = () => {
-  dispatchUntil = Date.now() + 10 * 60000
-  const tick = async () => {
-    if (dispatching) return
-    dispatching = true
-    try {
-      const r = await autoDispatch(['PREPARING'])
-      const activeOffers = await db.dispatchOffer.count({ where: { status: 'PENDING' } })
-      if ((!r.waiting && !r.offered.length && !activeOffers) || Date.now() > dispatchUntil) {
-        if (dispatchTimer) { clearInterval(dispatchTimer); dispatchTimer = null }
-      }
-    } catch (e) { log('error', 'auto_dispatch', { err: String(e) }) } finally { dispatching = false }
+const runDispatchTick = async () => {
+  if (dispatching) return null
+  dispatching = true
+  try {
+    const r = await autoDispatch(['PREPARING'])
+    const activeOffers = await db.dispatchOffer.count({ where: { status: 'PENDING' } })
+    if ((!r.waiting && !r.offered.length && !activeOffers) || Date.now() > dispatchUntil) {
+      if (dispatchTimer) { clearInterval(dispatchTimer); dispatchTimer = null }
+    }
+    return r
+  } catch (e) {
+    log('error', 'auto_dispatch', { err: String(e) })
+    return null
+  } finally {
+    dispatching = false
   }
-  if (!dispatchTimer) { dispatchTimer = setInterval(tick, 5000); dispatchTimer.unref?.() }
-  const initialTick = setTimeout(tick, 300)
+}
+// Called when an order needs a rider or a rider responds/becomes free: checks right away, then every 5 s for up to 20 minutes.
+const scheduleDispatch = () => {
+  dispatchUntil = Date.now() + 20 * 60000
+  if (!dispatchTimer) {
+    dispatchTimer = setInterval(() => { void runDispatchTick() }, 5000)
+    dispatchTimer.unref?.()
+  }
+  const initialTick = setTimeout(() => { void runDispatchTick() }, 50)
   initialTick.unref?.()
+}
+const scheduleDispatchNow = async () => {
+  dispatchUntil = Date.now() + 20 * 60000
+  if (!dispatchTimer) {
+    dispatchTimer = setInterval(() => { void runDispatchTick() }, 5000)
+    dispatchTimer.unref?.()
+  }
+  if (dispatching) {
+    const retry = setTimeout(() => { void runDispatchTick() }, 40)
+    retry.unref?.()
+    return null
+  }
+  return runDispatchTick()
 }
 
 /* ---------- auth ---------- */
@@ -740,13 +1055,14 @@ app.get('/auth/admin-status', wrap(async (_req, res) => {
 app.get('/auth/session', wrap(async (req, res) => {
   const a = authOf(req)
   if (!a) return res.json({ authenticated: false })
-  const u = await db.user.findUnique({ where: { id: a.id }, select: { id: true, name: true, role: true } })
+  const u = await db.user.findUnique({ where: { id: a.id }, select: { id: true, name: true, role: true, points: true, referralCode: true } })
   if (!u) {
     clearSessionCookie(req, res)
     return res.json({ authenticated: false })
   }
+  const refCode = u.referralCode || await ensureUserReferralCode(u.id, u.name)
   const city = await db.city.findFirst({ where: { name: 'Durame' }, select: { id: true, name: true, brand: true } })
-  res.json({ authenticated: true, user: u, city: city || { id: 1, name: 'Durame', brand: 'DURAMEGO' } })
+  res.json({ authenticated: true, user: { id: u.id, name: u.name, role: u.role, points: u.points ?? 0, referralCode: refCode }, city: city || { id: 1, name: 'Durame', brand: 'DURAMEGO' } })
 }))
 app.post('/auth/logout', wrap(async (req, res) => {
   const all = req.body && (req.body as any).all === true
@@ -782,15 +1098,41 @@ app.post('/auth/change-password', need(), wrap(async (req, res) => {
   res.json({ ok: true })
 }))
 app.post('/auth/signup', wrap(async (req, res) => {
-  const b = z.object({ name: z.string().trim().min(2).max(60), phone, password: z.string().min(6).max(100), code: z.string().regex(/^\d{6}$/).optional(), requestId: z.number().int().optional() }).safeParse(req.body)
+  const b = z.object({
+    name: z.string().trim().min(2).max(60),
+    phone,
+    password: z.string().min(6).max(100),
+    code: z.string().regex(/^\d{6}$/).optional(),
+    requestId: z.number().int().optional(),
+    referralCode: z.string().trim().max(30).optional(),
+  }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
   if (await db.user.findUnique({ where: { phone: b.data.phone } })) return res.status(409).json({ error: 'PHONE_TAKEN' })
   if (isOtpOn() && !(await verifyOtp(b.data.phone, 'signup', b.data.requestId, b.data.code))) return res.status(400).json({ error: 'BAD_CODE' })
-  const u = await db.user.create({ data: { name: b.data.name, phone: b.data.phone, passwordHash: await bcrypt.hash(b.data.password, 10) } })
+  const rawRef = (b.data.referralCode || '').trim().toUpperCase()
+  let referrerId: number | null = null
+  if (rawRef) {
+    const allRefUsers = await db.user.findMany({ where: { referralCode: { not: null } }, select: { id: true, referralCode: true } })
+    const foundRef = allRefUsers.find((r) => String(r.referralCode || '').toUpperCase() === rawRef)
+    if (!foundRef) return res.status(400).json({ error: 'INVALID_REFERRAL_CODE' })
+    referrerId = foundRef.id
+  }
+  const u = await db.user.create({
+    data: {
+      name: b.data.name,
+      phone: b.data.phone,
+      passwordHash: await bcrypt.hash(b.data.password, 10),
+      referredById: referrerId,
+    },
+  })
+  const ownRefCode = await ensureUserReferralCode(u.id, u.name)
+  if (referrerId) {
+    await db.referral.create({ data: { referrerId, refereeId: u.id, status: 'SIGNED_UP' } }).catch(() => {})
+  }
   void notifyNewCustomerRegistration({ id: u.id, name: u.name, phone: u.phone, source: 'Website / App' }).catch(() => {})
   const token = sign(u)
   setSessionCookie(req, res, token)
-  res.status(201).json({ token, user: { id: u.id, name: u.name, role: u.role } })
+  res.status(201).json({ token, user: { id: u.id, name: u.name, role: u.role, points: 0, referralCode: ownRefCode } })
 }))
 app.post('/auth/login', wrap(async (req, res) => {
   const b = z.object({ phone, password: z.string() }).safeParse(req.body)
@@ -858,6 +1200,67 @@ app.get('/cities/resolve', wrap(async (req, res) => {
   res.json({ status: 'NOT_AVAILABLE', canOrder: false, observeOnly: false, orderRadiusKm: DURAME_ORDER_RADIUS_KM })
 }))
 
+/* ---------- payment methods & referral endpoints ---------- */
+app.get('/payment/config', wrap(async (_req, res) => {
+  const cfg = await getPaymentConfig()
+  res.json({
+    prepaidEnabled: cfg.prepaidEnabled,
+    methods: {
+      TELEBIRR: cfg.prepaidEnabled && cfg.methods.TELEBIRR.enabled ? cfg.methods.TELEBIRR : { enabled: false, label: cfg.methods.TELEBIRR.label },
+      CBE: cfg.prepaidEnabled && cfg.methods.CBE.enabled ? cfg.methods.CBE : { enabled: false, label: cfg.methods.CBE.label },
+      CBE_BIRR: cfg.prepaidEnabled && cfg.methods.CBE_BIRR.enabled ? cfg.methods.CBE_BIRR : { enabled: false, label: cfg.methods.CBE_BIRR.label },
+    },
+  })
+}))
+
+app.get('/referrals/me', need(), wrap(async (req, res) => {
+  const u = await db.user.findUniqueOrThrow({ where: { id: me(req).id }, select: { id: true, name: true, points: true, referralCode: true, referredById: true } })
+  const code = u.referralCode || await ensureUserReferralCode(u.id, u.name)
+  const [referrals, txs, deliveredCount] = await Promise.all([
+    db.referral.findMany({
+      where: { referrerId: u.id },
+      orderBy: { id: 'desc' },
+      take: 100,
+      include: { referee: { select: { name: true, createdAt: true } } },
+    }),
+    db.pointTx.findMany({ where: { userId: u.id }, orderBy: { id: 'desc' }, take: 30 }),
+    db.order.count({ where: { userId: u.id, status: 'DELIVERED' } }),
+  ])
+  const qualifiedPending = referrals.filter((r) => r.status === 'QUALIFIED').length
+  const rewardedTotal = referrals.filter((r) => r.status === 'REWARDED').length
+  res.json({
+    referralCode: code,
+    points: u.points ?? 0,
+    canApplyCode: !u.referredById && deliveredCount === 0,
+    referredByApplied: !!u.referredById,
+    batchProgress: qualifiedPending % REFERRAL_BATCH_SIZE,
+    batchSize: REFERRAL_BATCH_SIZE,
+    completedBatches: Math.floor(rewardedTotal / REFERRAL_BATCH_SIZE),
+    rules: {
+      batchSize: REFERRAL_BATCH_SIZE,
+      referrerPoints: REFERRER_BATCH_POINTS,
+      friendPoints: REFEREE_BATCH_POINTS,
+      orderBonus: ORDER_LOYALTY_POINTS,
+    },
+    referrals: referrals.map((r) => ({
+      id: r.id,
+      name: r.referee?.name || 'Friend',
+      status: r.status,
+      batchNo: r.batchNo ?? null,
+      at: r.rewardedAt ?? r.qualifiedAt ?? r.createdAt,
+    })),
+    transactions: txs.map((t) => ({ id: t.id, delta: t.delta, kind: t.kind, orderId: t.orderId, note: t.note, at: t.createdAt })),
+  })
+}))
+
+app.post('/referrals/apply', need(), wrap(async (req, res) => {
+  const b = z.object({ code: z.string().trim().min(3).max(30) }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const out = await linkReferralCodeToUser(me(req).id, b.data.code)
+  if (!out.ok) return res.status(400).json({ error: out.error })
+  res.json({ ok: true })
+}))
+
 /* ---------- customer ---------- */
 app.get('/merchants', wrap(async (req, res) => {
   const q = z.object({
@@ -868,9 +1271,13 @@ app.get('/merchants', wrap(async (req, res) => {
   const isAuthed = !!authOf(req)
   const cacheKey = `${q.data.cityId}:${q.data.vertical || ''}:${isAuthed ? '1' : '0'}`
   const hit = merchantsCache.get(cacheKey)
-  if (hit && hit.exp > Date.now()) return res.json(hit.data)
+  const nowMs = Date.now()
+  if (hit && hit.exp > nowMs) {
+    // Re-evaluate dynamic paused flag so expiry is exact without waiting for cache TTL
+    return res.json(hit.data.map((m: any) => ({ ...m, isPaused: isMerchantPaused(m) })))
+  }
   const ms = await db.merchant.findMany({
-    where: { cityId: q.data.cityId, active: true, approved: true, ...(q.data.vertical ? { vertical: q.data.vertical } : {}) },
+    where: { cityId: q.data.cityId, active: true, approved: true, ...(q.data.vertical ? { vertical: q.data.vertical } : { vertical: { not: 'Errand' } }) },
     include: { items: { where: { available: true, approved: true }, orderBy: { id: 'asc' } }, zone: true },
   })
   const rs = ms.length
@@ -880,25 +1287,90 @@ app.get('/merchants', wrap(async (req, res) => {
   const data = ms.map((m) => {
     const { commissionPct: _c, zone, items, lat, lon, ...mRest } = m as any
     const safeZone = isAuthed || !zone ? zone : (({ baseFee: _bf, ...zRest }) => zRest)(zone)
-    const safeItems = isAuthed
-      ? items
-      : (items || []).map(({ priceEtb: _p, ...itRest }: any) => itRest)
-    return { ...mRest, ...(isAuthed ? { lat, lon } : {}), zone: safeZone, items: safeItems, rating: rm.get(m.id) ?? { avg: null, count: 0 } }
+    const parsedItems = (items || []).map((it: any) => {
+      const options = parseMenuOptions(it.optionsJson)
+      const { optionsJson: _oj, ...itClean } = it
+      return isAuthed ? { ...itClean, options } : (({ priceEtb: _p, ...pubRest }) => ({ ...pubRest, options: options.map((o) => ({ name: o.name })) }))(itClean)
+    })
+    return {
+      ...mRest,
+      isPaused: isMerchantPaused(m),
+      ...(isAuthed ? { lat, lon } : {}),
+      zone: safeZone,
+      items: parsedItems,
+      rating: rm.get(m.id) ?? { avg: null, count: 0 },
+    }
   })
   if (merchantsCache.size >= 100) merchantsCache.clear()
-  merchantsCache.set(cacheKey, { data, exp: Date.now() + 30_000 })
+  merchantsCache.set(cacheKey, { data, exp: nowMs + 30_000 })
   res.json(data)
 }))
+
+function parseScheduleInput(raw?: string | null): Date | null {
+  if (!raw) return null
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) throw httpErr(400, 'INVALID_SCHEDULE_TIME')
+  const diffMs = d.getTime() - Date.now()
+  if (diffMs < 40 * 60000 || diffMs > 7 * 86400 * 1000) throw httpErr(400, 'SCHEDULE_OUT_OF_RANGE')
+  return d
+}
+
+async function resolveCheckoutPayment(
+  method: PaymentMethodCode,
+  paymentRef: string | undefined,
+  paymentProof: string | undefined,
+  totalAfterPoints: number
+) {
+  if (totalAfterPoints <= 0) {
+    return { paymentMethod: method, paymentStatus: 'PAID', paymentRef: paymentRef?.trim() || 'GO_POINTS', paymentProof: null }
+  }
+  if (method === 'CASH') {
+    return { paymentMethod: 'CASH', paymentStatus: 'UNPAID', paymentRef: null, paymentProof: null }
+  }
+  const pCfg = await getPaymentConfig()
+  const mCfg = pCfg.methods[method]
+  if (!pCfg.prepaidEnabled || !mCfg?.enabled) {
+    throw httpErr(400, 'PAYMENT_METHOD_DISABLED')
+  }
+  const cleanRef = String(paymentRef || '').trim().slice(0, 80)
+  const cleanProof = paymentProof ? sanitizeImageDataUrl(paymentProof) : null
+  if (paymentProof && !cleanProof) {
+    throw httpErr(400, 'INVALID_PAYMENT_PROOF')
+  }
+  if (cleanRef.length < 3 && !cleanProof) {
+    throw httpErr(400, 'PAYMENT_PROOF_OR_REF_REQUIRED')
+  }
+  return {
+    paymentMethod: method,
+    paymentStatus: 'PENDING_VERIFY',
+    paymentRef: cleanRef || null,
+    paymentProof: cleanProof,
+  }
+}
 
 app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userRateKey, validate: false }), need(), wrap(async (req, res) => {
   const b = z.object({
     merchantId: z.number().int(),
-    items: z.array(z.object({ menuItemId: z.number().int(), qty: z.number().int().min(1).max(20) })).min(1).max(30),
-    lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), tip: z.number().int().min(0).max(500).default(0), deliveryNote: z.string().trim().max(200).optional(),
+    items: z.array(z.object({
+      menuItemId: z.number().int(),
+      qty: z.number().int().min(1).max(20),
+      options: z.array(z.string().trim().min(1).max(50)).max(8).optional(),
+    })).min(1).max(30),
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    tip: z.number().int().min(0).max(500).default(0),
+    deliveryNote: z.string().trim().max(200).optional(),
+    scheduledFor: z.string().trim().max(40).optional().nullable(),
+    paymentMethod: z.enum(['CASH', 'TELEBIRR', 'CBE', 'CBE_BIRR']).default('CASH'),
+    paymentRef: z.string().trim().max(80).optional(),
+    paymentProof: z.string().max(460000).optional(),
+    usePointsMode: z.enum(['NONE', 'FREE_DELIVERY', 'FULL_DISCOUNT']).default('NONE'),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
+  const schedDate = parseScheduleInput(b.data.scheduledFor)
   const m = await db.merchant.findUnique({ where: { id: b.data.merchantId }, include: { zone: true, city: true, items: true } })
   if (!m || !m.active || !m.approved) return res.status(404).json({ error: 'MERCHANT_UNAVAILABLE' })
+  if (isMerchantPaused(m)) return res.status(409).json({ error: 'MERCHANT_PAUSED', pausedUntil: m.pausedUntil })
   const maxKm = effectiveRadiusKm(m.zone.maxRadiusKm)
   const distanceKm = haversineKm(m.lat, m.lon, b.data.lat, b.data.lon)
   const cityKm = haversineKm(m.city.lat, m.city.lon, b.data.lat, b.data.lon)
@@ -909,22 +1381,222 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator:
     const mi = byId.get(i.menuItemId)
     if (!mi) return res.status(400).json({ error: 'BAD_ITEM', menuItemId: i.menuItemId })
     if (!mi.available || !mi.approved) return res.status(400).json({ error: 'ITEM_UNAVAILABLE', menuItemId: i.menuItemId })
-    lines.push({ name: mi.name, qty: i.qty, price: mi.priceEtb }) // price always comes from the database
+    const allowedOpts = parseMenuOptions((mi as any).optionsJson)
+    const chosenOpts: { name: string; priceEtb: number }[] = []
+    if (i.options?.length && allowedOpts.length) {
+      const seen = new Set<string>()
+      for (const optName of i.options) {
+        const hit = allowedOpts.find((o) => o.name.toLowerCase() === optName.toLowerCase())
+        if (hit && !seen.has(hit.name)) {
+          seen.add(hit.name)
+          chosenOpts.push(hit)
+        }
+      }
+    }
+    const extraPrice = chosenOpts.reduce((sum, o) => sum + o.priceEtb, 0)
+    const lineName = chosenOpts.length ? `${mi.name} (+${chosenOpts.map((o) => o.name).join(', ')})` : mi.name
+    lines.push({ name: lineName, qty: i.qty, price: mi.priceEtb + extraPrice })
   }
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
   const fees = await getFees()
-  const deliveryFee = feeFor(distanceKm, fees, m.zone.baseFee)
-  const platformCut = Math.min(fees.platformCut, deliveryFee) // the owner's fixed share, never more than the fee
+  const bd = feeBreakdown(distanceKm, fees, m.zone.baseFee)
+  const deliveryFee = bd.fee
+  const surgeFee = surgeOf(fees)
+  const platformCut = Math.min(fees.platformCut, deliveryFee)
   if ((await db.order.count({ where: { userId: me(req).id, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
-  const initialStatus: OrderStatus = fees.autoAccept ? 'PREPARING' : 'CONFIRMED'
-  const order = await db.order.create({
-    data: { deliveryPin: null, pinAttempts: 0, platformCut, status: initialStatus, userId: me(req).id, merchantId: m.id, zoneId: m.zoneId, subtotal, deliveryFee, tip: b.data.tip,
-      total: subtotal + deliveryFee + b.data.tip, custLat: b.data.lat, custLon: b.data.lon, deliveryNote: b.data.deliveryNote || null, items: { create: lines } },
+
+  const uid = me(req).id
+  const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+  const availablePts = Math.max(0, userRow.points ?? 0)
+  let plannedDiscount = 0
+  if (b.data.usePointsMode === 'FREE_DELIVERY') plannedDiscount = Math.min(availablePts, deliveryFee)
+  else if (b.data.usePointsMode === 'FULL_DISCOUNT') plannedDiscount = Math.min(availablePts, subtotal + deliveryFee)
+  const totalAfterPoints = Math.max(0, subtotal + deliveryFee + b.data.tip - plannedDiscount)
+
+  const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
+  const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
+
+  const order = await db.$transaction(async (tx) => {
+    let usedPts = 0
+    if (plannedDiscount > 0) {
+      const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+      usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
+      if (usedPts > 0) {
+        await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+      }
+    }
+    const finalTotal = Math.max(0, subtotal + deliveryFee + b.data.tip - usedPts)
+    const created = await tx.order.create({
+      data: {
+        orderType: 'SHOP',
+        deliveryPin: null,
+        pinAttempts: 0,
+        platformCut,
+        surgeFee,
+        pointsUsed: usedPts,
+        pointsDiscount: usedPts,
+        scheduledFor: schedDate,
+        paymentMethod: payInfo.paymentMethod,
+        paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
+        paymentRef: payInfo.paymentRef,
+        paymentProof: payInfo.paymentProof,
+        status: initialStatus,
+        userId: uid,
+        merchantId: m.id,
+        zoneId: m.zoneId,
+        subtotal,
+        deliveryFee,
+        tip: b.data.tip,
+        total: finalTotal,
+        custLat: b.data.lat,
+        custLon: b.data.lon,
+        deliveryNote: b.data.deliveryNote || null,
+        items: { create: lines },
+      },
+    })
+    if (usedPts > 0) {
+      await tx.pointTx.create({
+        data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Order #${created.id}` },
+      })
+    }
+    return created
   })
+
   emit('order.created', order, { status: order.status })
   if (m.ownerId) emitUser(m.ownerId, 'order.created', { orderId: order.id })
-  if (fees.autoAccept) scheduleDispatch()
-  else tellAdmins({ en: `New order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
+  if (payInfo.paymentStatus === 'PENDING_VERIFY') {
+    tellAdmins({ en: `💳 Prepaid order #${order.id} (${payInfo.paymentMethod}, ETB ${order.total}) awaits verification`, am: `💳 የቅድመ ክፍያ ትዕዛዝ #${order.id} (${payInfo.paymentMethod}) ማረጋገጫ ይፈልጋል` }, order.id)
+  }
+  if (initialStatus === 'PREPARING') scheduleDispatch()
+  else tellAdmins({ en: `New ${schedDate ? 'scheduled ' : ''}order #${order.id} from ${m.name}`, am: `አዲስ ትዕዛዝ #${order.id} ከ${m.name}` }, order.id)
+  res.status(201).json(noPin(order))
+}))
+
+/* ---------- Send Anything Custom Errands ---------- */
+app.get('/errand/quote', need(), wrap(async (req, res) => {
+  const q = z.object({
+    pickupLat: z.coerce.number().min(-90).max(90),
+    pickupLon: z.coerce.number().min(-180).max(180),
+    dropLat: z.coerce.number().min(-90).max(90),
+    dropLon: z.coerce.number().min(-180).max(180),
+  }).safeParse(req.query)
+  if (!q.success) return res.status(400).json({ error: 'INVALID' })
+  const em = await ensureErrandMerchant()
+  const maxKm = effectiveRadiusKm(em.zone.maxRadiusKm)
+  const pickupCityKm = haversineKm(em.city.lat, em.city.lon, q.data.pickupLat, q.data.pickupLon)
+  const dropCityKm = haversineKm(em.city.lat, em.city.lon, q.data.dropLat, q.data.dropLon)
+  const distanceKm = haversineKm(q.data.pickupLat, q.data.pickupLon, q.data.dropLat, q.data.dropLon)
+  const bd = feeBreakdown(distanceKm, await getFees(), em.zone.baseFee)
+  res.json({
+    distanceKm,
+    ...bd,
+    inZone: pickupCityKm <= maxKm && dropCityKm <= maxKm && distanceKm <= maxKm * 2,
+    maxKm,
+    ...etaOf(distanceKm),
+  })
+}))
+
+app.post('/errands', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator: userRateKey, validate: false }), need(), wrap(async (req, res) => {
+  const b = z.object({
+    errandTitle: z.string().trim().min(2).max(80),
+    errandDetails: z.string().trim().max(250).optional(),
+    pickupAddress: z.string().trim().min(2).max(140),
+    pickupLat: z.number().min(-90).max(90),
+    pickupLon: z.number().min(-180).max(180),
+    dropLat: z.number().min(-90).max(90),
+    dropLon: z.number().min(-180).max(180),
+    receiverName: z.string().trim().min(2).max(60),
+    receiverPhone: phone,
+    deliveryNote: z.string().trim().max(200).optional(),
+    tip: z.number().int().min(0).max(500).default(0),
+    scheduledFor: z.string().trim().max(40).optional().nullable(),
+    paymentMethod: z.enum(['CASH', 'TELEBIRR', 'CBE', 'CBE_BIRR']).default('CASH'),
+    paymentRef: z.string().trim().max(80).optional(),
+    paymentProof: z.string().max(460000).optional(),
+    usePointsMode: z.enum(['NONE', 'FREE_DELIVERY', 'FULL_DISCOUNT']).default('NONE'),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID', details: b.error.flatten() })
+  const schedDate = parseScheduleInput(b.data.scheduledFor)
+  const em = await ensureErrandMerchant()
+  const maxKm = effectiveRadiusKm(em.zone.maxRadiusKm)
+  const pickupCityKm = haversineKm(em.city.lat, em.city.lon, b.data.pickupLat, b.data.pickupLon)
+  const dropCityKm = haversineKm(em.city.lat, em.city.lon, b.data.dropLat, b.data.dropLon)
+  const distanceKm = haversineKm(b.data.pickupLat, b.data.pickupLon, b.data.dropLat, b.data.dropLon)
+  if (pickupCityKm > maxKm || dropCityKm > maxKm) {
+    return res.status(422).json({ error: 'OUT_OF_ZONE', distanceKm: Math.max(pickupCityKm, dropCityKm), maxKm })
+  }
+  const uid = me(req).id
+  if ((await db.order.count({ where: { userId: uid, status: { in: OPEN_STATUSES } } })) >= 3) return res.status(429).json({ error: 'TOO_MANY_OPEN_ORDERS' })
+
+  const fees = await getFees()
+  const bd = feeBreakdown(distanceKm, fees, em.zone.baseFee)
+  const deliveryFee = bd.fee
+  const surgeFee = surgeOf(fees)
+  const platformCut = Math.min(fees.platformCut, deliveryFee)
+  const userRow = await db.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+  const availablePts = Math.max(0, userRow.points ?? 0)
+  const plannedDiscount = b.data.usePointsMode !== 'NONE' ? Math.min(availablePts, deliveryFee) : 0
+  const totalAfterPoints = Math.max(0, deliveryFee + b.data.tip - plannedDiscount)
+  const payInfo = await resolveCheckoutPayment(b.data.paymentMethod, b.data.paymentRef, b.data.paymentProof, totalAfterPoints)
+  const initialStatus: OrderStatus = (!schedDate && fees.autoAccept) ? 'PREPARING' : 'CONFIRMED'
+
+  const order = await db.$transaction(async (tx) => {
+    let usedPts = 0
+    if (plannedDiscount > 0) {
+      const freshU = await tx.user.findUniqueOrThrow({ where: { id: uid }, select: { points: true } })
+      usedPts = Math.min(plannedDiscount, Math.max(0, freshU.points ?? 0))
+      if (usedPts > 0) await tx.user.update({ where: { id: uid }, data: { points: { decrement: usedPts } } })
+    }
+    const finalTotal = Math.max(0, deliveryFee + b.data.tip - usedPts)
+    const created = await tx.order.create({
+      data: {
+        orderType: 'ERRAND',
+        deliveryPin: null,
+        pinAttempts: 0,
+        platformCut,
+        surgeFee,
+        pointsUsed: usedPts,
+        pointsDiscount: usedPts,
+        scheduledFor: schedDate,
+        paymentMethod: payInfo.paymentMethod,
+        paymentStatus: finalTotal === 0 ? 'PAID' : payInfo.paymentStatus,
+        paymentRef: payInfo.paymentRef,
+        paymentProof: payInfo.paymentProof,
+        pickupLat: b.data.pickupLat,
+        pickupLon: b.data.pickupLon,
+        pickupAddress: b.data.pickupAddress,
+        errandTitle: b.data.errandTitle,
+        errandDetails: b.data.errandDetails || null,
+        receiverName: b.data.receiverName,
+        receiverPhone: b.data.receiverPhone,
+        status: initialStatus,
+        userId: uid,
+        merchantId: em.id,
+        zoneId: em.zoneId,
+        subtotal: 0,
+        deliveryFee,
+        tip: b.data.tip,
+        total: finalTotal,
+        custLat: b.data.dropLat,
+        custLon: b.data.dropLon,
+        deliveryNote: b.data.deliveryNote || `Send Anything: ${b.data.errandTitle}`,
+        items: { create: [{ name: `📦 ${b.data.errandTitle}`, qty: 1, price: deliveryFee }] },
+      },
+    })
+    if (usedPts > 0) {
+      await tx.pointTx.create({
+        data: { userId: uid, delta: -usedPts, kind: 'ORDER_REDEEMED', orderId: created.id, note: `Redeemed ${usedPts} GO Points on Errand #${created.id}` },
+      })
+    }
+    return created
+  })
+
+  emit('order.created', order, { status: order.status })
+  if (payInfo.paymentStatus === 'PENDING_VERIFY') {
+    tellAdmins({ en: `💳 Prepaid errand #${order.id} (${payInfo.paymentMethod}) awaits verification`, am: `💳 የቅድመ ክፍያ መላኪያ #${order.id} ማረጋገጫ ይፈልጋል` }, order.id)
+  }
+  if (initialStatus === 'PREPARING') scheduleDispatch()
+  else tellAdmins({ en: `📦 New Send Anything errand #${order.id}: ${b.data.errandTitle}`, am: `📦 አዲስ መላኪያ #${order.id}: ${b.data.errandTitle}` }, order.id)
   res.status(201).json(noPin(order))
 }))
 
@@ -936,16 +1608,45 @@ const tellAdmins = async (msg: { en: string; am: string }, orderId?: number) => 
 }
 app.get('/orders/mine', need(), wrap(async (req, res) => {
   await expireOldOffers()
+  const rng = parseRangeQuery(req.query, 180)
+  const where: any = { userId: me(req).id }
+  if (rng.isExplicit) where.createdAt = { gte: new Date(rng.fromMs), lte: new Date(rng.toMs) }
+  else where.createdAt = { gte: new Date(Date.now() - MAX_HISTORY_DAYS * 86400000) }
   const orders = await db.order.findMany({
-    where: { userId: me(req).id }, orderBy: { createdAt: 'desc' }, take: 50,
-    include: { items: true, driver: { select: { name: true, vehicle: true } }, merchant: { select: { name: true } }, review: { select: { shopStars: true, driverStars: true } } },
+    where, orderBy: { createdAt: 'desc' }, take: 250,
+    include: { items: true, driver: { select: { name: true, vehicle: true } }, merchant: { select: { name: true, vertical: true } }, review: { select: { shopStars: true, driverStars: true } } },
   })
   const openIds = orders.filter((o) => !o.driverId && o.status === 'PREPARING').map((o) => o.id)
   const pending = openIds.length
     ? await db.dispatchOffer.findMany({ where: { orderId: { in: openIds }, status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
     : []
-  const pMap = new Map(pending.map((p) => [p.orderId, { name: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
-  res.json(orders.map((o) => ({ ...noPin(o), pendingDriver: pMap.get(o.id) ?? null })))
+  const pMap = new Map<number, { name: string; expiresAt: Date; count: number }>()
+  for (const p of pending) {
+    const prev = pMap.get(p.orderId)
+    pMap.set(p.orderId, { name: prev?.name || p.driver?.name || '', expiresAt: p.expiresAt, count: (prev?.count ?? 0) + 1 })
+  }
+  res.json(orders.map((o) => {
+    const channel = getOrderChannel(o.deliveryNote)
+    const showPin = channel === 'APP' && ['ASSIGNED', 'ON_THE_WAY'].includes(o.status) && !!o.deliveryPin
+    const clean: any = { ...noPin(o) }
+    delete clean.prepMinutes
+    delete clean.prepReadyAt
+    return {
+      ...clean,
+      orderChannel: channel,
+      myDeliveryPin: showPin ? o.deliveryPin : null,
+      pendingDriver: pMap.get(o.id) ?? null,
+    }
+  }))
+}))
+
+app.get('/orders/:id/payment-proof', need(), wrap(async (req, res) => {
+  const o = await db.order.findFirst({
+    where: { id: pid(req), userId: me(req).id },
+    select: { id: true, paymentMethod: true, paymentStatus: true, paymentRef: true, paymentProof: true },
+  })
+  if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
+  res.json(o)
 }))
 
 // A customer can cancel before a rider is assigned (confirmed, or auto-accepted preparing without a driver).
@@ -956,7 +1657,7 @@ app.post('/orders/:id/cancel', need(), wrap(async (req, res) => {
   res.json(noPin(o))
 }))
 
-// Live tracking: only the customer of the order across active statuses; rider info shown once assigned. Never returns the delivery PIN.
+// Live tracking: only the customer of the order across active statuses; rider info shown once assigned. Never returns the delivery PIN or customer prep countdown.
 app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   const o = await db.order.findFirst({
     where: { id: pid(req), userId: me(req).id },
@@ -965,9 +1666,19 @@ app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
   const riderActive = o.status === 'ASSIGNED' || o.status === 'ON_THE_WAY'
   const drv = riderActive && o.driver ? overlayDriverPos(o.driver) : null
+  const isErrand = (o as any).orderType === 'ERRAND'
+  const originMerchant = isErrand
+    ? {
+      name: (o as any).errandTitle || 'Pickup Point',
+      address: (o as any).pickupAddress || 'Durame Pickup',
+      lat: (o as any).pickupLat ?? o.merchant.lat,
+      lon: (o as any).pickupLon ?? o.merchant.lon,
+    }
+    : o.merchant
   res.json({
-    id: o.id, status: o.status, createdAt: o.createdAt, total: o.total, deliveryFee: o.deliveryFee,
-    pinSmsStatus: o.pinSmsStatus ?? null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
+    id: o.id, orderType: (o as any).orderType || 'SHOP', status: o.status, createdAt: o.createdAt, scheduledFor: (o as any).scheduledFor ?? null,
+    total: o.total, deliveryFee: o.deliveryFee, paymentMethod: (o as any).paymentMethod || 'CASH', paymentStatus: (o as any).paymentStatus || 'UNPAID',
+    pinSmsStatus: o.pinSmsStatus ?? null, merchant: originMerchant, cust: { lat: o.custLat, lon: o.custLon },
     driver: drv ? { name: drv.name, vehicle: drv.vehicle, lat: drv.lat, lon: drv.lon, lastSeen: drv.lastSeen } : null,
   })
 }))
@@ -979,10 +1690,15 @@ app.get('/orders/:id/receipt', need(), wrap(async (req, res) => {
     include: { items: true, merchant: { select: { name: true, address: true } }, driver: { select: { name: true } } },
   })
   if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
+  const pm = (o as any).paymentMethod || 'CASH'
   res.json({
-    orderId: o.id, receiptNo: 'GO-' + String(o.id).padStart(6, '0'), at: o.deliveredAt ?? o.createdAt, shop: o.merchant.name, shopAddress: o.merchant.address,
+    orderId: o.id, orderType: (o as any).orderType || 'SHOP', receiptNo: 'GO-' + String(o.id).padStart(6, '0'), at: o.deliveredAt ?? o.createdAt,
+    shop: (o as any).orderType === 'ERRAND' ? ((o as any).errandTitle || 'GO Errand') : o.merchant.name,
+    shopAddress: (o as any).orderType === 'ERRAND' ? ((o as any).pickupAddress || o.merchant.address) : o.merchant.address,
     rider: o.driver?.name ?? null, items: o.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })),
-    subtotal: o.subtotal, deliveryFee: o.deliveryFee, tip: o.tip, total: o.total, payment: 'CASH', refunded: o.refunded, refundReason: o.refundReason,
+    subtotal: o.subtotal, deliveryFee: o.deliveryFee, surgeFee: (o as any).surgeFee ?? 0, tip: o.tip,
+    pointsDiscount: (o as any).pointsDiscount ?? 0, total: o.total, payment: pm, paymentStatus: (o as any).paymentStatus ?? 'UNPAID',
+    refunded: o.refunded, refundReason: o.refundReason,
   })
 }))
 
@@ -1023,17 +1739,17 @@ app.post('/orders/:id/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, ke
   res.status(201).json({ ok: true })
 }))
 
-// The notification centre: the same messages that were sent as push, kept for 60 days.
+// The notification centre: the same messages that were sent as push, kept for 180 days (6 months).
 let lastNoticePruneAt = 0
 app.get('/notifications', need(), wrap(async (req, res) => {
   const uid = me(req).id
   const now = Date.now()
   if (now - lastNoticePruneAt > 6 * 3600_000) {
     lastNoticePruneAt = now
-    db.notice.deleteMany({ where: { createdAt: { lt: new Date(now - 60 * 86400000) } } }).catch(() => {})
+    db.notice.deleteMany({ where: { createdAt: { lt: new Date(now - 180 * 86400000) } } }).catch(() => {})
   }
   const [items, unread] = await Promise.all([
-    db.notice.findMany({ where: { userId: uid }, orderBy: { id: 'desc' }, take: 50 }),
+    db.notice.findMany({ where: { userId: uid }, orderBy: { id: 'desc' }, take: 100 }),
     db.notice.count({ where: { userId: uid, read: false } }),
   ])
   res.json({ unread, items: items.map((n) => ({ id: n.id, en: n.en, am: n.am, orderId: n.orderId, read: n.read, at: n.createdAt })) })
@@ -1051,10 +1767,33 @@ app.get('/admin/orders', admin, wrap(async (req, res) => {
   await expireOldOffers()
   const s = z.nativeEnum(OrderStatus).optional().safeParse(req.query.status)
   if (!s.success) return res.status(400).json({ error: 'INVALID' })
-  const orders = await db.order.findMany({ where: s.data ? { status: s.data } : {}, orderBy: { createdAt: 'desc' }, take: 200, include })
+  const rng = parseRangeQuery(req.query, 180)
+  const where: any = s.data ? { status: s.data } : {}
+  if (rng.isExplicit) where.createdAt = { gte: new Date(rng.fromMs), lte: new Date(rng.toMs) }
+  else where.createdAt = { gte: new Date(Date.now() - MAX_HISTORY_DAYS * 86400000) }
+  const orders = await db.order.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500, include })
   const pending = await db.dispatchOffer.findMany({ where: { status: 'PENDING', expiresAt: { gt: new Date() } }, include: { driver: { select: { name: true } } } })
-  const pMap = new Map(pending.map((p) => [p.orderId, { driverId: p.driverId, driverName: p.driver?.name ?? '', expiresAt: p.expiresAt }]))
-  res.json(orders.map((o) => ({ ...noPin(o), hasPin: !!o.deliveryPin, pendingOffer: pMap.get(o.id) ?? null })))
+  const pMap = new Map<number, { driverId: number; driverName: string; expiresAt: Date; wave: number; count: number; drivers: string[] }>()
+  for (const p of pending) {
+    const prev = pMap.get(p.orderId)
+    const dName = p.driver?.name ?? ''
+    if (!prev) {
+      pMap.set(p.orderId, { driverId: p.driverId, driverName: dName, expiresAt: p.expiresAt, wave: (p as any).wave ?? 1, count: 1, drivers: dName ? [dName] : [] })
+    } else {
+      prev.count++
+      if (dName) prev.drivers.push(dName)
+      prev.driverName = prev.drivers.length > 1 ? `${prev.drivers[0]} +${prev.drivers.length - 1}` : dName
+    }
+  }
+  res.json(orders.map((o) => {
+    const p = pMap.get(o.id)
+    return {
+      ...noPin(o),
+      hasPin: !!o.deliveryPin,
+      orderChannel: getOrderChannel(o.deliveryNote),
+      pendingOffer: p ? { driverId: p.driverId, driverName: p.driverName, expiresAt: p.expiresAt, wave: p.wave, count: p.count } : null,
+    }
+  }))
 }))
 
 async function loadAdminPinPayload(id: number) {
@@ -1226,14 +1965,18 @@ app.post('/admin/orders/:id/pin/resend-log', admin, wrap(async (req, res) => {
 }))
 
 app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
-  const b = z.object({ status: z.nativeEnum(OrderStatus), reason: z.string().trim().max(120).optional() }).safeParse(req.body)
+  const b = z.object({
+    status: z.nativeEnum(OrderStatus),
+    reason: z.string().trim().max(120).optional(),
+    prepMinutes: z.number().int().min(1).max(180).optional(),
+  }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const id = pid(req)
   const cur = await db.order.findUnique({ where: { id } })
   if (!cur) return res.status(404).json({ error: 'NOT_FOUND' })
   if (b.data.status === 'DELIVERED') return res.status(403).json({ error: 'DRIVER_ONLY' }) // only the rider can finish a delivery, with the customer's PIN
   if (!adminCanMove(cur.status, b.data.status)) return res.status(409).json({ error: 'INVALID_TRANSITION' })
-  log('info', 'admin_status', { admin: me(req).id, order: id, from: cur.status, to: b.data.status })
+  log('info', 'admin_status', { admin: me(req).id, order: id, from: cur.status, to: b.data.status, prepMinutes: b.data.prepMinutes })
   if (b.data.status === 'CANCELLED') {
     const c = await cancelOrder(id, 'ADMIN', b.data.reason || null, [cur.status])
     if (!c) return res.status(409).json({ error: 'WRONG_STATE' })
@@ -1241,8 +1984,11 @@ app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
   }
   const needsDriver: OrderStatus[] = ['ASSIGNED', 'ON_THE_WAY', 'DELIVERED']
   if (needsDriver.includes(b.data.status) && !cur.driverId) return res.status(409).json({ error: 'ASSIGN_DRIVER_FIRST' })
+  const prepData = b.data.status === 'PREPARING' && b.data.prepMinutes
+    ? { prepMinutes: b.data.prepMinutes, prepReadyAt: new Date(Date.now() + b.data.prepMinutes * 60000) }
+    : {}
   const o = await db.$transaction(async (tx) => {
-    const r = await tx.order.updateMany({ where: { id, status: cur.status }, data: { status: b.data.status, ...(b.data.status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } })
+    const r = await tx.order.updateMany({ where: { id, status: cur.status }, data: { status: b.data.status, ...prepData, ...(b.data.status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) } })
     if (r.count === 0) return null
     const u = await tx.order.findUniqueOrThrow({ where: { id } })
     if (u.driverId) {
@@ -1254,9 +2000,163 @@ app.patch('/admin/orders/:id/status', admin, wrap(async (req, res) => {
   if (!o) return res.status(409).json({ error: 'WRONG_STATE' })
   invalidateDriverOrdersCache(o.driverId)
   emit('order.status', o, { status: o.status })
-  if (o.status === 'PREPARING' || o.status === 'DELIVERED') scheduleDispatch()
+  if (o.status === 'PREPARING' || o.status === 'DELIVERED') await scheduleDispatchNow()
   res.json(noPin(o))
 }))
+
+app.get('/admin/payment-config', admin, wrap(async (_req, res) => {
+  res.json(await getPaymentConfig())
+}))
+
+app.patch('/admin/payment-config', admin, wrap(async (req, res) => {
+  const methodPatch = z.object({
+    enabled: z.boolean().optional(),
+    label: z.string().trim().min(2).max(40).optional(),
+    accountName: z.string().trim().min(2).max(80).optional(),
+    accountNumber: z.string().trim().min(3).max(40).optional(),
+  })
+  const b = z.object({
+    prepaidEnabled: z.boolean().optional(),
+    methods: z.object({
+      TELEBIRR: methodPatch.optional(),
+      CBE: methodPatch.optional(),
+      CBE_BIRR: methodPatch.optional(),
+    }).optional(),
+  }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const cur = await getPaymentConfig()
+  const next = mergePaymentConfig({
+    prepaidEnabled: b.data.prepaidEnabled ?? cur.prepaidEnabled,
+    methods: {
+      TELEBIRR: { ...cur.methods.TELEBIRR, ...(b.data.methods?.TELEBIRR || {}) },
+      CBE: { ...cur.methods.CBE, ...(b.data.methods?.CBE || {}) },
+      CBE_BIRR: { ...cur.methods.CBE_BIRR, ...(b.data.methods?.CBE_BIRR || {}) },
+    },
+  })
+  await db.appConfig.upsert({
+    where: { key: PAYMENT_CONFIG_KEY },
+    update: { value: JSON.stringify(next) },
+    create: { key: PAYMENT_CONFIG_KEY, value: JSON.stringify(next) },
+  })
+  paymentConfigCache = { value: next, exp: Date.now() + 30_000 }
+  log('info', 'admin_payment_config', { admin: me(req).id, prepaidEnabled: next.prepaidEnabled })
+  res.json(next)
+}))
+
+app.get('/admin/orders/:id/payment-proof', admin, wrap(async (req, res) => {
+  const o = await db.order.findUnique({
+    where: { id: pid(req) },
+    select: {
+      id: true,
+      orderType: true,
+      total: true,
+      paymentMethod: true,
+      paymentStatus: true,
+      paymentRef: true,
+      paymentProof: true,
+      user: { select: { name: true, phone: true } },
+    },
+  })
+  if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
+  res.json(o)
+}))
+
+app.patch('/admin/orders/:id/payment', admin, wrap(async (req, res) => {
+  const b = z.object({ status: z.enum(['PAID', 'REJECTED', 'PENDING_VERIFY']) }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  const ord = await db.order.findUnique({ where: { id }, select: { id: true, userId: true, driverId: true, total: true, paymentMethod: true, deliveryNote: true } })
+  if (!ord) return res.status(404).json({ error: 'NOT_FOUND' })
+  const updated = await db.order.update({
+    where: { id },
+    data: {
+      paymentStatus: b.data.status,
+      paymentVerifiedAt: b.data.status === 'PENDING_VERIFY' ? null : new Date(),
+      paymentVerifiedById: b.data.status === 'PENDING_VERIFY' ? null : me(req).id,
+    },
+  })
+  invalidateDriverOrdersCache(ord.driverId)
+  adminEmit('order.status', { orderId: id })
+  sseUser(ord.userId, 'order.status', { orderId: id })
+  if (b.data.status === 'PAID') {
+    pushUser(ord.userId, {
+      en: `Payment verified for Order #${id} (${ord.paymentMethod}) ✅`,
+      am: `የትዕዛዝ #${id} ቅድመ ክፍያ ተረጋግጧል ✅`,
+    }, id, { sendTelegram: 'ifBotOrder', deliveryNote: ord.deliveryNote }).catch(() => {})
+  } else if (b.data.status === 'REJECTED') {
+    pushUser(ord.userId, {
+      en: `Prepaid screenshot for Order #${id} could not be confirmed. Pay cash ETB ${ord.total} on delivery.`,
+      am: `የትዕዛዝ #${id} ቅድመ ክፍያ ስላልተረጋገጠ ETB ${ord.total} በጥሬ ገንዘብ ይክፈሉ።`,
+    }, id, { sendTelegram: 'ifBotOrder', deliveryNote: ord.deliveryNote }).catch(() => {})
+    if (ord.driverId) {
+      await driverNotify(ord.driverId, 'order.assigned', { orderId: id })
+    }
+  }
+  log('info', 'admin_payment_verify', { admin: me(req).id, order: id, paymentStatus: b.data.status })
+  res.json(noPin(updated))
+}))
+
+async function applyAutoPinOnAssign(orderId: number) {
+  const ord = await db.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, userId: true, deliveryNote: true, deliveryPin: true, user: { select: { phone: true } } },
+  })
+  if (!ord) return null
+  const channel = getOrderChannel(ord.deliveryNote)
+  if (channel === 'PHONE' || ord.deliveryPin) return ord.deliveryPin
+  const newPin = makePin()
+  const now = new Date()
+  let pinStatus: PinSmsStatus = 'PIN_GENERATED'
+  let telegramSent = false
+  if (channel === 'TELEGRAM' && TG_ON && ord.user?.phone) {
+    const link = await db.telegramLink.findUnique({ where: { phone: ord.user.phone } })
+    if (link?.chatId && !link.chatId.startsWith('web:')) {
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: link.chatId,
+            text: `🔐 GO DELIVERY — Handover PIN\n\n${buildCustomerPinSms(ord.id, newPin)}`,
+          }),
+        })
+        if (res.ok) {
+          pinStatus = 'SMS_SENT'
+          telegramSent = true
+        }
+      } catch { /* fallback cleanly to PIN_GENERATED */ }
+    }
+  }
+  await db.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: ord.id },
+      data: {
+        deliveryPin: newPin,
+        pinSmsStatus: pinStatus,
+        pinGeneratedAt: now,
+        pinGeneratedById: null,
+        pinGeneratedByName: 'System Auto',
+        pinAttempts: 0,
+      },
+    })
+    await tx.orderPinHistory.create({
+      data: {
+        orderId: ord.id,
+        action: channel === 'TELEGRAM' ? 'PIN_AUTO_TELEGRAM' : 'PIN_AUTO_APP',
+        actorRole: 'SYSTEM',
+        actorName: 'System Auto',
+        channel: channel === 'TELEGRAM' ? 'TELEGRAM_BOT' : 'CUSTOMER_APP',
+        note: channel === 'TELEGRAM'
+          ? (telegramSent ? 'Auto-generated PIN on driver assignment and sent via Telegram Bot' : 'Auto-generated PIN on driver assignment for Telegram order')
+          : 'Auto-generated PIN on driver assignment for Customer Orders view',
+      },
+    })
+  })
+  pinFails.reset('order' + ord.id)
+  if (channel === 'APP') sseUser(ord.userId, 'order.pin', { orderId: ord.id })
+  adminEmit('order.status', { orderId: ord.id })
+  return newPin
+}
 
 async function assignDriver(orderId: number, driverId: number) {
   const o = await db.$transaction(async (tx) => {
@@ -1271,6 +2171,7 @@ async function assignDriver(orderId: number, driverId: number) {
   })
   invalidateDriverOrdersCache(driverId)
   await closePendingOffersForOrder(orderId, driverId)
+  await applyAutoPinOnAssign(orderId).catch(() => {})
   return o
 }
 app.post('/admin/orders/:id/assign', admin, wrap(async (req, res) => {
@@ -1374,9 +2275,15 @@ app.post('/admin/orders/:id/refund', admin, wrap(async (req, res) => {
   const b = z.object({ reason: z.string().trim().max(120).optional() }).safeParse(req.body ?? {})
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const id = pid(req)
-  const r = await db.order.updateMany({ where: { id, refunded: false }, data: { refunded: true, refundedAt: new Date(), refundReason: b.data.reason || null } })
-  if (r.count === 0) return res.status(409).json({ error: 'ALREADY_REFUNDED_OR_MISSING' })
-  const o = await db.order.findUniqueOrThrow({ where: { id } })
+  const o = await db.$transaction(async (tx) => {
+    const cur = await tx.order.findUnique({ where: { id }, select: { id: true, userId: true, pointsUsed: true, refunded: true } })
+    if (!cur || cur.refunded) return null
+    const r = await tx.order.updateMany({ where: { id, refunded: false }, data: { refunded: true, refundedAt: new Date(), refundReason: b.data.reason || null } })
+    if (r.count === 0) return null
+    await refundOrderPointsIfNeeded(tx, cur, `Refunded points for refunded order #${id}`)
+    return tx.order.findUniqueOrThrow({ where: { id } })
+  })
+  if (!o) return res.status(409).json({ error: 'ALREADY_REFUNDED_OR_MISSING' })
   emit('order.refunded', o)
   pushUser(o.userId, { en: `Order #${o.id} was refunded`, am: `ትዕዛዝ #${o.id} ተመላሽ ተደርጓል` }, o.id, { sendTelegram: 'ifBotOrder', deliveryNote: o.deliveryNote }).catch(() => {})
   log('info', 'admin_refund', { admin: me(req).id, order: id, reason: b.data.reason })
@@ -1439,9 +2346,13 @@ app.patch('/admin/zones/:id', admin, wrap(async (req, res) => {
 app.get('/admin/finance', admin, wrap(async (_req, res) => {
   const orders = await db.order.findMany({
     where: { refunded: false, status: 'DELIVERED' },
-    select: { subtotal: true, deliveryFee: true, tip: true, platformCut: true, merchant: { select: { commissionPct: true } } },
+    select: {
+      orderType: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true,
+      paymentMethod: true, paymentStatus: true, pointsDiscount: true,
+      merchant: { select: { commissionPct: true } },
+    },
   })
-  const parts = orders.map((o) => splitOrder(o, o.merchant.commissionPct))
+  const parts = orders.map((o) => splitOrder(o, (o as any).orderType === 'ERRAND' ? 0 : o.merchant.commissionPct))
   const sum = (f: (x: ReturnType<typeof splitOrder>) => number) => parts.reduce((a, x) => a + f(x), 0)
   res.json({
     orders: orders.length, gmv: sum((x) => x.collected), commission: sum((x) => x.commission), platformCut: sum((x) => x.cut),
@@ -1467,10 +2378,20 @@ app.get('/driver/orders', driverOnly, wrap(async (req, res) => {
     const mine = await db.dispatchOffer.count({ where: { driverId: d.id, status: 'PENDING', expiresAt: { gt: new Date() } } })
     if (!mine) await autoDispatch(['PREPARING']).catch(() => {})
   }
-  res.json((await db.order.findMany({
+  const rows = await db.order.findMany({
     where: { driverId: d.id, status: { in: ['ASSIGNED', 'ON_THE_WAY'] } }, orderBy: { createdAt: 'asc' },
     include: { items: true, merchant: { select: { name: true, lat: true, lon: true } }, user: { select: { name: true, phone: true } } },
-  })).map((o) => ({ ...noPin(o), youKeep: o.deliveryFee - cutOf(o) + o.tip }))) // what the driver keeps from this order (never the owner's cut itself)
+  })
+  res.json(rows.map((o: any) => {
+    const prepaid = isPrepaidOrder(o)
+    const collectCash = prepaid ? 0 : Math.max(0, o.subtotal + o.deliveryFee + o.tip - (o.pointsDiscount ?? 0))
+    return {
+      ...noPin(o),
+      prepaid,
+      collectCash,
+      youKeep: o.deliveryFee - cutOf(o) + o.tip, // what the driver keeps from this order (never the owner's cut itself)
+    }
+  }))
 }))
 app.get('/driver/offers', driverOnly, wrap(async (req, res) => {
   const d = await myDriver(req)
@@ -1483,17 +2404,38 @@ app.get('/driver/offers', driverOnly, wrap(async (req, res) => {
       order: { include: { items: true, merchant: { select: { name: true, address: true, lat: true, lon: true } }, user: { select: { name: true } } } },
     },
   })
+  const orderIds = offers.map((x) => x.orderId)
+  const peerCounts = new Map<number, number>()
+  if (orderIds.length) {
+    const allPending = await db.dispatchOffer.findMany({ where: { orderId: { in: orderIds }, status: 'PENDING', expiresAt: { gt: new Date() } }, select: { orderId: true } })
+    for (const p of allPending) peerCounts.set(p.orderId, (peerCounts.get(p.orderId) ?? 0) + 1)
+  }
   res.json(offers.filter((x) => x.order && !x.order.driverId && ['CONFIRMED', 'PREPARING'].includes(x.order.status)).map((x) => {
-    const o = x.order
+    const o = x.order as any
+    const prepaid = isPrepaidOrder(o)
+    const collectCash = prepaid ? 0 : Math.max(0, o.subtotal + o.deliveryFee + o.tip - (o.pointsDiscount ?? 0))
+    const pLat = o.pickupLat ?? o.merchant.lat
+    const pLon = o.pickupLon ?? o.merchant.lon
     return {
       id: x.id,
       orderId: x.orderId,
+      wave: (x as any).wave ?? 1,
+      competingDrivers: peerCounts.get(x.orderId) ?? 1,
       expiresAt: x.expiresAt,
+      prepMinutes: o.prepMinutes ?? null,
+      prepReadyAt: o.prepReadyAt ?? null,
       youKeep: o.deliveryFee - cutOf(o) + o.tip,
-      distanceKm: haversineKm(o.merchant.lat, o.merchant.lon, o.custLat, o.custLon),
+      prepaid,
+      collectCash,
+      distanceKm: haversineKm(pLat, pLon, o.custLat, o.custLon),
       order: {
-        id: o.id, subtotal: o.subtotal, deliveryFee: o.deliveryFee, tip: o.tip, total: o.total,
+        id: o.id, orderType: o.orderType || 'SHOP', subtotal: o.subtotal, deliveryFee: o.deliveryFee, tip: o.tip, total: o.total,
+        paymentMethod: o.paymentMethod || 'CASH', paymentStatus: o.paymentStatus || 'UNPAID', prepaid, collectCash,
+        pickupLat: o.pickupLat ?? null, pickupLon: o.pickupLon ?? null, pickupAddress: o.pickupAddress ?? null,
+        errandTitle: o.errandTitle ?? null, errandDetails: o.errandDetails ?? null,
+        receiverName: o.receiverName ?? null, receiverPhone: o.receiverPhone ?? null,
         deliveryNote: o.deliveryNote, custLat: o.custLat, custLon: o.custLon,
+        prepMinutes: o.prepMinutes ?? null, prepReadyAt: o.prepReadyAt ?? null,
         items: o.items, merchant: o.merchant, user: o.user,
       },
     }
@@ -1523,6 +2465,7 @@ app.post('/driver/offers/:id/accept', driverOnly, wrap(async (req, res) => {
   })
   invalidateDriverOrdersCache(d.id)
   await closePendingOffersForOrder(offer.orderId, d.id)
+  await applyAutoPinOnAssign(o.id).catch(() => {})
   emit('order.status', o, { status: o.status, driverId: o.driverId })
   log('info', 'driver_offer_accepted', { driver: d.id, order: o.id, offer: offer.id })
   res.json(noPin(o))
@@ -1536,7 +2479,7 @@ app.post('/driver/offers/:id/decline', driverOnly, wrap(async (req, res) => {
     await db.dispatchOffer.update({ where: { id: offer.id }, data: { status: 'DECLINED' } })
     adminEmit('order.status', { orderId: offer.orderId })
     log('info', 'driver_offer_declined', { driver: d.id, order: offer.orderId, offer: offer.id })
-    scheduleDispatch()
+    await scheduleDispatchNow()
   }
   res.json({ ok: true })
 }))
@@ -1657,6 +2600,7 @@ app.patch('/driver/orders/:id/status', driverOnly, wrap(async (req, res) => {
     pinFails.reset(key)
     invalidateDriverOrdersCache(d.id)
     emit('order.status', completed, { status: completed.status })
+    void handleOrderDeliveredRewards(completed.id, completed.userId).catch(() => {})
     scheduleDispatch()
     return res.json(noPin(completed))
   }
@@ -1736,37 +2680,73 @@ const myShop = async (req: Request) => {
     include: { items: { orderBy: { id: 'asc' } }, zone: { select: { name: true } } },
   })
   if (!m) throw httpErr(403, 'NO_SHOP_PROFILE')
-  return m
+  return {
+    ...m,
+    isPaused: isMerchantPaused(m),
+    items: (m.items || []).map((it: any) => ({ ...it, options: parseMenuOptions(it.optionsJson) })),
+  }
 }
 app.get('/merchant/me', merchantOnly, wrap(async (req, res) => res.json(await myShop(req))))
 app.patch('/merchant/me', merchantOnly, wrap(async (req, res) => {
-  const b = z.object({ active: z.boolean().optional(), address: z.string().trim().min(3).max(200).optional() }).safeParse(req.body)
+  const b = z.object({
+    active: z.boolean().optional(),
+    address: z.string().trim().min(3).max(200).optional(),
+    pauseMinutes: z.number().int().min(0).max(240).optional(),
+  }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const m = await myShop(req)
-  const r = await db.merchant.update({ where: { id: m.id }, data: b.data })
+  const data: any = {}
+  if (b.data.active !== undefined) data.active = b.data.active
+  if (b.data.address !== undefined) data.address = b.data.address
+  if (b.data.pauseMinutes !== undefined) {
+    data.pausedUntil = b.data.pauseMinutes === 0 ? null : new Date(Date.now() + b.data.pauseMinutes * 60000)
+  }
+  const r = await db.merchant.update({ where: { id: m.id }, data })
   invalidateMerchantsCache()
-  res.json(r)
+  res.json({ ...r, isPaused: isMerchantPaused(r) })
 }))
 app.post('/merchant/items', merchantOnly, wrap(async (req, res) => {
-  const b = z.object({ name: z.string().trim().min(1).max(80), priceEtb: z.number().int().min(1).max(1000000) }).safeParse(req.body)
+  const optSchema = z.object({ name: z.string().trim().min(1).max(50), priceEtb: z.number().int().min(0).max(500000) })
+  const b = z.object({
+    name: z.string().trim().min(1).max(80),
+    priceEtb: z.number().int().min(1).max(1000000),
+    options: z.array(optSchema).max(12).optional(),
+  }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const m = await myShop(req)
   if (m.items.length >= 100) return res.status(409).json({ error: 'TOO_MANY_ITEMS' })
-  const it = await db.menuItem.create({ data: { merchantId: m.id, name: b.data.name, priceEtb: b.data.priceEtb, approved: false } })
+  const cleanOpts = (b.data.options || []).map((o) => ({ name: o.name.trim(), priceEtb: o.priceEtb }))
+  const it = await db.menuItem.create({
+    data: {
+      merchantId: m.id,
+      name: b.data.name,
+      priceEtb: b.data.priceEtb,
+      optionsJson: cleanOpts.length ? JSON.stringify(cleanOpts) : null,
+      approved: false,
+    },
+  })
   adminEmit('menu.pending', {})
-  res.status(201).json(it)
+  res.status(201).json({ ...it, options: cleanOpts })
 }))
 app.patch('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
+  const optSchema = z.object({ name: z.string().trim().min(1).max(50), priceEtb: z.number().int().min(0).max(500000) })
   const b = z.object({
-    name: z.string().trim().min(1).max(80).optional(), priceEtb: z.number().int().min(1).max(1000000).optional(), available: z.boolean().optional(),
+    name: z.string().trim().min(1).max(80).optional(),
+    priceEtb: z.number().int().min(1).max(1000000).optional(),
+    available: z.boolean().optional(),
+    options: z.array(optSchema).max(12).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const m = await myShop(req)
   const it = await db.menuItem.findFirst({ where: { id: pid(req), merchantId: m.id } })
   if (!it) return res.status(404).json({ error: 'NOT_FOUND' })
-  const { available, name, priceEtb } = b.data
+  const { available, name, priceEtb, options } = b.data
   const data: any = {}
   if (available !== undefined) data.available = available
+  if (options !== undefined) {
+    const cleanOpts = options.map((o) => ({ name: o.name.trim(), priceEtb: o.priceEtb }))
+    data.optionsJson = cleanOpts.length ? JSON.stringify(cleanOpts) : null
+  }
   let pending = false
   if (!it.approved) {
     if (name !== undefined) data.name = name
@@ -1776,7 +2756,7 @@ app.patch('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
     if (priceEtb !== undefined && priceEtb !== it.priceEtb) { data.pendingPrice = priceEtb; pending = true }
   }
   await db.menuItem.update({ where: { id: it.id }, data })
-  if (available !== undefined) invalidateMerchantsCache()
+  if (available !== undefined || options !== undefined) invalidateMerchantsCache()
   if (pending || !it.approved) adminEmit('menu.pending', {})
   res.json({ ok: true, pending })
 }))
@@ -1804,20 +2784,84 @@ app.get('/merchant/orders', merchantOnly, wrap(async (req, res) => {
 }))
 app.get('/merchant/orders/history', merchantOnly, wrap(async (req, res) => {
   const m = await myShop(req)
+  const rng = parseRangeQuery(req.query, 180)
   const rows = (await db.order.findMany({
-    where: { merchantId: m.id, status: { in: ['DELIVERED', 'CANCELLED'] } }, orderBy: { id: 'desc' }, take: 30,
+    where: { merchantId: m.id, status: { in: ['DELIVERED', 'CANCELLED'] }, createdAt: { gte: new Date(rng.fromMs), lte: new Date(rng.toMs) } },
+    orderBy: { id: 'desc' }, take: 300,
     include: { items: true, driver: { select: { name: true } } },
   })).map(noPin)
   const t0 = todayStartEAT()
   const doneToday = rows.filter((o: any) => o.status === 'DELIVERED' && !o.refunded && new Date(o.deliveredAt ?? o.createdAt).getTime() >= t0)
   res.json({
+    range: { from: rng.fromStr, to: rng.toStr, days: rng.days },
     todayCount: doneToday.length,
     todaySales: doneToday.reduce((s: number, o: any) => s + o.subtotal, 0),
     orders: rows,
   })
 }))
+app.get('/merchant/settlement', merchantOnly, wrap(async (req, res) => {
+  const m = await myShop(req)
+  const rng = parseRangeQuery(req.query, 180)
+  const [allDone, payouts] = await Promise.all([
+    db.order.findMany({
+      where: { merchantId: m.id, status: 'DELIVERED', refunded: false },
+      orderBy: { id: 'desc' },
+      take: 1500,
+      select: { id: true, subtotal: true, total: true, createdAt: true, deliveredAt: true },
+    }),
+    db.payout.findMany({
+      where: { kind: 'SHOP_PAYOUT', merchantId: m.id },
+      orderBy: { id: 'desc' },
+      take: 500,
+    }),
+  ])
+  const calc = (list: typeof allDone) => {
+    let sales = 0, commission = 0, owed = 0
+    for (const o of list) {
+      const sp = splitOrder({ subtotal: o.subtotal, deliveryFee: 0, tip: 0, platformCut: 0 }, m.commissionPct)
+      sales += o.subtotal; commission += sp.commission; owed += sp.shopOwed
+    }
+    return { ordersCount: list.length, sales, commission, owed }
+  }
+  const life = calc(allDone)
+  const paidOut = payouts.reduce((s, p) => s + p.amount, 0)
+  const stillOwed = life.owed - paidOut
+  const inRangeOrders = allDone.filter((o) => {
+    const t = new Date(o.deliveredAt ?? o.createdAt).getTime()
+    return t >= rng.fromMs && t <= rng.toMs
+  })
+  const rangeCalc = calc(inRangeOrders)
+  const inRangePayouts = payouts.filter((p) => {
+    const t = new Date(p.createdAt).getTime()
+    return t >= rng.fromMs && t <= rng.toMs
+  })
+  res.json({
+    shop: { id: m.id, name: m.name, commissionPct: m.commissionPct },
+    range: { from: rng.fromStr, to: rng.toStr, days: rng.days },
+    totals: {
+      ordersCount: life.ordersCount,
+      sales: life.sales,
+      commission: life.commission,
+      owed: life.owed,
+      paidOut,
+      stillOwed,
+    },
+    filtered: {
+      ordersCount: rangeCalc.ordersCount,
+      sales: rangeCalc.sales,
+      commission: rangeCalc.commission,
+      owed: rangeCalc.owed,
+      paidOut: inRangePayouts.reduce((s, p) => s + p.amount, 0),
+    },
+    records: inRangePayouts.slice(0, 100).map((p) => ({ id: p.id, amount: p.amount, note: p.note, at: p.createdAt })),
+    orders: inRangeOrders.slice(0, 150).map((o) => {
+      const sp = splitOrder({ subtotal: o.subtotal, deliveryFee: 0, tip: 0, platformCut: 0 }, m.commissionPct)
+      return { id: o.id, subtotal: o.subtotal, commission: sp.commission, shopOwed: sp.shopOwed, at: o.deliveredAt ?? o.createdAt }
+    }),
+  })
+}))
 app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => {
-  const b = z.object({ status: z.enum(['PREPARING', 'CANCELLED']) }).safeParse(req.body)
+  const b = z.object({ status: z.enum(['PREPARING', 'CANCELLED']), prepMinutes: z.number().int().min(1).max(180).optional() }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   const m = await myShop(req)
   const id = pid(req)
@@ -1826,17 +2870,25 @@ app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => 
     if (!c) return res.status(409).json({ error: 'WRONG_STATE' })
     return res.json(noPin(c))
   }
-  const r = await db.order.updateMany({ where: { id, merchantId: m.id, status: 'CONFIRMED' }, data: { status: b.data.status } })
+  const prepData = b.data.prepMinutes
+    ? { prepMinutes: b.data.prepMinutes, prepReadyAt: new Date(Date.now() + b.data.prepMinutes * 60000) }
+    : {}
+  const r = await db.order.updateMany({ where: { id, merchantId: m.id, status: 'CONFIRMED' }, data: { status: b.data.status, ...prepData } })
   if (r.count === 0) return res.status(409).json({ error: 'WRONG_STATE' })
   const o = await db.order.findUniqueOrThrow({ where: { id } })
   emit('order.status', o, { status: o.status })
-  scheduleDispatch() // the restaurant accepted: look for a rider now
+  await scheduleDispatchNow() // the restaurant accepted: look for a rider now
   res.json(noPin(o))
 }))
 
 app.get('/admin/zones', admin, wrap(async (_req, res) => res.json(await db.zone.findMany({ orderBy: { id: 'asc' } }))))
 app.get('/admin/merchants', admin, wrap(async (_req, res) => {
-  res.json(await db.merchant.findMany({ include: { owner: { select: { phone: true } }, zone: { select: { name: true } }, items: { orderBy: { id: 'asc' } } }, orderBy: [{ approved: 'asc' }, { id: 'desc' }] }))
+  const rows = await db.merchant.findMany({
+    where: { vertical: { not: 'Errand' } },
+    include: { owner: { select: { phone: true } }, zone: { select: { name: true } }, items: { orderBy: { id: 'asc' } } },
+    orderBy: [{ approved: 'asc' }, { id: 'desc' }],
+  })
+  res.json(rows.map((m: any) => ({ ...m, isPaused: isMerchantPaused(m), items: (m.items || []).map((it: any) => ({ ...it, options: parseMenuOptions(it.optionsJson) })) })))
 }))
 app.post('/admin/merchants/:id/approve', admin, wrap(async (req, res) => {
   const b = z.object({ approved: z.boolean(), zoneId: z.number().int().optional() }).safeParse(req.body)
@@ -1899,56 +2951,210 @@ app.get('/orders/summary', need(), wrap(async (req, res) => {
 
 app.get('/driver/earnings', driverOnly, wrap(async (req, res) => {
   const d = await myDriver(req)
-  const rows = await db.order.findMany({
-    where: { driverId: d.id, status: 'DELIVERED', refunded: false }, orderBy: { id: 'desc' }, take: 1000,
-    select: { id: true, deliveryFee: true, tip: true, platformCut: true, createdAt: true, deliveredAt: true, merchant: { select: { name: true } } },
-  })
-  const t0 = todayStartEAT(), w0 = t0 - 6 * 86400000
-  const at = (o: any) => (o.deliveredAt ?? o.createdAt).getTime()
-  const keeps = (o: any) => o.deliveryFee - cutOf(o) + o.tip // what the driver keeps: tip plus the driver's part of the fee
-  const sum = (list: any[]) => ({ count: list.length, amount: list.reduce((s, o) => s + keeps(o), 0) })
-  const [allDone, handedAgg] = await Promise.all([
-    db.order.findMany({ where: { driverId: d.id, status: 'DELIVERED', refunded: false }, select: { subtotal: true, deliveryFee: true, tip: true, platformCut: true } }),
-    db.payout.aggregate({ where: { kind: 'HANDIN', driverId: d.id }, _sum: { amount: true } }),
+  const rng = parseRangeQuery(req.query, 180)
+  const [rows, payouts] = await Promise.all([
+    db.order.findMany({
+      where: { driverId: d.id, status: 'DELIVERED', refunded: false }, orderBy: { id: 'desc' }, take: 1500,
+      select: {
+        id: true, orderType: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true, total: true,
+        paymentMethod: true, paymentStatus: true, pointsDiscount: true,
+        createdAt: true, deliveredAt: true, merchant: { select: { name: true } },
+      },
+    }),
+    db.payout.findMany({
+      where: { kind: 'HANDIN', driverId: d.id },
+      orderBy: { id: 'desc' },
+      take: 500,
+    }),
   ])
-  const mustHandIn = allDone.reduce((a, o) => a + o.subtotal + cutOf(o), 0)
-  const handedIn = handedAgg._sum.amount ?? 0
+  const t0 = todayStartEAT(), w0 = t0 - 6 * 86400000
+  const at = (o: any) => new Date(o.deliveredAt ?? o.createdAt).getTime()
+  const partsOf = (o: any) => splitOrder(o, 0)
+  const sum = (list: any[]) => ({ count: list.length, amount: list.reduce((s, o) => s + partsOf(o).driverKeeps, 0) })
+  const allParts = rows.map((o) => ({ o, sp: partsOf(o) }))
+  const collected = allParts.reduce((a, x) => a + x.sp.collected, 0)
+  const driverKeeps = allParts.reduce((a, x) => a + x.sp.driverKeeps, 0)
+  const mustHandIn = allParts.reduce((a, x) => a + x.sp.handIn, 0)
+  const prepaidCount = allParts.filter((x) => x.sp.prepaid).length
+  const prepaidEarned = allParts.filter((x) => x.sp.prepaid).reduce((a, x) => a + x.sp.driverKeeps, 0)
+  const handedIn = payouts.reduce((a, p) => a + p.amount, 0)
+  const inRangeRows = rows.filter((o) => {
+    const t = at(o)
+    return t >= rng.fromMs && t <= rng.toMs
+  })
+  const inRangePayouts = payouts.filter((p) => {
+    const t = new Date(p.createdAt).getTime()
+    return t >= rng.fromMs && t <= rng.toMs
+  })
   res.json({
-    cash: { mustHandIn, handedIn, toHandIn: mustHandIn - handedIn }, tips: allDone.reduce((a, o) => a + o.tip, 0),
-    today: sum(rows.filter((o) => at(o) >= t0)), week: sum(rows.filter((o) => at(o) >= w0)), all: sum(rows),
-    recent: rows.slice(0, 30).map((o) => ({ id: o.id, shop: o.merchant.name, amount: keeps(o), at: o.deliveredAt ?? o.createdAt })),
+    range: { from: rng.fromStr, to: rng.toStr, days: rng.days },
+    cash: { collected, driverKeeps, mustHandIn, handedIn, toHandIn: mustHandIn - handedIn, prepaidCount, prepaidEarned },
+    tips: rows.reduce((a, o) => a + o.tip, 0),
+    today: sum(rows.filter((o) => at(o) >= t0)),
+    week: sum(rows.filter((o) => at(o) >= w0)),
+    filtered: sum(inRangeRows),
+    all: sum(rows),
+    records: inRangePayouts.slice(0, 100).map((p) => ({ id: p.id, amount: p.amount, note: p.note, at: p.createdAt })),
+    recent: inRangeRows.slice(0, 200).map((o: any) => {
+      const sp = partsOf(o)
+      return {
+        id: o.id,
+        shop: o.orderType === 'ERRAND' ? (o.errandTitle || 'GO Errand') : o.merchant.name,
+        orderType: o.orderType || 'SHOP',
+        prepaid: sp.prepaid,
+        paymentMethod: o.paymentMethod || 'CASH',
+        amount: sp.driverKeeps,
+        collected: sp.collected,
+        handIn: sp.handIn,
+        tip: o.tip,
+        at: o.deliveredAt ?? o.createdAt,
+      }
+    }),
   })
 }))
 
-app.get('/admin/stats', admin, wrap(async (_req, res) => {
+app.get('/driver/leaderboard', need(), wrap(async (req, res) => {
+  const role = me(req).role
+  if (role !== 'DRIVER' && role !== 'ADMIN') return res.status(403).json({ error: 'FORBIDDEN' })
+  let myDriverId: number | null = null
+  if (role === 'DRIVER') {
+    const d = await myDriver(req)
+    myDriverId = d.id
+  }
+  const w0 = todayStartEAT() - 6 * 86400000
+  const [drivers, weekOrders, reviews] = await Promise.all([
+    db.driver.findMany({ select: { id: true, name: true, vehicle: true, status: true } }),
+    db.order.findMany({
+      where: { status: 'DELIVERED', refunded: false, driverId: { not: null } },
+      select: { driverId: true, createdAt: true, deliveredAt: true },
+    }),
+    db.review.findMany({
+      where: { driverId: { not: null }, driverStars: { not: null } },
+      select: { driverId: true, driverStars: true },
+    }),
+  ])
+  const countMap = new Map<number, number>()
+  for (const o of weekOrders) {
+    if (!o.driverId) continue
+    const t = new Date(o.deliveredAt ?? o.createdAt).getTime()
+    if (t >= w0) countMap.set(o.driverId, (countMap.get(o.driverId) ?? 0) + 1)
+  }
+  const starAgg = new Map<number, { sum: number; cnt: number }>()
+  for (const r of reviews) {
+    if (!r.driverId || r.driverStars == null) continue
+    const prev = starAgg.get(r.driverId) ?? { sum: 0, cnt: 0 }
+    prev.sum += r.driverStars
+    prev.cnt++
+    starAgg.set(r.driverId, prev)
+  }
+  const leaders = drivers
+    .map((dr) => {
+      const st = starAgg.get(dr.id)
+      const rating = st && st.cnt > 0 ? Math.round((st.sum / st.cnt) * 10) / 10 : null
+      return {
+        id: dr.id,
+        name: dr.name,
+        vehicle: dr.vehicle,
+        deliveries: countMap.get(dr.id) ?? 0,
+        rating,
+        ratingCount: st?.cnt ?? 0,
+        isMe: myDriverId === dr.id,
+      }
+    })
+    .sort((a, b) => (b.deliveries - a.deliveries) || ((b.rating ?? 0) - (a.rating ?? 0)) || (a.id - b.id))
+    .map((row, idx) => ({ rank: idx + 1, ...row }))
+  res.json({ weekFrom: eatDateStr(w0), weekTo: eatDateStr(), leaders })
+}))
+
+app.get('/admin/stats', admin, wrap(async (req, res) => {
+  const rng = parseRangeQuery(req.query, 180)
+  const visDaysRaw = Number(req.query.vdays ?? req.query.days ?? 14)
+  const visDays = Number.isFinite(visDaysRaw) && visDaysRaw >= 1 ? Math.min(MAX_HISTORY_DAYS, Math.round(visDaysRaw)) : 14
   const orders = await db.order.findMany({
-    select: { status: true, refunded: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true, createdAt: true, deliveredAt: true,
-      merchant: { select: { id: true, name: true, commissionPct: true } }, driver: { select: { id: true, name: true } } },
+    select: {
+      orderType: true, status: true, refunded: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true,
+      pointsDiscount: true, surgeFee: true, paymentMethod: true, paymentStatus: true, createdAt: true, deliveredAt: true,
+      merchant: { select: { id: true, name: true, commissionPct: true, vertical: true } },
+      driver: { select: { id: true, name: true } },
+      items: { select: { name: true, qty: true, price: true } },
+    },
   })
   const t0 = todayStartEAT()
   const at = (o: any) => (o.deliveredAt ?? o.createdAt).getTime()
   const done = orders.filter((o) => o.status === 'DELIVERED' && !o.refunded)
-  const com = (o: any) => Math.round((o.subtotal * o.merchant.commissionPct) / 100)
+  const inRangeDone = done.filter((o) => at(o) >= rng.fromMs && at(o) <= rng.toMs)
+  const inRangeCreated = orders.filter((o) => o.createdAt.getTime() >= rng.fromMs && o.createdAt.getTime() <= rng.toMs)
+  const com = (o: any) => ((o as any).orderType === 'ERRAND' || o.merchant.vertical === 'Errand') ? 0 : Math.round((o.subtotal * o.merchant.commissionPct) / 100)
   const drivers = new Map<number, any>()
   const shops = new Map<number, any>()
-  for (const o of done) {
+  const analyticsScope = rng.isExplicit ? inRangeDone : done
+  for (const o of analyticsScope) {
     if (o.driver) {
       const d = drivers.get(o.driver.id) ?? { id: o.driver.id, name: o.driver.name, deliveries: 0, today: 0, amount: 0 }
       const pay = o.deliveryFee - cutOf(o) + o.tip
       d.deliveries++; d.amount += pay; if (at(o) >= t0) d.today += pay
       drivers.set(o.driver.id, d)
     }
-    const s = shops.get(o.merchant.id) ?? { id: o.merchant.id, name: o.merchant.name, orders: 0, sales: 0, commission: 0 }
-    s.orders++; s.sales += o.subtotal; s.commission += com(o)
-    shops.set(o.merchant.id, s)
+    if ((o as any).orderType !== 'ERRAND' && o.merchant.vertical !== 'Errand') {
+      const s = shops.get(o.merchant.id) ?? { id: o.merchant.id, name: o.merchant.name, orders: 0, sales: 0, commission: 0 }
+      s.orders++; s.sales += o.subtotal; s.commission += com(o)
+      shops.set(o.merchant.id, s)
+    }
   }
+  // Hourly EAT distribution & top items & net profit analytics
+  const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, sales: 0 }))
+  const itemAgg = new Map<string, { name: string; qty: number; revenue: number }>()
+  for (const o of inRangeCreated) {
+    if (o.status === 'CANCELLED' || o.refunded) continue
+    const eatHour = new Date(o.createdAt.getTime() + 3 * 3600 * 1000).getUTCHours()
+    if (hourly[eatHour]) {
+      hourly[eatHour].orders++
+      hourly[eatHour].sales += o.subtotal
+    }
+    if ((o as any).orderType !== 'ERRAND') {
+      for (const it of (o as any).items || []) {
+        const key = String(it.name || '').split(' (')[0].trim() || String(it.name || '')
+        const cur = itemAgg.get(key) ?? { name: key, qty: 0, revenue: 0 }
+        cur.qty += it.qty || 1
+        cur.revenue += (it.price || 0) * (it.qty || 1)
+        itemAgg.set(key, cur)
+      }
+    }
+  }
+  const profitCommission = analyticsScope.reduce((s, o) => s + com(o), 0)
+  const profitCut = analyticsScope.reduce((s, o) => s + cutOf(o), 0)
+  const pointsSubsidy = analyticsScope.reduce((s, o: any) => s + (o.pointsDiscount ?? 0), 0)
+  const prepaidDone = analyticsScope.filter((o: any) => isPrepaidOrder(o))
+  const unverifiedPrepaidCount = orders.filter((o: any) => o.status !== 'CANCELLED' && !o.refunded && o.paymentMethod !== 'CASH' && o.paymentStatus === 'PENDING_VERIFY').length
   const doneToday = done.filter((o) => at(o) >= t0)
-  const visitors = await getVisitorSummary()
+  const visitors = await getVisitorSummary(visDays, req.query.from ? rng.fromStr : undefined, req.query.to ? rng.toStr : undefined)
   res.json({
+    range: { from: rng.fromStr, to: rng.toStr, days: rng.days },
     today: { orders: orders.filter((o) => o.createdAt.getTime() >= t0).length, sales: doneToday.reduce((s, o) => s + o.subtotal, 0), commission: doneToday.reduce((s, o) => s + com(o), 0) },
+    filtered: {
+      orders: inRangeCreated.length,
+      delivered: inRangeDone.length,
+      cancelled: inRangeCreated.filter((o) => o.status === 'CANCELLED').length,
+      sales: inRangeDone.reduce((s, o) => s + o.subtotal, 0),
+      commission: inRangeDone.reduce((s, o) => s + com(o), 0),
+      driverPay: inRangeDone.reduce((s, o) => s + o.deliveryFee - cutOf(o) + o.tip, 0),
+    },
     all: {
       orders: orders.length, delivered: done.length, cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
       sales: done.reduce((s, o) => s + o.subtotal, 0), commission: done.reduce((s, o) => s + com(o), 0), driverPay: done.reduce((s, o) => s + o.deliveryFee - cutOf(o) + o.tip, 0),
+    },
+    analytics: {
+      hourly,
+      topItems: [...itemAgg.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 6),
+      profit: {
+        commission: profitCommission,
+        platformCut: profitCut,
+        pointsSubsidy,
+        netProfit: profitCommission + profitCut - pointsSubsidy,
+        prepaidCount: prepaidDone.length,
+        prepaidTotal: prepaidDone.reduce((s, o: any) => s + o.total, 0),
+        unverifiedPrepaidCount,
+      },
     },
     visitors,
     drivers: [...drivers.values()].sort((a, b) => b.amount - a.amount),
@@ -1965,12 +3171,100 @@ app.patch('/admin/settings', admin, wrap(async (req, res) => {
     platformCut: z.number().int().min(0).max(500).optional(),
     autoAccept: z.number().int().min(0).max(1).optional(),
     askDriverFirst: z.number().int().min(0).max(1).optional(),
+    surgeActive: z.number().int().min(0).max(1).optional(),
+    surgeFee: z.number().int().min(0).max(500).optional(),
   }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   for (const [key, value] of Object.entries(b.data)) if (value !== undefined) await db.setting.upsert({ where: { key }, update: { value }, create: { key: key as string, value: value as number } })
   invalidateFeesCache()
   if (b.data.askDriverFirst === 0) scheduleDispatch()
   res.json(await getFees())
+}))
+
+async function buildDailyClosingReport(targetDate?: string) {
+  const dateStr = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : eatDateStr()
+  const eatOffset = 3 * 3600 * 1000
+  const fromMs = new Date(`${dateStr}T00:00:00.000Z`).getTime() - eatOffset
+  const toMs = new Date(`${dateStr}T23:59:59.999Z`).getTime() - eatOffset
+  const [orders, visitors] = await Promise.all([
+    db.order.findMany({
+      select: {
+        id: true, orderType: true, status: true, refunded: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true,
+        pointsDiscount: true, paymentMethod: true, paymentStatus: true, total: true, createdAt: true, deliveredAt: true,
+        merchant: { select: { name: true, commissionPct: true, vertical: true } },
+        driver: { select: { name: true } },
+      },
+    }),
+    getVisitorSummary(1, dateStr, dateStr),
+  ])
+  const inRangeCreated = orders.filter((o) => {
+    const t = o.createdAt.getTime()
+    return t >= fromMs && t <= toMs
+  })
+  const delivered = orders.filter((o) => {
+    if (o.status !== 'DELIVERED' || o.refunded) return false
+    const t = (o.deliveredAt ?? o.createdAt).getTime()
+    return t >= fromMs && t <= toMs
+  })
+  const cancelledCount = inRangeCreated.filter((o) => o.status === 'CANCELLED').length
+  const errandsCount = delivered.filter((o: any) => o.orderType === 'ERRAND').length
+  const com = (o: any) => (o.orderType === 'ERRAND' || o.merchant?.vertical === 'Errand') ? 0 : Math.round((o.subtotal * (o.merchant?.commissionPct ?? 0)) / 100)
+  const grossSales = delivered.reduce((s, o) => s + o.subtotal, 0)
+  const deliveryFees = delivered.reduce((s, o) => s + o.deliveryFee, 0)
+  const commission = delivered.reduce((s, o) => s + com(o), 0)
+  const platformCut = delivered.reduce((s, o) => s + cutOf(o), 0)
+  const pointsDiscount = delivered.reduce((s, o: any) => s + (o.pointsDiscount ?? 0), 0)
+  const netProfit = commission + platformCut - pointsDiscount
+  const prepaidTotal = delivered.filter((o: any) => isPrepaidOrder(o)).reduce((s, o) => s + o.total, 0)
+  const cashTotal = delivered.filter((o: any) => !isPrepaidOrder(o)).reduce((s, o: any) => s + Math.max(0, o.subtotal + o.deliveryFee + o.tip - (o.pointsDiscount ?? 0)), 0)
+  const pendingPrepaid = orders.filter((o: any) => o.status !== 'CANCELLED' && !o.refunded && o.paymentMethod !== 'CASH' && o.paymentStatus === 'PENDING_VERIFY').length
+
+  const shopCounts = new Map<string, number>()
+  const driverCounts = new Map<string, number>()
+  for (const o of delivered) {
+    if ((o as any).orderType !== 'ERRAND' && o.merchant?.name) shopCounts.set(o.merchant.name, (shopCounts.get(o.merchant.name) ?? 0) + 1)
+    if (o.driver?.name) driverCounts.set(o.driver.name, (driverCounts.get(o.driver.name) ?? 0) + 1)
+  }
+  const topShop = [...shopCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+  const topRider = [...driverCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+
+  const text = [
+    `📊 GO DELIVERY — Daily Closing Report (${dateStr} EAT)`,
+    `Orders created: ${inRangeCreated.length} · Delivered: ${delivered.length} (Errands: ${errandsCount}) · Cancelled: ${cancelledCount}`,
+    `Shop sales: ETB ${grossSales} · Delivery fees: ETB ${deliveryFees}`,
+    `Commission: ETB ${commission} + Cut: ETB ${platformCut} - Points: ETB ${pointsDiscount} = Net Profit: ETB ${netProfit}`,
+    `Prepaid verified: ETB ${prepaidTotal} · Cash collected: ETB ${cashTotal}${pendingPrepaid ? ` · Pending prepaid verify: ${pendingPrepaid}` : ''}`,
+    `Visitors today: ${visitors.todayUnique} unique (${visitors.todayVisits} visits)`,
+    ...(topShop ? [`🏆 Top Shop: ${topShop[0]} (${topShop[1]} orders)`] : []),
+    ...(topRider ? [`🛵 Top Rider: ${topRider[0]} (${topRider[1]} trips)`] : []),
+  ].join('\n')
+
+  return {
+    date: dateStr,
+    created: inRangeCreated.length,
+    delivered: delivered.length,
+    cancelled: cancelledCount,
+    errands: errandsCount,
+    grossSales,
+    deliveryFees,
+    commission,
+    platformCut,
+    pointsDiscount,
+    netProfit,
+    prepaidTotal,
+    cashTotal,
+    pendingPrepaid,
+    visitorsUnique: visitors.todayUnique,
+    text,
+  }
+}
+
+app.post('/admin/reports/daily-telegram', admin, wrap(async (req, res) => {
+  const b = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).safeParse(req.body ?? {})
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const report = await buildDailyClosingReport(b.data.date)
+  const sent = await notifyAdminTelegram(report.text)
+  res.json({ ok: true, sent, report })
 }))
 
 app.get('/admin/menu-approvals', admin, wrap(async (_req, res) => {
@@ -2321,6 +3615,7 @@ const botDeps: BotDeps = {
   onCustomerCreated: (user, source) => {
     void notifyNewCustomerRegistration({ id: user.id, name: user.name, phone: user.phone, source }).catch(() => {})
   },
+  onRequestDailyReport: () => buildDailyClosingReport().then((r) => r.text),
 }
 
 const sendBotReply = async (chatId: string, reply: BotReply) => {
@@ -2356,6 +3651,7 @@ const BOT_COMMANDS = [
   { command: 'cart', description: 'View cart and place COD order' },
   { command: 'orders', description: 'Track or cancel your orders' },
   { command: 'lang', description: 'Switch English / Amharic' },
+  { command: 'report', description: 'Admin daily closing summary' },
   { command: 'help', description: 'Show all bot commands' },
 ]
 
@@ -2690,7 +3986,7 @@ app.get('/addresses', need(), wrap(async (req, res) => {
   res.json(await db.savedAddress.findMany({ where: { userId: me(req).id }, orderBy: { id: 'asc' } }))
 }))
 app.post('/addresses', need(), wrap(async (req, res) => {
-  const b = z.object({ label: z.enum(['Home', 'Work', 'Other']), note: z.string().trim().max(120).optional(), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).safeParse(req.body)
+  const b = z.object({ label: z.enum(['Home', 'Work', 'Family', 'Other']), note: z.string().trim().max(120).optional(), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).safeParse(req.body)
   if (!b.success) return res.status(400).json({ error: 'INVALID' })
   if ((await db.savedAddress.count({ where: { userId: me(req).id } })) >= 10) return res.status(409).json({ error: 'TOO_MANY_ADDRESSES' })
   res.status(201).json(await db.savedAddress.create({ data: { userId: me(req).id, label: b.data.label, note: b.data.note || null, lat: b.data.lat, lon: b.data.lon } }))
@@ -2718,8 +4014,15 @@ app.post('/push/unsubscribe', need(), wrap(async (req, res) => {
 }))
 app.post('/push/test', need(), wrap(async (req, res) => {
   const subs = await db.pushSub.findMany({ where: { userId: me(req).id } })
-  const r = await pushUser(me(req).id, { en: 'Push notifications are active 🔔', am: 'የማሳወቂያ መልዕክቶች በትክክል እየሰሩ ናቸው 🔔' })
-  res.json({ ok: PUSH_ON && r.sent > 0, pushOn: PUSH_ON, subscriptions: subs.length, sent: r.sent, failed: r.failed })
+  const r = await pushUser(me(req).id, { en: 'Push notifications are active 🔔', am: 'የማሳወቂያ መልዕክቶች በትክክል እየሰሩ ናቸው 🔔' }, undefined, { kind: 'test', tag: 'go-test' })
+  res.json({
+    ok: PUSH_ON && r.sent > 0,
+    pushOn: PUSH_ON,
+    subscriptions: subs.length,
+    sent: r.sent,
+    failed: r.failed,
+    lastError: r.lastError || (subs.length === 0 ? 'NO_BROWSER_SUBSCRIPTION' : lastPushError || null),
+  })
 }))
 
 /* ---------- money records (Phase 2): who earned what, who handed in cash, who was paid ---------- */
@@ -2727,11 +4030,15 @@ async function computeMoney() {
   const [orders, sums, drivers, merchants] = await Promise.all([
     db.order.findMany({
       where: { status: 'DELIVERED', refunded: false },
-      select: { driverId: true, merchantId: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true, merchant: { select: { commissionPct: true } } },
+      select: {
+        driverId: true, merchantId: true, orderType: true, subtotal: true, deliveryFee: true, tip: true, platformCut: true,
+        paymentMethod: true, paymentStatus: true, pointsDiscount: true,
+        merchant: { select: { commissionPct: true, vertical: true } },
+      },
     }),
     db.payout.groupBy({ by: ['kind', 'driverId', 'merchantId'], _sum: { amount: true } }),
     db.driver.findMany({ select: { id: true, name: true } }),
-    db.merchant.findMany({ select: { id: true, name: true } }),
+    db.merchant.findMany({ select: { id: true, name: true, vertical: true } }),
   ])
   const handed = new Map<number, number>(), paid = new Map<number, number>()
   for (const g of sums) {
@@ -2744,16 +4051,19 @@ async function computeMoney() {
   const dName = new Map(drivers.map((d) => [d.id, d.name])), mName = new Map(merchants.map((m) => [m.id, m.name]))
   let ownerKeeps = 0, cutTotal = 0, commissionTotal = 0
   for (const o of orders) {
-    const x = splitOrder(o, o.merchant.commissionPct)
+    const isErrand = (o as any).orderType === 'ERRAND' || o.merchant?.vertical === 'Errand'
+    const x = splitOrder(o, isErrand ? 0 : o.merchant.commissionPct)
     ownerKeeps += x.ownerKeeps; cutTotal += x.cut; commissionTotal += x.commission
     if (o.driverId != null) {
       const d = dRows.get(o.driverId) ?? { id: o.driverId, name: dName.get(o.driverId) ?? '?', deliveries: 0, collected: 0, driverKeeps: 0, mustHandIn: 0 }
       d.deliveries++; d.collected += x.collected; d.driverKeeps += x.driverKeeps; d.mustHandIn += x.handIn
       dRows.set(o.driverId, d)
     }
-    const s = sRows.get(o.merchantId) ?? { id: o.merchantId, name: mName.get(o.merchantId) ?? '?', orders: 0, sales: 0, commission: 0, owed: 0 }
-    s.orders++; s.sales += o.subtotal; s.commission += x.commission; s.owed += x.shopOwed
-    sRows.set(o.merchantId, s)
+    if (!isErrand) {
+      const s = sRows.get(o.merchantId) ?? { id: o.merchantId, name: mName.get(o.merchantId) ?? '?', orders: 0, sales: 0, commission: 0, owed: 0 }
+      s.orders++; s.sales += o.subtotal; s.commission += x.commission; s.owed += x.shopOwed
+      sRows.set(o.merchantId, s)
+    }
   }
   for (const id of handed.keys()) if (!dRows.has(id)) dRows.set(id, { id, name: dName.get(id) ?? '?', deliveries: 0, collected: 0, driverKeeps: 0, mustHandIn: 0 })
   for (const id of paid.keys()) if (!sRows.has(id)) sRows.set(id, { id, name: mName.get(id) ?? '?', orders: 0, sales: 0, commission: 0, owed: 0 })
@@ -2783,10 +4093,23 @@ app.get('/admin/statement', admin, wrap(async (_req, res) => {
   })
 }))
 
-app.get('/admin/money', admin, wrap(async (_req, res) => {
-  const [m, recent, refunds] = await Promise.all([computeMoney(), db.payout.findMany({ orderBy: { id: 'desc' }, take: 30 }), refundList(30)])
+app.get('/admin/money', admin, wrap(async (req, res) => {
+  const rng = parseRangeQuery(req.query, 180)
+  const dateWhere = { gte: new Date(rng.fromMs), lte: new Date(rng.toMs) }
+  const [m, recent, refunds] = await Promise.all([
+    computeMoney(),
+    db.payout.findMany({ where: { createdAt: dateWhere }, orderBy: { id: 'desc' }, take: 200 }),
+    db.order.findMany({
+      where: { refunded: true, refundedAt: dateWhere },
+      orderBy: [{ refundedAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+      select: { id: true, total: true, status: true, refundReason: true, refundedAt: true, merchant: { select: { name: true } } },
+    }),
+  ])
   res.json({
-    drivers: m.drivers, shops: m.shops, totals: m.totals, refunds,
+    range: { from: rng.fromStr, to: rng.toStr, days: rng.days },
+    drivers: m.drivers, shops: m.shops, totals: m.totals,
+    refunds: refunds.map((o) => ({ id: o.id, shop: o.merchant.name, total: o.total, reason: o.refundReason, at: o.refundedAt })),
     recent: recent.map((p) => ({
       id: p.id, kind: p.kind, amount: p.amount, note: p.note, at: p.createdAt,
       who: p.kind === 'HANDIN' ? m.names.d.get(p.driverId ?? -1) ?? '?' : m.names.m.get(p.merchantId ?? -1) ?? '?',
@@ -2984,10 +4307,10 @@ app.patch('/admin/inquiries/:id', admin, wrap(async (req, res) => {
 
 // An organized copy of the important data for the admin to download (no password hashes, no push keys, no login codes, no PINs).
 app.get('/admin/backup', admin, wrap(async (req, res) => {
-  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries, visitors] = await Promise.all([
-    db.city.findMany(), db.zone.findMany(), db.user.findMany({ select: { id: true, name: true, phone: true, role: true, createdAt: true } }),
+  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries, referrals, pointTxs, visitors] = await Promise.all([
+    db.city.findMany(), db.zone.findMany(), db.user.findMany({ select: { id: true, name: true, phone: true, role: true, points: true, referralCode: true, createdAt: true } }),
     db.merchant.findMany(), db.menuItem.findMany(), db.driver.findMany(), db.order.findMany({ orderBy: { id: 'asc' } }), db.orderItem.findMany(), db.setting.findMany(), db.savedAddress.findMany(), db.payout.findMany({ orderBy: { id: 'asc' } }), db.review.findMany({ orderBy: { id: 'asc' } }),
-    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 500 }), getVisitorSummary(),
+    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 500 }), db.referral.findMany({ orderBy: { id: 'asc' } }), db.pointTx.findMany({ orderBy: { id: 'asc' } }), getVisitorSummary(MAX_HISTORY_DAYS),
   ])
   const userMap = new Map(users.map((u) => [u.id, u]))
   const merMap = new Map(merchants.map((m) => [m.id, m.name]))
@@ -3017,6 +4340,8 @@ app.get('/admin/backup', admin, wrap(async (req, res) => {
       totalShops: merchants.length,
       totalDrivers: drivers.length,
       totalInquiries: inquiries.length,
+      totalReferrals: referrals.length,
+      totalPointTxs: pointTxs.length,
       visitors,
     },
     cities,
@@ -3032,6 +4357,8 @@ app.get('/admin/backup', admin, wrap(async (req, res) => {
     payouts,
     reviews,
     inquiries,
+    referrals,
+    pointTxs,
   }
   log('info', 'admin_backup', { admin: me(req).id })
   res.set('Content-Disposition', `attachment; filename="go-delivery-backup-${new Date().toISOString().slice(0, 10)}.json"`)
@@ -3146,7 +4473,13 @@ async function ensureDurameDatabase() {
         db.inquiry.count(),
         db.appConfig.count(),
         db.orderPinHistory.count(),
-        db.order.findFirst({ select: { id: true, pinSmsStatus: true, pinAttempts: true } }),
+        db.referral.count(),
+        db.pointTx.count(),
+        db.user.findFirst({ select: { id: true, referralCode: true, points: true } }),
+        db.merchant.findFirst({ select: { id: true, pausedUntil: true } }),
+        db.menuItem.findFirst({ select: { id: true, optionsJson: true } }),
+        db.order.findFirst({ select: { id: true, orderType: true, pinSmsStatus: true, pinAttempts: true, prepMinutes: true, prepReadyAt: true, paymentMethod: true, paymentStatus: true, scheduledFor: true, pointsDiscount: true, surgeFee: true } }),
+        db.dispatchOffer.findFirst({ select: { id: true, wave: true } }),
       ])
     } catch (schemaErr: any) {
       const code = String(schemaErr?.code || '')
@@ -3170,6 +4503,8 @@ async function ensureDurameDatabase() {
       ['platformCut', 5],
       ['autoAccept', 1],
       ['askDriverFirst', 1],
+      ['surgeActive', 0],
+      ['surgeFee', 15],
     ]
     for (const [key, value] of defaults) {
       const cur = await db.setting.findUnique({ where: { key } })
@@ -3283,7 +4618,61 @@ async function ensureDurameDatabase() {
   }
 }
 
-export { app, db, ensureDurameDatabase }
+const remindedScheduledOrders = new Set<number>()
+async function runPeriodicAutomations() {
+  if (!dbReadyDone) return
+  try {
+    // 1) Scheduled order reminder (~30m before scheduledFor) & due dispatch trigger (<=35m before scheduledFor)
+    const nowMs = Date.now()
+    const dueScheduled = await db.order.findMany({
+      where: { status: { in: ['CONFIRMED', 'PREPARING'] }, driverId: null, scheduledFor: { not: null } },
+      select: { id: true, scheduledFor: true, status: true, merchant: { select: { name: true, ownerId: true } } },
+    })
+    let shouldDispatch = false
+    for (const o of dueScheduled) {
+      if (!o.scheduledFor) continue
+      const diffMs = new Date(o.scheduledFor).getTime() - nowMs
+      if (diffMs <= 35 * 60000) {
+        shouldDispatch = true
+        if (!remindedScheduledOrders.has(o.id) && diffMs >= -5 * 60000) {
+          remindedScheduledOrders.add(o.id)
+          if (remindedScheduledOrders.size > 500) remindedScheduledOrders.clear()
+          tellAdmins({
+            en: `⏰ Scheduled Order #${o.id} (${o.merchant?.name || 'Order'}) is due soon`,
+            am: `⏰ የታቀደ ትዕዛዝ #${o.id} (${o.merchant?.name || ''}) ሊዘጋጅ ሰዓቱ ደርሷል`,
+          }, o.id)
+          if (o.merchant?.ownerId) {
+            pushUser(o.merchant.ownerId, {
+              en: `⏰ Scheduled Order #${o.id} is due in ~${Math.max(1, Math.round(diffMs / 60000))} min`,
+              am: `⏰ የታቀደ ትዕዛዝ #${o.id} ለማዘጋጀት ሰዓቱ ደርሷል`,
+            }, o.id, { kind: 'order.created' }).catch(() => {})
+          }
+        }
+      }
+    }
+    if (shouldDispatch) scheduleDispatch()
+
+    // 2) Automated Daily 9:00 PM EAT Telegram Admin Report
+    const eatNow = new Date(nowMs + 3 * 3600 * 1000)
+    if (eatNow.getUTCHours() >= 21) {
+      const todayEat = eatNow.toISOString().slice(0, 10)
+      const marker = await db.appConfig.findUnique({ where: { key: 'last_daily_report_date' } })
+      if (marker?.value !== todayEat) {
+        await db.appConfig.upsert({
+          where: { key: 'last_daily_report_date' },
+          update: { value: todayEat },
+          create: { key: 'last_daily_report_date', value: todayEat },
+        })
+        const report = await buildDailyClosingReport(todayEat)
+        await notifyAdminTelegram(report.text)
+      }
+    }
+  } catch (e) {
+    log('warn', 'periodic_automation_failed', { err: String(e) })
+  }
+}
+
+export { app, db, ensureDurameDatabase, buildDailyClosingReport }
 
 if (process.env.GO_DELIVERY_NO_LISTEN !== '1') {
   const port = Number(process.env.PORT) === 8080 ? 3000 : (Number(process.env.PORT) || 3000)
@@ -3292,7 +4681,9 @@ if (process.env.GO_DELIVERY_NO_LISTEN !== '1') {
     dbReadyPromise = ensureDurameDatabase()
     void initTelegramLive()
   })
-  const stop = async () => { stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }
+  const periodicTimer = setInterval(() => { void runPeriodicAutomations() }, 60_000)
+  periodicTimer.unref?.()
+  const stop = async () => { clearInterval(periodicTimer); stopTelegramPolling(); server.close(); await db.$disconnect(); process.exit(0) }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
 }

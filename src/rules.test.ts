@@ -136,3 +136,60 @@ test('average stars: one decimal, nothing when nobody rated', () => {
   assert.equal(avgStars(4.666), 4.7)
   assert.equal(avgStars(5), 5)
 })
+
+import { surgeOf, isPrepaidOrder, DEFAULT_PAYMENT_CONFIG, makeReferralCode, parseMenuOptions, sanitizeImageDataUrl } from './rules'
+
+test('surge fee, prepaid payment splits, referral code & add-on helpers', () => {
+  const sf = { feeBase: 25, feeBaseKm: 1, feePerKm: 10, surgeActive: 1, surgeFee: 15 }
+  assert.equal(surgeOf(sf), 15)
+  assert.equal(surgeOf({ surgeActive: 0, surgeFee: 15 }), 0)
+  assert.equal(feeFor(1, sf), 40)
+  assert.equal(feeBreakdown(2, sf).surge, 15)
+  assert.equal(feeBreakdown(2, sf).fee, 50)
+
+  // Prepaid order: driver collects 0, handIn = -driverKeeps
+  const pre = splitOrder({
+    subtotal: 300,
+    deliveryFee: 35,
+    tip: 15,
+    platformCut: 10,
+    paymentMethod: 'TELEBIRR',
+    paymentStatus: 'PAID',
+    pointsDiscount: 0,
+  }, 10)
+  assert.equal(pre.prepaid, true)
+  assert.equal(pre.collected, 0)
+  assert.equal(pre.driverKeeps, 40)
+  assert.equal(pre.handIn, -40)
+  assert.equal(pre.shopOwed, 270)
+  assert.equal(pre.ownerKeeps, 40)
+
+  // Rejected prepaid falls back to COD
+  assert.equal(isPrepaidOrder({ paymentMethod: 'TELEBIRR', paymentStatus: 'REJECTED' }), false)
+  const rej = splitOrder({
+    subtotal: 300,
+    deliveryFee: 35,
+    tip: 15,
+    platformCut: 10,
+    paymentMethod: 'TELEBIRR',
+    paymentStatus: 'REJECTED',
+    pointsDiscount: 20,
+  }, 10)
+  assert.equal(rej.prepaid, false)
+  assert.equal(rej.collected, 330)
+  assert.equal(rej.handIn, 290)
+  assert.equal(rej.ownerKeeps, 20)
+
+  assert.equal(DEFAULT_PAYMENT_CONFIG.methods.TELEBIRR.accountName, 'Bealu Derese')
+  assert.equal(DEFAULT_PAYMENT_CONFIG.methods.TELEBIRR.accountNumber, '0974550540')
+  assert.equal(DEFAULT_PAYMENT_CONFIG.methods.CBE.accountNumber, '1000152205086')
+  assert.equal(DEFAULT_PAYMENT_CONFIG.methods.CBE_BIRR.accountNumber, '0974550540')
+
+  assert.equal(makeReferralCode('Abebe Kebede', 7), 'GO-ABEB7')
+  assert.deepEqual(parseMenuOptions('[{"name":"Extra Cheese","priceEtb":30},{"name":"","priceEtb":10}]'), [
+    { name: 'Extra Cheese', priceEtb: 30 },
+  ])
+  assert.equal(sanitizeImageDataUrl('javascript:alert(1)'), null)
+  assert.ok(sanitizeImageDataUrl('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+})
+

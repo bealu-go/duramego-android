@@ -62,6 +62,7 @@ export type BotDeps = {
   onMerchantApproved?: () => void
   onPinChanged?: (orderId: number) => void
   onCustomerCreated?: (user: { id: number; name: string; phone: string }, source: string) => void | Promise<void>
+  onRequestDailyReport?: () => Promise<string>
 }
 
 const SESSION_TTL_MS = 24 * 3600 * 1000
@@ -1261,6 +1262,18 @@ export async function handleBotInput(
     }
     return adminHomeReply(deps, s)
   }
+  if (lower === '/report') {
+    if (!isAdmin) {
+      return {
+        text: `⛔ Admin access is restricted to ${BOT_ADMIN_PHONE}.`,
+        buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]],
+      }
+    }
+    const reportText = deps.onRequestDailyReport
+      ? await deps.onRequestDailyReport()
+      : '📊 Daily report helper not connected.'
+    return { text: reportText, buttons: [[{ text: '🛡️ Admin Panel', callbackData: 'adm:home' }]] }
+  }
   if (lower === '/menu' || lower === '/shops' || lower === '/browse') return listShopsReply(deps, s, 'All')
   if (lower === '/construction' || lower === '/hardware') return listShopsReply(deps, s, 'Construction Material')
   if (lower === '/food') return listShopsReply(deps, s, 'Food')
@@ -1277,7 +1290,7 @@ export async function handleBotInput(
     if (Number.isInteger(id) && id > 0) return cancelBotOrder(deps, s, id)
   }
   if (lower === '/help') {
-    const helpTxt = isAdmin ? `${t.help}\n/admin — Admin panel (Inbox, Approvals, Orders)` : t.help
+    const helpTxt = isAdmin ? `${t.help}\n/admin — Admin panel (Inbox, Approvals, Orders)\n/report — Today's closing financial report` : t.help
     return { text: helpTxt, buttons: [[{ text: `⬅️ ${t.backHome}`, callbackData: 'home' }]] }
   }
 

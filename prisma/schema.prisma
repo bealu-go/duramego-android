@@ -57,17 +57,23 @@ model Zone {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String
-  phone        String   @unique
-  passwordHash String
-  role         Role     @default(CUSTOMER)
-  orders       Order[]
-  driver       Driver?
-  addresses    SavedAddress[]
-  pushSubs     PushSub[]
-  shop         Merchant?
-  createdAt    DateTime @default(now())
+  id                Int            @id @default(autoincrement())
+  name              String
+  phone             String         @unique
+  passwordHash      String
+  role              Role           @default(CUSTOMER)
+  referralCode      String?        @unique
+  referredById      Int?
+  points            Int            @default(0)
+  orders            Order[]
+  driver            Driver?
+  addresses         SavedAddress[]
+  pushSubs          PushSub[]
+  shop              Merchant?
+  referralsGiven    Referral[]     @relation("ReferrerUser")
+  referralsReceived Referral[]     @relation("RefereeUser")
+  pointTxs          PointTx[]
+  createdAt         DateTime       @default(now())
 }
 
 model Merchant {
@@ -83,6 +89,7 @@ model Merchant {
   commissionPct Int        @default(8)
   active        Boolean    @default(true)
   approved      Boolean    @default(true)
+  pausedUntil   DateTime?
   address       String?
   ownerId       Int?       @unique
   owner         User?      @relation(fields: [ownerId], references: [id])
@@ -91,15 +98,16 @@ model Merchant {
 }
 
 model MenuItem {
-  id         Int      @id @default(autoincrement())
-  merchantId Int
-  merchant   Merchant @relation(fields: [merchantId], references: [id])
-  name       String
-  priceEtb   Int
-  available  Boolean  @default(true)
-  approved   Boolean  @default(true)
+  id           Int      @id @default(autoincrement())
+  merchantId   Int
+  merchant     Merchant @relation(fields: [merchantId], references: [id])
+  name         String
+  priceEtb     Int
+  available    Boolean  @default(true)
+  approved     Boolean  @default(true)
   pendingName  String?
   pendingPrice Int?
+  optionsJson  String?
 }
 
 model Driver {
@@ -121,41 +129,61 @@ model Driver {
 }
 
 model Order {
-  id          Int         @id @default(autoincrement())
-  userId      Int
-  user        User        @relation(fields: [userId], references: [id])
-  merchantId  Int
-  merchant    Merchant    @relation(fields: [merchantId], references: [id])
-  zoneId      Int
-  zone        Zone        @relation(fields: [zoneId], references: [id])
-  driverId    Int?
-  driver      Driver?     @relation(fields: [driverId], references: [id])
-  status      OrderStatus @default(CONFIRMED)
-  subtotal    Int
-  deliveryFee Int
-  tip         Int         @default(0)
-  total       Int
-  custLat     Float
-  custLon     Float
-  refunded    Boolean     @default(false)
-  deliveryNote String?
-  deliveredAt        DateTime?
-  deliveryPin        String?
-  pinSmsStatus       String?
-  pinGeneratedAt     DateTime?
-  pinGeneratedById   Int?
-  pinGeneratedByName String?
-  pinAttempts        Int               @default(0)
-  cancelReason       String?
-  cancelledBy        String?
-  platformCut        Int               @default(0)
-  refundReason       String?
-  refundedAt         DateTime?
-  review             Review?
-  createdAt          DateTime          @default(now())
-  items              OrderItem[]
-  offers             DispatchOffer[]
-  pinHistory         OrderPinHistory[]
+  id                  Int               @id @default(autoincrement())
+  userId              Int
+  user                User              @relation(fields: [userId], references: [id])
+  merchantId          Int
+  merchant            Merchant          @relation(fields: [merchantId], references: [id])
+  zoneId              Int
+  zone                Zone              @relation(fields: [zoneId], references: [id])
+  driverId            Int?
+  driver              Driver?           @relation(fields: [driverId], references: [id])
+  orderType           String            @default("SHOP")
+  status              OrderStatus       @default(CONFIRMED)
+  subtotal            Int
+  deliveryFee         Int
+  surgeFee            Int               @default(0)
+  tip                 Int               @default(0)
+  pointsUsed          Int               @default(0)
+  pointsDiscount      Int               @default(0)
+  total               Int
+  custLat             Float
+  custLon             Float
+  pickupLat           Float?
+  pickupLon           Float?
+  pickupAddress       String?
+  errandTitle         String?
+  errandDetails       String?
+  receiverName        String?
+  receiverPhone       String?
+  scheduledFor        DateTime?
+  paymentMethod       String            @default("CASH")
+  paymentStatus       String            @default("UNPAID")
+  paymentRef          String?
+  paymentProof        String?
+  paymentVerifiedAt   DateTime?
+  paymentVerifiedById Int?
+  refunded            Boolean           @default(false)
+  deliveryNote        String?
+  deliveredAt         DateTime?
+  deliveryPin         String?
+  pinSmsStatus        String?
+  pinGeneratedAt      DateTime?
+  pinGeneratedById    Int?
+  pinGeneratedByName  String?
+  pinAttempts         Int               @default(0)
+  cancelReason        String?
+  cancelledBy         String?
+  platformCut         Int               @default(0)
+  refundReason        String?
+  refundedAt          DateTime?
+  prepMinutes         Int?
+  prepReadyAt         DateTime?
+  review              Review?
+  createdAt           DateTime          @default(now())
+  items               OrderItem[]
+  offers              DispatchOffer[]
+  pinHistory          OrderPinHistory[]
 
   @@index([status, createdAt])
 }
@@ -285,6 +313,7 @@ model DispatchOffer {
   driverId  Int
   driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
   status    String   @default("PENDING")
+  wave      Int      @default(1)
   expiresAt DateTime
   createdAt DateTime @default(now())
 
@@ -314,3 +343,30 @@ model Inquiry {
   @@index([status, createdAt])
 }
 
+model Referral {
+  id          Int       @id @default(autoincrement())
+  referrerId  Int
+  referrer    User      @relation("ReferrerUser", fields: [referrerId], references: [id], onDelete: Cascade)
+  refereeId   Int       @unique
+  referee     User      @relation("RefereeUser", fields: [refereeId], references: [id], onDelete: Cascade)
+  status      String    @default("SIGNED_UP")
+  batchNo     Int?
+  qualifiedAt DateTime?
+  rewardedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([referrerId, status])
+}
+
+model PointTx {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  delta     Int
+  kind      String
+  orderId   Int?
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
