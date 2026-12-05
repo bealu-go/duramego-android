@@ -99,10 +99,23 @@ test('Telegram Bot auto-creates customer account for new shared phone and reques
 
 test('Telegram webhook URL & secret header validation rejects unsafe URLs and wrong secrets', () => {
   assert.equal(isValidWebhookUrl('https://duramego.example.com/telegram/webhook'), true)
+  assert.equal(isValidWebhookUrl('https://fcm.googleapis.com/fcm/send/abc123'), true)
   assert.equal(isValidWebhookUrl('http://duramego.example.com/telegram/webhook'), false)
   assert.equal(isValidWebhookUrl('https://localhost/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://sub.localhost/telegram/webhook'), false)
   assert.equal(isValidWebhookUrl('https://127.0.0.1/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://127.0.0.2/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://0.0.0.0/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://100.64.0.1/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://169.254.169.254/latest/meta-data/'), false)
   assert.equal(isValidWebhookUrl('https://192.168.1.5/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://[::1]/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://[fe80::1]/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://[fc00::1]/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://[::ffff:127.0.0.1]/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://user:pass@duramego.example.com/telegram/webhook'), false)
+  assert.equal(isValidWebhookUrl('https://metadata.google.internal/computeMetadata/v1/'), false)
+  assert.equal(isValidWebhookUrl('https://intranet/webhook'), false)
 
   assert.equal(verifySecretHeader('my-secret-token', 'my-secret-token'), true)
   assert.equal(verifySecretHeader('my-secret-token', 'wrong'), false)

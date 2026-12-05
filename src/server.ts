@@ -75,6 +75,68 @@ app.use((req, res, next) => {
 })
 // Light check for the free pinger: it does NOT touch the database, so Neon can sleep and keep its free compute hours.
 app.get('/ping', (_req, res) => res.json({ ok: true }))
+
+function reqOrigin(req: Request): string {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim() === 'http' ? 'http' : 'https'
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'godelivery.et').split(',')[0].trim()
+  const safeHost = /^[a-z0-9.-]+(:\d{1,5})?$/i.test(rawHost) ? rawHost : 'godelivery.et'
+  return `${proto}://${safeHost}`
+}
+
+app.get('/robots.txt', (req, res) => {
+  const origin = reqOrigin(req)
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  res.setHeader('Cache-Control', 'public, max-age=3600')
+  res.send(`User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: ${origin}/sitemap.xml\n`)
+})
+
+app.get('/sitemap.xml', (req, res) => {
+  const origin = reqOrigin(req)
+  const nowDate = new Date().toISOString().slice(0, 10)
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+  res.setHeader('Cache-Control', 'public, max-age=3600')
+  res.send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${origin}/</loc>
+    <lastmod>${nowDate}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${origin}/llms.txt</loc>
+    <lastmod>${nowDate}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>
+`)
+})
+
+app.get('/llms.txt', (req, res) => {
+  const origin = reqOrigin(req)
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  res.setHeader('Cache-Control', 'public, max-age=3600')
+  res.send(`# GO DELIVERY (GoDelivery)
+
+> Durame's on-demand delivery platform connecting customers, shops, and motorbike, bicycle, and foot couriers across Kembata Zone, Ethiopia.
+
+## Overview
+- **Service Area**: Live across Durame (10+ km delivery radius).
+- **Daily Hours**: 7:30 AM – 10:00 PM (EAT).
+- **Categories**: Food & Restaurants, Groceries & Staples, Retail & Gifts, and compact Construction Tools & Supplies.
+- **Channels**: Web (${origin}), Android app (.apk download on website), and Telegram Bot (@GoDeliveryEtBot).
+- **Pricing & Payment**: No subscription plans or membership fees. Customers pay per order via Cash on Delivery after reviewing the exact order total at checkout.
+- **Order Limits**: Designed for prepared meals, groceries, retail items, and compact courier-ready hardware items that fit a motorbike, bicycle, or courier bag (up to 20 units per line item).
+- **Cancellations & Support**: Orders can be cancelled right from the order tracking screen before a rider is assigned, or by contacting dispatch. Missing or wrong items are handled promptly by our dispatch team before handover is finalized.
+- **Languages**: English and Amharic.
+
+## Contact
+- **Phones**: 0983058537 / 0986635784
+- **Email**: godelivery251@gmail.com
+- **Telegram**: @GoDeliveryEtBot / @Godeliveryet
+`)
+})
 let dbReadyPromise: Promise<void> | null = null
 let dbReadyDone = false
 app.use(async (_req, _res, next) => {
@@ -156,6 +218,50 @@ const overlayDriverPos = <T extends { id: number; lat: number; lon: number; last
 }
 const etaOf = (km: number) => { const a = Math.round(12 + km * 4); return { etaMin: a, etaMax: a + 10 } }
 const todayStartEAT = () => { const off = 3 * 3600 * 1000; return Math.floor((Date.now() + off) / 86400000) * 86400000 - off }
+const eatDateStr = (ts = Date.now()) => new Date(ts + 3 * 3600 * 1000).toISOString().slice(0, 10)
+
+const VISITOR_KEY = 'visitor_stats'
+const VISITOR_COOKIE = 'gd_vid'
+type VisitorDay = { date: string; visits: number; unique: number }
+type VisitorState = { totalVisits: number; totalUnique: number; webVisits: number; appVisits: number; daily: VisitorDay[] }
+let visitorState: VisitorState | null = null
+const visitorDailySeen = new Map<string, Set<string>>()
+let visitorChain: Promise<any> = Promise.resolve()
+
+async function ensureVisitorState(): Promise<VisitorState> {
+  if (visitorState) return visitorState
+  try {
+    const row = await db.appConfig.findUnique({ where: { key: VISITOR_KEY } })
+    if (row?.value) {
+      const p = JSON.parse(row.value)
+      visitorState = {
+        totalVisits: Number(p.totalVisits) || 0,
+        totalUnique: Number(p.totalUnique) || 0,
+        webVisits: Number(p.webVisits) || 0,
+        appVisits: Number(p.appVisits) || 0,
+        daily: Array.isArray(p.daily) ? p.daily.slice(-30) : [],
+      }
+      return visitorState
+    }
+  } catch { /* fallback to empty state */ }
+  visitorState = { totalVisits: 0, totalUnique: 0, webVisits: 0, appVisits: 0, daily: [] }
+  return visitorState
+}
+
+async function getVisitorSummary() {
+  const st = await ensureVisitorState()
+  const today = eatDateStr()
+  const td = st.daily.find((d) => d.date === today)
+  return {
+    todayUnique: td?.unique ?? 0,
+    todayVisits: td?.visits ?? 0,
+    totalUnique: st.totalUnique,
+    totalVisits: st.totalVisits,
+    webVisits: st.webVisits,
+    appVisits: st.appVisits,
+    daily: st.daily.slice(-14),
+  }
+}
 
 const SESSION_COOKIE = 'dm_sess'
 const SESSION_MAX_AGE_SEC = 7 * 24 * 60 * 60
@@ -218,6 +324,59 @@ function clearSessionCookie(req: Request, res: Response) {
   ]
   res.append('Set-Cookie', parts.join('; '))
 }
+function setVisitorCookie(req: Request, res: Response, vid: string) {
+  const https = isHttpsReq(req)
+  const parts = [
+    `${VISITOR_COOKIE}=${encodeURIComponent(vid)}`,
+    'HttpOnly',
+    'Path=/',
+    `Max-Age=${365 * 86400}`,
+    https ? 'SameSite=None' : 'SameSite=Lax',
+    ...(https ? ['Secure', 'Partitioned'] : []),
+  ]
+  res.append('Set-Cookie', parts.join('; '))
+}
+app.post('/visit', rateLimit({ windowMs: 60 * 1000, max: 30 }), wrap(async (req, res) => {
+  const mode = req.body?.mode === 'app' ? 'app' : 'web'
+  const rawVid = parseCookie(req.headers.cookie, VISITOR_COOKIE)
+  const hasValid = !!rawVid && /^[a-f0-9]{16,32}$/i.test(rawVid)
+  const vid = hasValid ? rawVid! : crypto.randomBytes(12).toString('hex')
+  if (!hasValid) setVisitorCookie(req, res, vid)
+  const result = await (visitorChain = visitorChain.then(async () => {
+    const st = await ensureVisitorState()
+    const today = eatDateStr()
+    for (const k of [...visitorDailySeen.keys()]) {
+      if (k !== today) visitorDailySeen.delete(k)
+    }
+    let set = visitorDailySeen.get(today)
+    if (!set) {
+      set = new Set<string>()
+      visitorDailySeen.set(today, set)
+    }
+    const isNewToday = !set.has(vid)
+    if (isNewToday && set.size < 50_000) set.add(vid)
+    st.totalVisits++
+    if (!hasValid) st.totalUnique++
+    if (mode === 'app') st.appVisits++
+    else st.webVisits++
+    let day = st.daily.find((d) => d.date === today)
+    if (!day) {
+      day = { date: today, visits: 0, unique: 0 }
+      st.daily.push(day)
+      if (st.daily.length > 30) st.daily = st.daily.slice(-30)
+    }
+    day.visits++
+    if (isNewToday) day.unique++
+    await db.appConfig.upsert({
+      where: { key: VISITOR_KEY },
+      update: { value: JSON.stringify(st) },
+      create: { key: VISITOR_KEY, value: JSON.stringify(st) },
+    }).catch(() => {})
+    return { todayUnique: day.unique, todayVisits: day.visits, totalUnique: st.totalUnique, totalVisits: st.totalVisits }
+  }))
+  res.json({ ok: true, ...result })
+}))
+
 const extractToken = (req: Request): { token?: string; viaCookie: boolean } => {
   const h = req.headers.authorization
   if (h?.startsWith('Bearer ')) return { token: h.slice(7), viaCookie: false }
@@ -701,7 +860,10 @@ app.get('/cities/resolve', wrap(async (req, res) => {
 
 /* ---------- customer ---------- */
 app.get('/merchants', wrap(async (req, res) => {
-  const q = z.object({ cityId: z.coerce.number().int(), vertical: z.string().optional() }).safeParse(req.query)
+  const q = z.object({
+    cityId: z.coerce.number().int().min(1).max(10000),
+    vertical: z.enum(['Food', 'Grocery', 'Construction Material', 'Local Retail']).optional(),
+  }).safeParse(req.query)
   if (!q.success) return res.status(400).json({ error: 'INVALID' })
   const isAuthed = !!authOf(req)
   const cacheKey = `${q.data.cityId}:${q.data.vertical || ''}:${isAuthed ? '1' : '0'}`
@@ -723,6 +885,7 @@ app.get('/merchants', wrap(async (req, res) => {
       : (items || []).map(({ priceEtb: _p, ...itRest }: any) => itRest)
     return { ...mRest, ...(isAuthed ? { lat, lon } : {}), zone: safeZone, items: safeItems, rating: rm.get(m.id) ?? { avg: null, count: 0 } }
   })
+  if (merchantsCache.size >= 100) merchantsCache.clear()
   merchantsCache.set(cacheKey, { data, exp: Date.now() + 30_000 })
   res.json(data)
 }))
@@ -793,17 +956,18 @@ app.post('/orders/:id/cancel', need(), wrap(async (req, res) => {
   res.json(noPin(o))
 }))
 
-// Live tracking: only the customer of the order, only while a rider is on it. Never returns the delivery PIN.
+// Live tracking: only the customer of the order across active statuses; rider info shown once assigned. Never returns the delivery PIN.
 app.get('/orders/:id/track', need(), wrap(async (req, res) => {
   const o = await db.order.findFirst({
     where: { id: pid(req), userId: me(req).id },
-    include: { driver: { select: { id: true, name: true, vehicle: true, lat: true, lon: true, lastSeen: true } }, merchant: { select: { name: true, lat: true, lon: true } } },
+    include: { driver: { select: { id: true, name: true, vehicle: true, lat: true, lon: true, lastSeen: true } }, merchant: { select: { name: true, address: true, lat: true, lon: true } } },
   })
   if (!o) return res.status(404).json({ error: 'NOT_FOUND' })
-  const active = o.status === 'ASSIGNED' || o.status === 'ON_THE_WAY'
-  const drv = active && o.driver ? overlayDriverPos(o.driver) : null
+  const riderActive = o.status === 'ASSIGNED' || o.status === 'ON_THE_WAY'
+  const drv = riderActive && o.driver ? overlayDriverPos(o.driver) : null
   res.json({
-    id: o.id, status: o.status, pinSmsStatus: o.pinSmsStatus ?? null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
+    id: o.id, status: o.status, createdAt: o.createdAt, total: o.total, deliveryFee: o.deliveryFee,
+    pinSmsStatus: o.pinSmsStatus ?? null, merchant: o.merchant, cust: { lat: o.custLat, lon: o.custLon },
     driver: drv ? { name: drv.name, vehicle: drv.vehicle, lat: drv.lat, lon: drv.lon, lastSeen: drv.lastSeen } : null,
   })
 }))
@@ -1779,12 +1943,14 @@ app.get('/admin/stats', admin, wrap(async (_req, res) => {
     shops.set(o.merchant.id, s)
   }
   const doneToday = done.filter((o) => at(o) >= t0)
+  const visitors = await getVisitorSummary()
   res.json({
     today: { orders: orders.filter((o) => o.createdAt.getTime() >= t0).length, sales: doneToday.reduce((s, o) => s + o.subtotal, 0), commission: doneToday.reduce((s, o) => s + com(o), 0) },
     all: {
       orders: orders.length, delivered: done.length, cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
       sales: done.reduce((s, o) => s + o.subtotal, 0), commission: done.reduce((s, o) => s + com(o), 0), driverPay: done.reduce((s, o) => s + o.deliveryFee - cutOf(o) + o.tip, 0),
     },
+    visitors,
     drivers: [...drivers.values()].sort((a, b) => b.amount - a.amount),
     shops: [...shops.values()].sort((a, b) => b.sales - a.sales),
   })
@@ -1883,6 +2049,7 @@ async function sendAdminEmailDetailed(subject: string, text: string, html: strin
   const cfg = getSmtpConfig()
   const to = getAdminNotifyEmail()
   if (!cfg || !to) return { ok: false, error: 'SMTP_NOT_CONFIGURED' }
+  const safeSubject = String(subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200) || '[GO DELIVERY] Notification'
   try {
     const transporter = nodemailer.createTransport({
       host: cfg.host,
@@ -1893,8 +2060,8 @@ async function sendAdminEmailDetailed(subject: string, text: string, html: strin
       greetingTimeout: 8000,
       socketTimeout: 10000,
     })
-    await transporter.sendMail({ from: `"GO DELIVERY" <${cfg.from}>`, to, subject, text, html })
-    log('info', 'admin_email_sent', { to, subject })
+    await transporter.sendMail({ from: `"GO DELIVERY" <${cfg.from}>`, to, subject: safeSubject, text, html })
+    log('info', 'admin_email_sent', { to, subject: safeSubject })
     return { ok: true }
   } catch (e: any) {
     const msg = String(e?.message || e)
@@ -2538,7 +2705,7 @@ app.delete('/addresses/:id', need(), wrap(async (req, res) => {
 app.get('/push/key', (_req, res) => res.json({ key: PUSH_ON ? VAPID_PUB : null }))
 app.post('/push/subscribe', need(), wrap(async (req, res) => {
   const b = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().max(300), auth: z.string().max(100) }), lang: z.enum(['en', 'am']).default('en') }).safeParse(req.body)
-  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  if (!b.success || !isValidWebhookUrl(b.data.endpoint)) return res.status(400).json({ error: 'INVALID' })
   const data = { userId: me(req).id, p256dh: b.data.keys.p256dh, auth: b.data.keys.auth, lang: b.data.lang }
   await db.pushSub.upsert({ where: { endpoint: b.data.endpoint }, update: data, create: { endpoint: b.data.endpoint, ...data } })
   res.json({ ok: true })
@@ -2815,16 +2982,61 @@ app.patch('/admin/inquiries/:id', admin, wrap(async (req, res) => {
   res.json(updated)
 }))
 
-// A copy of the important data for the admin to download (no password hashes, no push keys, no login codes).
+// An organized copy of the important data for the admin to download (no password hashes, no push keys, no login codes, no PINs).
 app.get('/admin/backup', admin, wrap(async (req, res) => {
-  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries] = await Promise.all([
+  const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries, visitors] = await Promise.all([
     db.city.findMany(), db.zone.findMany(), db.user.findMany({ select: { id: true, name: true, phone: true, role: true, createdAt: true } }),
     db.merchant.findMany(), db.menuItem.findMany(), db.driver.findMany(), db.order.findMany({ orderBy: { id: 'asc' } }), db.orderItem.findMany(), db.setting.findMany(), db.savedAddress.findMany(), db.payout.findMany({ orderBy: { id: 'asc' } }), db.review.findMany({ orderBy: { id: 'asc' } }),
-    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 500 }),
+    db.inquiry.findMany({ orderBy: { id: 'desc' }, take: 500 }), getVisitorSummary(),
   ])
+  const userMap = new Map(users.map((u) => [u.id, u]))
+  const merMap = new Map(merchants.map((m) => [m.id, m.name]))
+  const drvMap = new Map(drivers.map((d) => [d.id, d.name]))
+  const zoneMap = new Map(zones.map((z) => [z.id, z.name]))
+  const cleanOrders = orders.map((o) => {
+    const u = userMap.get(o.userId)
+    return {
+      ...noPin(o),
+      customerName: u?.name ?? null,
+      customerPhone: u?.phone ?? null,
+      merchantName: merMap.get(o.merchantId) ?? null,
+      zoneName: zoneMap.get(o.zoneId) ?? null,
+      driverName: o.driverId ? (drvMap.get(o.driverId) ?? null) : null,
+    }
+  })
+  const deliveredOrders = cleanOrders.filter((o) => o.status === 'DELIVERED' && !o.refunded)
+  const payload = {
+    version: APP_VERSION,
+    at: new Date().toISOString(),
+    summary: {
+      totalOrders: cleanOrders.length,
+      deliveredOrders: deliveredOrders.length,
+      cancelledOrders: cleanOrders.filter((o) => o.status === 'CANCELLED').length,
+      deliveredSalesEtb: deliveredOrders.reduce((s, o) => s + o.subtotal, 0),
+      totalUsers: users.length,
+      totalShops: merchants.length,
+      totalDrivers: drivers.length,
+      totalInquiries: inquiries.length,
+      visitors,
+    },
+    cities,
+    zones,
+    users,
+    merchants,
+    items,
+    drivers,
+    orders: cleanOrders,
+    orderItems,
+    settings,
+    addresses,
+    payouts,
+    reviews,
+    inquiries,
+  }
   log('info', 'admin_backup', { admin: me(req).id })
   res.set('Content-Disposition', `attachment; filename="go-delivery-backup-${new Date().toISOString().slice(0, 10)}.json"`)
-  res.json({ version: APP_VERSION, at: new Date().toISOString(), cities, zones, users, merchants, items, drivers, orders: orders.map(noPin), orderItems, settings, addresses, payouts, reviews, inquiries })
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.send(JSON.stringify(payload, null, 2))
 }))
 
 app.get('/health', wrap(async (_req, res) => {

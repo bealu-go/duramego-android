@@ -5,8 +5,8 @@ Object.assign(TXT,{ALREADY_REVIEWED:'You already rated this order.'});
 (function(){const add={
  'Notifications':'ማሳወቂያዎች','No notifications yet':'እስካሁን ማሳወቂያ የለም','Order updates will appear here.':'የትዕዛዝዎ መረጃዎች እዚህ ይታያሉ።',
  'Receipt':'ደረሰኝ','Rate':'ደረጃ ስጥ','You rated':'ደረጃ ሰጥተዋል','Rate your order':'ለትዕዛዝዎ ደረጃ ይስጡ',
- 'How was the restaurant?':'ምግብ ቤቱ ወይም ሱቁ እንዴት ነበር?','How was the rider?':'አድራሹ እንዴት ነበር?','Comment (optional)':'አስተያየት (ካለዎት)','Send':'ላክ',
- 'Please choose stars for the restaurant.':'እባክዎ ለምግብ ቤቱ ኮከብ ይምረጡ።','Thank you for your feedback':'ስለ አስተያየትዎ እናመሰግናለን!',
+ 'How was the shop?':'ምግብ ቤቱ ወይም ሱቁ እንዴት ነበር?','How was the restaurant?':'ምግብ ቤቱ ወይም ሱቁ እንዴት ነበር?','How was the rider?':'አድራሹ እንዴት ነበር?','Comment (optional)':'አስተያየት (ካለዎት)','Send':'ላክ',
+ 'Please choose stars for the shop.':'እባክዎ ለሱቁ ኮከብ ይምረጡ።','Please choose stars for the restaurant.':'እባክዎ ለምግብ ቤቱ ኮከብ ይምረጡ።','Thank you for your feedback':'ስለ አስተያየትዎ እናመሰግናለን!',
  'You already rated this order.':'ለዚህ ትዕዛዝ አስቀድመው ደረጃ ሰጥተዋል።','Receipt no.':'የደረሰኝ ቁጥር','Date':'ቀን','Subtotal':'የዕቃዎቹ ዋጋ',
  'Delivery fee':'የማድረሻ ዋጋ','Tip':'ጉርሻ','Total':'ጠቅላላ','Paid in cash on delivery':'ሲደርስ በጥሬ ገንዘብ ተከፍሏል','Refunded':'ገንዘብ ተመልሷል',
  'Share':'አጋራ','Close':'ዝጋ','Receipt copied':'ደረሰኙ ተቀድቷል','Could not share. Take a screenshot instead.':'ማጋራት አልተቻለም። ስክሪን ሾት ያንሱ።',
@@ -129,14 +129,14 @@ function setStars(k,n){if(!S.rv)return;S.rv[k]=n;draw()}
 function reviewPage(){
  const v=S.rv,row=(k,val)=>`<div style="display:flex;gap:4px;justify-content:center;margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n}" onclick="setStars('${k}',${n})" style="padding:4px 6px;background:none;border:0;color:${n<=val?'#F5B942':'var(--star-off,#5B6B86)'}">${starSvg(n<=val,30)}</button>`).join('')}</div>`;
  return `<div class="view"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" onclick="closeReview()" aria-label="${L('Back')}">${ico('arrowLeft',18)}</button><h2 style="margin:0;font-size:24px">${L('Rate your order')}</h2></div>
- <div class="card" style="margin-top:12px;text-align:center"><b>${L('How was the restaurant?')}</b><div class="mut">${esc(v.name)}</div>${row('shop',v.shop)}</div>
+ <div class="card" style="margin-top:12px;text-align:center"><b>${L('How was the shop?')}</b><div class="mut">${esc(v.name)}</div>${row('shop',v.shop)}</div>
  ${v.hasDriver?`<div class="card" style="text-align:center"><b>${L('How was the rider?')}</b>${row('drv',v.drv)}</div>`:''}
  <div class="card"><label>${L('Comment (optional)')}<br><textarea id="rvc" rows="3" maxlength="300" style="width:100%" oninput="S.rv.comment=this.value">${esc(v.comment)}</textarea></label></div>
  <button style="width:100%" onclick="submitReview()">${L('Send')}</button></div>`;
 }
 function submitReview(){
  const v=S.rv;if(!v)return;
- if(!v.shop)return toast(L('Please choose stars for the restaurant.'));
+ if(!v.shop)return toast(L('Please choose stars for the shop.'));
  const b={shopStars:v.shop};if(v.hasDriver&&v.drv)b.driverStars=v.drv;if(v.comment.trim())b.comment=v.comment.trim();
  act(async()=>{await api(`/orders/${v.id}/review`,{m:'POST',b});closeP3();return L('Thank you for your feedback')});
 }
@@ -157,11 +157,14 @@ shopPage=function(){
  const k='<h2 style="margin:0;font-size:26px">'+esc(m.name)+'</h2>';return x.replace(k,()=>k+'<div>'+t+'</div>');
 };
 
-/* ---- restaurant owner: what customers say ---- */
+/* ---- shop owner: what customers say (shown cleanly on History tab) ---- */
 const _p3mv=merchantView;
 merchantView=function(){
- const h=_p3mv(),r=S.mrev;if(!r||!S.ms||S.mtab=='set')return h;
- return h+`<h3 style="margin:18px 0 8px">Customer ratings</h3><div class="card">${r.count?`<div style="font-size:26px;font-weight:800;display:inline-flex;align-items:center;gap:6px">${starSvg(1,22)} ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} rating${r.count==1?'':'s'}</div>`:'<p class="mut" style="margin:0">No ratings yet.</p>'}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${stars(x.shopStars)}<div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
+ const h=_p3mv(),r=S.mrev;
+ if(!r||!S.ms||(S.mtab||'orders')!=='history')return h;
+ const revCard=`<h3 style="margin:18px 0 8px">${L('Customer ratings')}</h3><div class="card" style="margin-bottom:84px">${r.count?`<div style="font-size:26px;font-weight:800;display:inline-flex;align-items:center;gap:6px">${starSvg(1,22)} ${Number(r.avg).toFixed(1)}</div><div class="mut">${r.count} ${L(r.count==1?'rating':'ratings')}</div>`:`<p class="mut" style="margin:0">${L('No ratings yet.')}</p>`}${(r.recent||[]).map(x=>`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${stars(x.shopStars)}<div>${esc(x.comment)}</div><div class="mut">${new Date(x.createdAt).toLocaleDateString()}</div></div>`).join('')}</div>`;
+ const navIdx=h.lastIndexOf('<nav class="nav"');
+ return navIdx>=0?h.slice(0,navIdx)+revCard+h.slice(navIdx):h+revCard;
 };
 
 /* ---- admin: refund with a reason, refund records, downloadable statement ---- */

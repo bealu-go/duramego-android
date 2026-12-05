@@ -444,6 +444,17 @@ html[data-theme="light"] .adm-seg button.on{
     </div>`;
   }
 
+  function visitorBars(v) {
+    const days = (v && Array.isArray(v.daily) && v.daily.length) ? v.daily.slice(-7) : [{ date: new Date().toISOString().slice(0, 10), visits: 0, unique: 0 }];
+    const maxV = Math.max(1, ...days.map((d) => d.visits || 0));
+    return `<div class="adm-bars">${days.map((d) => {
+      const val = d.visits || 0;
+      const h = Math.max(10, Math.round((val / maxV) * 96));
+      const lbl = String(d.date || '').slice(5);
+      return `<div class="adm-bar-col" title="${esc(d.date)}: ${d.unique || 0} unique / ${val} visits"><span class="adm-bar-val">${d.unique || 0}/${val}</span><div class="adm-bar-fill${val === maxV && val > 0 ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(lbl)}</span></div>`;
+    }).join('')}</div>`;
+  }
+
   window.setAdmChart = function (m) {
     S.admChart = m;
     draw();
@@ -455,24 +466,28 @@ html[data-theme="light"] .adm-seg button.on{
       const s = S.stats;
       if (!s) return _origStats();
       const mode = S.admChart || 'flow';
+      const v = s.visitors || { todayUnique: 0, todayVisits: 0, totalUnique: 0, totalVisits: 0, webVisits: 0, appVisits: 0, daily: [] };
       const series = buildDailySeries(S.adm || []);
       const freeDrv = (S.drv || []).filter((d) => d.status === 'AVAILABLE').length;
       const liveShops = (S.mers || []).filter((m) => m.approved && m.active).length;
       const openCnt = (S.adm || []).filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).length;
       const weekSales = series.reduce((a, x) => a + x.sales, 0);
-      const heroTitle = mode === 'break' ? 'Sales by restaurant' : mode === 'ops' ? 'Live fleet & shop health' : '7-day order volume & sales';
-      const heroVal = mode === 'break' ? etb(s.all.sales) : mode === 'ops' ? openCnt + ' active orders' : etb(weekSales || s.all.sales);
+      const heroTitle = mode === 'break' ? 'Sales by restaurant' : mode === 'ops' ? 'Live fleet & shop health' : mode === 'vis' ? 'Website & app visitors (7 days)' : '7-day order volume & sales';
+      const heroVal = mode === 'break' ? etb(s.all.sales) : mode === 'ops' ? openCnt + ' active orders' : mode === 'vis' ? (v.totalUnique + ' unique visitors') : etb(weekSales || s.all.sales);
       const heroSub = mode === 'break'
         ? `${etb(s.all.commission)} commission earned`
         : mode === 'ops'
           ? `${freeDrv} drivers free · ${liveShops} shops open`
-          : `${s.today.orders} orders today · ${s.all.delivered} delivered all time`;
+          : mode === 'vis'
+            ? `${v.todayUnique} today (${v.todayVisits} visits) · ${v.webVisits || 0} web / ${v.appVisits || 0} app`
+            : `${s.today.orders} orders today · ${s.all.delivered} delivered all time`;
 
       const hero = `<div class="adm-glass-hero">
         <div class="adm-seg" role="tablist" aria-label="Analytics view">
           <button type="button" class="${mode === 'flow' ? 'on' : ''}" onclick="setAdmChart('flow')">Flow</button>
           <button type="button" class="${mode === 'break' ? 'on' : ''}" onclick="setAdmChart('break')">Breakdown</button>
           <button type="button" class="${mode === 'ops' ? 'on' : ''}" onclick="setAdmChart('ops')">Operations</button>
+          <button type="button" class="${mode === 'vis' ? 'on' : ''}" onclick="setAdmChart('vis')">Visitors</button>
         </div>
         <div class="adm-hero-top">
           <div>
@@ -481,10 +496,12 @@ html[data-theme="light"] .adm-seg button.on{
           </div>
           <span class="adm-delta">${heroSub}</span>
         </div>
-        ${mode === 'break' ? breakdownBars(s) : mode === 'ops' ? opsBreakdown(s) : splineSvg(series)}
+        ${mode === 'break' ? breakdownBars(s) : mode === 'ops' ? opsBreakdown(s) : mode === 'vis' ? visitorBars(v) : splineSvg(series)}
       </div>`;
 
       const grid = `<div class="adm-stat-grid">
+        <div class="adm-stat"><div class="adm-stat-k">Visitors today</div><div class="adm-stat-v">${v.todayUnique}</div><div class="adm-stat-s">${v.todayVisits} visits</div></div>
+        <div class="adm-stat"><div class="adm-stat-k">Total visitors</div><div class="adm-stat-v">${v.totalUnique}</div><div class="adm-stat-s">${v.totalVisits} total · ${v.webVisits || 0} web / ${v.appVisits || 0} app</div></div>
         <div class="adm-stat"><div class="adm-stat-k">Orders today</div><div class="adm-stat-v">${s.today.orders}</div><div class="adm-stat-s">${etb(s.today.sales)} sales</div></div>
         <div class="adm-stat"><div class="adm-stat-k">Commission</div><div class="adm-stat-v">${etb(s.all.commission)}</div><div class="adm-stat-s">${etb(s.today.commission)} today</div></div>
         <div class="adm-stat"><div class="adm-stat-k">Driver earnings</div><div class="adm-stat-v">${etb(s.all.driverPay)}</div><div class="adm-stat-s">${s.all.delivered} delivered</div></div>

@@ -55,7 +55,8 @@ admin=function(){
  const btn=`<button class="${t=='money'?'':'alt'}" onclick="S.atab='money';S.msg='';draw();scrollTo(0,0)">Money</button>`;
  const bar=h.slice(0,i)+btn+'</div>',rest=h.slice(i+6);
  if(t!='money')return bar+rest;
- const k=rest.indexOf('<h2 style="margin:18px 0 8px">Backup</h2>');
+ let k=rest.indexOf('<h2 id="adm-backup"');
+ if(k<0)k=rest.indexOf('<h2 style="margin:18px 0 8px">Backup');
  return bar+moneyPanel()+(k>=0?rest.slice(k):'');
 };
 

@@ -363,15 +363,25 @@ body.dm-web-on #app{padding-top:0}
           'በዱራሜ ከተፈቀዱ ምግብ ቤቶችና ሱቆች የሚያዙ ትዕዛዞች በፍጥነት ይወሰዳሉ፤ እስከ በርዎ ሲመጣም በካርታ መከታተል ይችላሉ።')
       },
       {
-        q: T('How are delivery fees calculated?', 'የማድረሻ ክፍያ እንዴት ይሰላል?'),
-        a: T('Delivery fees are based fairly on the distance from the shop to your delivery pin and are shown clearly when you place an order.',
-          'የማድረሻ ክፍያ እንደ ሱቁ እና እንደ መድረሻዎ ርቀት በፍትሃዊነት ይሰላል፤ ትዕዛዝ ሲያስተላልፉም በግልጽ ይታይዎታል።')
+        q: T('How are delivery fees and pricing handled?', 'የማድረሻ ክፍያ እና ዋጋ እንዴት ይሰላል?'),
+        a: T('GO DELIVERY has no subscription plans or membership fees — browsing is completely free. Delivery fees are calculated fairly by distance and shown clearly when you place an order, paid via Cash on Delivery.',
+          'GO DELIVERY ምንም አይነት የደንበኝነት ምዝገባ ወይም ወርሃዊ ክፍያ የለውም — ሱቆችን ማየት ነፃ ነው። የማድረሻ ክፍያ እንደ ርቀቱ በፍትሃዊነት ይሰላል፤ ትዕዛዝ ሲያስተላልፉም በግልጽ ይታይዎታል።')
+      },
+      {
+        q: T('Can I cancel my order, and how do refunds or missing items work?', 'ትዕዛዜን መሰረዝ እችላለሁ? ዕቃ ቢጎድልስ?'),
+        a: T('You can cancel your order anytime before shop preparation starts in the app, on the website, or by calling 0983058537. Because orders use Cash on Delivery, nothing is charged upfront — if an item is missing or wrong on arrival, call our support team immediately and we will adjust or resolve it before payment.',
+          'ሱቁ ዝግጅት ከመጀመሩ በፊት ትዕዛዝዎን በድረ-ገጹ፣ በመተግበሪያው ወይም በ0983058537 ደውለው መሰረዝ ይችላሉ። ክፍያው ዕቃው ሲደርስ በጥሬ ገንዘብ ስለሆነ ቅድመ ክፍያ የለም፤ የጎደለ ወይም የተሳሳተ ዕቃ ካለ ሳይከፍሉ ወዲያውኑ የድጋፍ ቡድናችንን ያግኙ።')
       },
       {
         q: T('Which areas do you deliver to?', 'የትኞቹ አካባቢዎች ነው የምታደርሱት?'),
         html: `<div>${esc(T('We cover Circle, Downtown, German, Hospital, and nearby neighborhoods across Durame within 10+ km.',
           'አደባባይ፣ አሮጌ፣ ጀርመን ሰፈር፣ ሆስፒታል ሰፈር እና በ10+ ኪ.ሜ ክልል ውስጥ ያሉ የዱራሜ አካባቢዎችን እንሸፍናለን።'))}</div>
           <div class="dm-faq-soon"><span class="dm-faq-soon-lbl">${esc(T('Upcoming cities:', 'በቅርቡ የሚከፈቱ ከተሞች፦'))}</span> ${soonCitiesHtml(false)}</div>`
+      },
+      {
+        q: T('What are your service hours, order limits, and support response?', 'የስራ ሰዓት፣ የዕቃ ገደብ እና የድጋፍ አገልግሎት እንዴት ነው?'),
+        a: T('GO DELIVERY operates daily from 7:30 AM to 10:00 PM inside Durame’s 10+ km delivery zone. Riders use motorbikes, bicycles, or foot couriers, so packages must fit safely inside a standard courier box (no bulk cement/rebar or hazardous goods). Our support team handles order updates, cancellations, missing items, and shop or rider onboarding promptly by phone and Telegram.',
+          'GO DELIVERY በየቀኑ ከ1:30 – 4:00 (ምሽት) በዱራሜ 10+ ኪ.ሜ ክልል ውስጥ ይሰራል። አድራሾቻችን በሞተር፣ በብስክሌት ወይም በእግር ስለሚጓዙ በመደበኛ የማድረሻ ቦርሳ የሚገቡ ዕቃዎች ብቻ ይደርሳሉ (ብዛት ያለው ሲሚንቶ/ብረት ወይም አደገኛ ዕቃዎች አይደርሱም)። ቡድናችን የትዕዛዝ ለውጥ፣ ስረዛ እና የድጋፍ ጥያቄዎችን በስልክና በቴሌግራም በፍጥነት ይመልሳል።')
       },
       {
         q: T('How do I get the mobile app?', 'የሞባይል መተግበሪያውን እንዴት ማግኘት እችላለሁ?'),
@@ -1002,7 +1012,7 @@ body.dm-web-on #app{padding-top:0}
       <div class="dm-sec-hd">
         <div class="dm-sec-ey">${esc(T('Contact & Social Channels', 'አድራሻና ማህበራዊ ገጾች'))}</div>
         <h2>${esc(T('Reach us directly in Durame', 'በዱራሜ በቀጥታ ያግኙን'))}</h2>
-        <p>${esc(T('Order by phone, send feedback, partner or rider requests, or follow our official social channels.', 'በስልክ ይዘዙ፣ አስተያየት ወይም የአጋርነት/አድራሽነት ጥያቄ ይላኩ ወይም ማህበራዊ ገጾቻችንን ይከተሉ።'))}</p>
+        <p>${esc(T('Order by phone, ask for order updates or cancellations, send feedback, or apply as a shop or rider — prompt response daily 7:30 AM – 10:00 PM.', 'በስልክ ይዘዙ፣ ስለ ትዕዛዝ ወይም ስረዛ ይጠይቁ፣ አስተያየት ይላኩ ወይም የሱቅ/አድራሽ ማመልከቻ ያስገቡ — በየቀኑ 1:30 – 4:00 (ምሽት) ፈጣን ምላሽ እንሰጣለን።'))}</p>
       </div>
       <div class="dm-grid2">
         <div class="dm-cinfo">

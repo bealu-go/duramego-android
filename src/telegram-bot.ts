@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import net from 'net'
 import bcrypt from 'bcryptjs'
 import { OrderStatus, PrismaClient } from '@prisma/client'
 import {
@@ -187,23 +188,73 @@ const STATUS_LABEL: Record<string, { en: string; am: string }> = {
   CANCELLED: { en: 'Cancelled ❌', am: 'ተሰርዟል ❌' },
 }
 
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split('.').map(Number)
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true
+  const [a, b, c] = parts
+  if (a === 0 || a === 10 || a === 127) return true
+  if (a === 100 && b >= 64 && b <= 127) return true
+  if (a === 169 && b === 254) return true
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true
+  if (a === 198 && (b === 18 || b === 19)) return true
+  if (a === 198 && b === 51 && c === 100) return true
+  if (a === 203 && b === 0 && c === 113) return true
+  if (a >= 224) return true
+  return false
+}
+
+function isPrivateOrReservedIp(rawHost: string): boolean {
+  const host = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost
+  const bare = host.split('%')[0].toLowerCase()
+  const ver = net.isIP(bare)
+  if (ver === 4) return isPrivateOrReservedIpv4(bare)
+  if (ver === 6) {
+    if (bare === '::' || bare === '::1') return true
+    if (bare.startsWith('::ffff:')) {
+      const tail = bare.slice(7)
+      if (net.isIP(tail) === 4) return isPrivateOrReservedIpv4(tail)
+      const hexParts = tail.split(':')
+      if (hexParts.length === 2 && hexParts.every((p) => /^[0-9a-f]{1,4}$/.test(p))) {
+        const hi = parseInt(hexParts[0], 16)
+        const lo = parseInt(hexParts[1], 16)
+        return isPrivateOrReservedIpv4(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`)
+      }
+      return true
+    }
+    const first = bare.split(':')[0]
+    if (/^(fc|fd)[0-9a-f]{2}$/i.test(first)) return true
+    if (/^fe[89ab][0-9a-f]$/i.test(first)) return true
+    if (/^ff[0-9a-f]{2}$/i.test(first)) return true
+    return false
+  }
+  return false
+}
+
 export function isValidWebhookUrl(rawUrl: string): boolean {
   try {
     const u = new URL(rawUrl)
     if (u.protocol !== 'https:') return false
-    const host = u.hostname.toLowerCase()
+    if (u.username || u.password) return false
+    const rawHost = u.hostname.toLowerCase()
+    if (!rawHost) return false
+    const unbracketed = rawHost.startsWith('[') && rawHost.endsWith(']') ? rawHost.slice(1, -1) : rawHost
+    const normalized = unbracketed.replace(/\.+$/, '')
     if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host.endsWith('.local') ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+      !normalized ||
+      normalized === 'localhost' ||
+      normalized.endsWith('.localhost') ||
+      normalized.endsWith('.local') ||
+      normalized.endsWith('.internal') ||
+      normalized.endsWith('.arpa')
     ) {
       return false
     }
+    if (net.isIP(normalized)) {
+      return !isPrivateOrReservedIp(normalized)
+    }
+    if (!normalized.includes('.')) return false
     return true
   } catch {
     return false
