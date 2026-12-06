@@ -627,7 +627,7 @@ const me = (req: Request) => (req as any).auth as Auth
 /* ---------- real-time (SSE) ---------- */
 type Client = { res: Response; userId: number; role: Role }
 const clients = new Set<Client>()
-const cleanVapid = (v?: string) => cleanEnv(v)?.replace(/\s+/g, '').replace(/=+$/, '')
+const cleanVapid = (v?: string) => cleanEnv(v)?.replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const envVapidPub = cleanVapid(process.env.VAPID_PUBLIC_KEY)
 const envVapidPriv = cleanVapid(process.env.VAPID_PRIVATE_KEY)
 const runtimeVapid = (!envVapidPub || !envVapidPriv) ? webpush.generateVAPIDKeys() : null
@@ -637,13 +637,33 @@ const rawVapidSub = cleanEnv(process.env.VAPID_SUBJECT) || 'mailto:adikafx1@gmai
 const VAPID_SUBJECT = /^(mailto:|https?:\/\/)/i.test(rawVapidSub) ? rawVapidSub : (rawVapidSub.includes('@') ? `mailto:${rawVapidSub}` : 'mailto:adikafx1@gmail.com')
 let PUSH_ON = !!(VAPID_PUB && VAPID_PRIV)
 let lastPushError: string | null = null
-if (PUSH_ON) {
+function verifyVapidPair(pub: string, priv: string): string | null {
   try {
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUB, VAPID_PRIV)
-  } catch (e: any) {
+    const pubBuf = Buffer.from(pub, 'base64url')
+    const privBuf = Buffer.from(priv, 'base64url')
+    if (pubBuf.length !== 65 || pubBuf[0] !== 4 || privBuf.length !== 32) return 'VAPID_KEY_FORMAT_INVALID'
+    const ecdh = crypto.createECDH('prime256v1')
+    ecdh.setPrivateKey(privBuf)
+    if (ecdh.getPublicKey('base64url') !== pub) return 'VAPID_KEYPAIR_MISMATCH'
+    return null
+  } catch {
+    return 'VAPID_KEY_FORMAT_INVALID'
+  }
+}
+if (PUSH_ON) {
+  const pairErr = verifyVapidPair(VAPID_PUB, VAPID_PRIV)
+  if (pairErr) {
     PUSH_ON = false
-    lastPushError = String(e?.message || e)
-    log('warn', 'vapid_invalid', { err: lastPushError })
+    lastPushError = pairErr
+    log('warn', 'vapid_invalid', { err: pairErr })
+  } else {
+    try {
+      webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUB, VAPID_PRIV)
+    } catch (e: any) {
+      PUSH_ON = false
+      lastPushError = String(e?.message || e)
+      log('warn', 'vapid_invalid', { err: lastPushError })
+    }
   }
 }
 const BOT_TOKEN = cleanToken(process.env.TELEGRAM_BOT_TOKEN)
@@ -4080,6 +4100,7 @@ app.post('/push/test', need(), wrap(async (req, res) => {
   res.json({
     ok: PUSH_ON && r.sent > 0,
     pushOn: PUSH_ON,
+    keyPairValid: PUSH_ON,
     subscriptions: subs.length,
     sent: r.sent,
     failed: r.failed,

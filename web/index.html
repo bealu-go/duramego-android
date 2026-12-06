@@ -589,12 +589,19 @@ const TXT={
  UPLOAD_FAILED:'Upload failed. Please try again.',
  PUSH_FAILED:'Could not enable notifications in this browser.',
  PUSH_SUBSCRIBE_BLOCKED:'Notifications are blocked in this browser window.',
+ PUSH_SERVICE_UNAVAILABLE:'Browser push service is unavailable here. Use Chrome or Edge (not Incognito), or enable Google push messaging in Brave settings.',
+ PUSH_KEY_INVALID:'Push key on the server is invalid.',
+ VAPID_KEYPAIR_MISMATCH:'Server push keys do not match. Regenerate the public and private push keys together.',
+ VAPID_KEY_FORMAT_INVALID:'Server push key format is invalid.',
+ VAPID_NOT_CONFIGURED:'Notifications are not set up on the server yet.',
  ERROR:'Something went wrong. Please try again.'
 };
 function errTxt(e){
  const m=e&&typeof e.message==='string'?e.message.trim():'';
  if(m&&TXT[m])return L(TXT[m]);
- if(!m||/^[A-Z][A-Z0-9_]{2,}$/.test(m)||/^(Failed to fetch|Load failed|NetworkError|AbortError|TypeError|SyntaxError|HTTP\s*\d+)/i.test(m))return L(TXT.ERROR);
+ if(/push service error|registration failed/i.test(m))return L(TXT.PUSH_SERVICE_UNAVAILABLE);
+ if(/notallowederror|permission denied|blocked/i.test(m))return L(TXT.PUSH_SUBSCRIBE_BLOCKED);
+ if(!m||/^[A-Z][A-Z0-9_]{2,}$/.test(m)||/^(Failed to fetch|Load failed|NetworkError|AbortError|TypeError|SyntaxError|DOMException|InvalidStateError|InvalidCharacterError|HTTP\s*\d+)/i.test(m))return L(TXT.ERROR);
  return L(m);
 }
 const say=m=>{S.msg='';draw();if(m)pop(m)};
@@ -1584,6 +1591,7 @@ const saveTgPolling=()=>act(async()=>{await api('/admin/telegram/polling',{m:'PO
 const saveTgWebhook=()=>act(async()=>{const webhookUrl=$('#tgwh').value.trim();if(!webhookUrl.startsWith('https://'))throw new Error('Webhook URL must start with https://');await api('/admin/telegram/set-webhook',{m:'POST',b:{webhookUrl}});return 'Telegram webhook updated'});
 const AM={"Home": "መነሻ", "Search": "ፈልግ", "Orders": "ትዕዛዞች", "Profile": "መገለጫ", "Good morning": "እንደምን አደሩ", "Good afternoon": "እንደምን ዋሉ", "Good evening": "እንደምን አመሹ", "What would you like to order?": "ዛሬ ምን ማዘዝ ይፈልጋሉ?", "Search shops, food, groceries & tools": "ሱቅ፣ ምግብ፣ ግሮሰሪ ወይም ዕቃ ይፈልጉ", "All": "ሁሉም", "Food": "ምግብ", "Grocery": "ግሮሰሪ እና አስቤዛ", "Construction Material": "የግንባታ ዕቃ", "Motorbike delivery only — compact tools & supplies": "በሞተር የሚጫኑ አነስተኛ የግንባታ ዕቃዎች", "Local Retail": "ልዩ ልዩ ሱቆች", "Go local. We deliver.": "ከአካባቢዎ ይዘዙ — እኛ እናደርሳለን", "Meals, groceries, tools & retail to your door": "ምግብ፣ አስቤዛ፣ የግንባታ ዕቃ እና የሱቅ ዕቃዎች በፍጥነት ወደ በርዎ", "Fair delivery fees": "ተመጣጣኝ የማድረሻ ዋጋ", "Delivery from": "ማድረሻ ከ", "Simple pricing by distance, no surprises": "እንደ ርቀቱ የሚሰላ ተመጣጣኝ ዋጋ", "Log in to see delivery fees and prices": "የዕቃና የማድረሻ ዋጋዎችን ለማየት ይግቡ", "Log in for prices": "ዋጋ ለማየት ይግቡ", "Log in for price": "ዋጋ ለማየት ይግቡ", "Log in to view item & delivery prices": "የዕቃና የማድረሻ ዋጋዎችን ለማየት ይግቡ", "verified shop": "የተረጋገጠ ሱቅ", "verified shops": "የተረጋገጡ ሱቆች", "Every order supports a neighbour": "እያንዳንዱ ትዕዛዝ የአካባቢውን ንግድ ይደግፋል", "Near you": "በአቅራቢያዎ", "All shops": "ሁሉም ሱቆች እና ምግብ ቤቶች", "All restaurants": "ሁሉም ሱቆች እና ምግብ ቤቶች", "Open now": "ክፍት ነው", "min": "ደቂቃ", "km": "ኪ.ሜ", "Too far": "በጣም ሩቅ ነው", "No shops yet": "እስካሁን የተመዘገበ ሱቅ የለም", "No restaurants yet": "እስካሁን የተመዘገበ ሱቅ የለም", "Nothing here yet": "እዚህ ምንም የለም", "We’re adding new places every week.": "በየሳምንቱ አዳዲስ ሱቆችን እየጨመርን ነው።", "Nearest": "በቅርብ ያለ", "Fastest": "ፈጣን", "Cheapest delivery": "ዝቅተኛ ማድረሻ", "Recent searches": "የቅርብ ጊዜ ፍለጋዎች", "Items & dishes": "ዕቃዎች እና ምግቦች", "Shops & restaurants": "ሱቆች እና ምግብ ቤቶች", "No match. Try another word.": "ምንም አልተገኘም። ሌላ ቃል ይሞክሩ።", "Type a shop or item name": "የሱቅ ወይም የዕቃ ስም ይጻፉ", "Back": "ተመለስ", "Menu": "ዝርዝር", "No items available right now.": "አሁን የሚገኝ ዕቃ የለም።", "Add": "ጨምር", "This shop is too far from you.": "ይህ ሱቅ ከእርስዎ ርቆ ይገኛል።", "We deliver up to": "የምናደርሰው እስከ", "View cart": "ጋሪ ይዩ", "Your cart": "የመረጧቸው ዕቃዎች", "Delivering to": "የሚደርስበት ቦታ", "Your current location": "አሁን ያሉበት ቦታ", "Saved addresses and a map pin are coming soon.": "የተቀመጡ አድራሻዎች በቅርቡ ይጀምራሉ።", "Driver tip (goes 100% to the rider)": "ለአድራሹ ጉርሻ (ሙሉ ለሙሉ ለራሱ)", "No tip": "ጉርሻ የለም", "Items": "ዕቃዎች", "Delivery": "ማድረሻ", "Tip": "ጉርሻ", "Total": "ጠቅላላ", "Place order": "ትዕዛዝ ላክ", "Placing your order…": "ትዕዛዝዎ እየተላከ ነው…", "Payment": "ክፍያ", "Cash on delivery": "ሲደርስ በጥሬ ገንዘብ", "Coming soon": "በቅርቡ", "ETB": "ብር", "Telebirr is coming soon. Please pay cash on delivery.": "ቴሌብር በቅርቡ ይጀምራል። ለጊዜው ሲደርስ በጥሬ ገንዘብ ይክፈሉ።", "CBE Birr is coming soon. Please pay cash on delivery.": "ሲቢኢ ብር በቅርቡ ይጀምራል። ለጊዜው ሲደርስ በጥሬ ገንዘብ ይክፈሉ።", "Order placed!": "ትዕዛዝዎ ተልኳል!", "Your orders": "ትዕዛዞችዎ", "You’ve spent": "ጠቅላላ ወጪዎ", "across": "በ", "delivered order": "የደረሰ ትዕዛዝ", "delivered orders": "የደረሱ ትዕዛዞች", "On its way": "በመንገድ ላይ", "History": "ያለፉ ትዕዛዞች", "No past orders yet": "ከዚህ በፊት ያዘዙት የለም", "Your delivered orders will show up here.": "ያዘዟቸው ትዕዛዞች እዚህ ይቀመጣሉ።", "Confirmed": "ተረጋግጧል", "Preparing": "እየተዘጋጀ ነው", "Rider assigned": "አድራሽ ተመድቧል", "On the way": "በመንገድ ላይ", "Delivered": "ደርሷል", "Order confirmed": "ትዕዛዝ ተረጋግጧል", "Driver assigned": "አድራሽ ተመድቧል", "Cancelled": "ተሰርዟል", "arriving in about": "የሚደርስበት ግምት", "Rider": "አድራሽ", "Waiting for a rider to be assigned": "አድራሽ እስኪመደብ በመጠበቅ ላይ", "Cancel order": "ትዕዛዝ ሰርዝ", "Cancel this order?": "ይህን ትዕዛዝ መሰረዝ ይፈልጋሉ?", "Order again": "እንደገና እዘዝ", "Refunded": "ገንዘብ ተመልሷል", "Browse shops": "ሱቆችን ይዩ", "Browse restaurants": "ሱቆችን ይዩ", "Those items are not available anymore.": "እነዚህ ዕቃዎች አሁን አይገኙም።", "This shop is not available right now.": "ይህ ሱቅ አሁን ዝግ ነው።", "customer": "ደንበኛ", "Total spent": "ጠቅላላ ወጪ", "Language": "ቋንቋ", "Log out": "ውጣ", "Cash on delivery today. Telebirr and CBE Birr are coming soon.": "ክፍያ ዕቃው ሲደርስ በጥሬ ገንዘብ ነው። ቴሌብር እና ሲቢኢ ብር በቅርቡ ይጀምራሉ።", "Welcome back": "እንኳን ደህና መጡ", "Join": "ይቀላቀሉ", "Log in": "ግባ", "Sign up": "ተመዝገብ", "Phone number": "ስልክ ቁጥር", "Password": "የይለፍ ቃል", "Password (6+ characters)": "የይለፍ ቃል (ቢያንስ 6 ፊደል/ቁጥር)", "Full name": "ሙሉ ስም", "Show password": "የይለፍ ቃል አሳይ", "Create account": "መለያ ክፈት", "New here?": "አዲስ ነዎት?", "Create an account": "መለያ ይክፈቱ", "Already have an account?": "መለያ አለዎት?", "Own a restaurant?": "ምግብ ቤት ወይም ሱቅ አለዎት?", "Partner with us": "ከእኛ ጋር ይስሩ", "is coming soon.": "በቅርቡ ይጀምራል።", "We launch in Durame first.": "መጀመሪያ በዱራሜ ጀምረናል።", "Not available in your region yet.": "በአካባቢዎ እስካሁን አልተጀመረም።", "Allow location so we can check that we deliver where you are.": "የት እንደሆኑ አውቀን ለማድረስ ቦታዎን ይፍቀዱ።", "Allow location": "ቦታዬን ፍቀድ", "Test as if I am in Durame": "በዱራሜ እንዳለሁ አሳይ", "This phone already has an account. Please log in.": "ይህ ስልክ ቁጥር ቀደም ብሎ ተመዝግቧል። እባክዎ ይግቡ።", "Cannot reach the server. Check your internet and try again.": "ኢንተርኔትዎን ወይም ሰርቨሩን ማግኘት አልተቻለም። እንደገና ይሞክሩ።", "That phone is already registered. Use Log in.": "ይህ ስልክ ቁጥር ተመዝግቧል። በግባ ይግቡ።", "Wrong phone or password. Use exactly what you signed up with, or press Sign up if you have no account yet.": "ስልክ ቁጥሩ ወይም የይለፍ ቃሉ ትክክል አይደለም። መለያ ከሌለዎት ተመዝገብን ይጫኑ።", "Please check what you typed (phone digits only, password 6 or more characters, name 2 or more).": "ያስገቡትን መረጃ ያረጋግጡ (ስልክ በቁጥር፣ የይለፍ ቃል ቢያንስ 6፣ ስም ቢያንስ 2 ፊደል)።", "This shop is outside the delivery zone for your location.": "ይህ ሱቅ ከእርስዎ አካባቢ የማድረሻ ክልል ውጭ ነው።", "Please log in again.": "እባክዎ እንደገና ይግቡ።", "This shop is not taking orders right now.": "ይህ ሱቅ አሁን ትዕዛዝ እየተቀበለ አይደለም።", "This order can no longer be cancelled.": "ይህ ትዕዛዝ አሁን ሊሰረዝ አይችልም።", "An item in your cart just sold out. Please check your cart.": "ከመረጧቸው ዕቃዎች አንዱ አልቋል። እባክዎ ጋሪዎን ይመልከቱ።", "Register your restaurant": "ሱቅዎን ወይም ምግብ ቤትዎን ያስመዝግቡ", "We check every new restaurant before it goes live.": "አዲስ ሱቅ ከመከፈቱ በፊት መረጃውን እናረጋግጣለን።", "Your name": "ስምዎ", "Your phone (this is your login)": "ስልክ ቁጥርዎ (መግቢያዎ ይሆናል)", "Shop name": "የሱቅ ስም", "Restaurant or shop name": "የምግብ ቤት ወይም የሱቅ ስም", "Type": "ዓይነት", "Address": "አድራሻ", "Address or landmark": "አድራሻ ወይም መለያ ቦታ", "Use my current location (stand at the shop)": "አሁን ያለሁበትን ቦታ ተጠቀም (ሱቁ ጋር ሆነው)", "Latitude": "ላቲቲውድ (Latitude)", "Longitude": "ሎንጊቲውድ (Longitude)", "Register": "አስመዝግብ", "Durame, Ethiopia": "ዱራሜ፣ ኢትዮጵያ", "Observe Mode": "መመልከቻ", "Guest Mode": "እንግዳ", "Delivery address": "የማድረሻ አድራሻ", "Admin": "አስተዳዳሪ", "Set admin password": "የአስተዳዳሪ ይለፍ ቃል ያዘጋጁ", "Deliveries": "መላኪያዎች", "Earnings": "ገቢ", "Delivery Partner": "የማድረስ አጋር", "All-time earnings": "ጠቅላላ ገቢ", "Completed deliveries": "የተጠናቀቁ መላኪያዎች", "completed deliveries": "የተጠናቀቁ መላኪያዎች", "Tips go 100% to you": "ጉርሻ 100% የእርስዎ ነው", "Today": "ዛሬ", "Last 7 days": "ያለፉት 7 ቀናት", "All time": "ጠቅላላ", "deliveries": "መላኪያዎች", "Recent deliveries": "የቅርብ ጊዜ መላኪያዎች", "No deliveries yet.": "እስካሁን መላኪያ የለም።", "New delivery request": "አዲስ የማድረስ ጥያቄ", "You earn": "የሚያገኙት", "Collect": "ይቀበሉ", "Decline": "አልቀበልም", "Accept delivery": "ተቀበል", "Online": "መስመር ላይ", "Offline": "ከመስመር ውጭ", "On Delivery": "በማድረስ ላይ", "Go online": "መስመር ላይ ግባ", "Go offline": "ውጣ (Offline)", "Today deliveries": "የዛሬ መላኪያዎች", "Today earnings": "የዛሬ ገቢ", "New requests": "አዲስ ጥያቄዎች", "Active deliveries": "ንቁ መላኪያዎች", "Pickup": "መውሰጃ", "Drop-off": "መድረሻ", "cash on delivery": "ሲደርስ በጥሬ ገንዘብ", "Go to shop": "ወደ ሱቁ ሂድ", "Go to customer": "ወደ ደንበኛው ሂድ", "No active deliveries right now": "አሁን ንቁ መላኪያ የለም", "Open": "ክፍት", "Closed": "ዝግ", "Waiting for approval": "ማረጋገጫ በመጠበቅ ላይ", "Needs acceptance": "መቀበል የሚፈልጉ", "In progress": "በሂደት ላይ", "Delivered today": "ዛሬ የደረሱ", "Sales today": "የዛሬ ሽያጭ", "New orders": "አዲስ ትዕዛዞች", "Accept & prepare": "ተቀብለህ አዘጋጅ", "Reject": "አትቀበል", "Cancel (out of stock)": "ሰርዝ (አልቋል)", "Finding rider…": "አድራሽ በመፈለግ ላይ…", "min ago": "ደቂቃ በፊት", "Open shop": "ሱቁን ክፈት", "Close shop (stop orders)": "ሱቁን ዝጋ (ትዕዛዝ አቁም)", "Add new item": "አዲስ ዕቃ ጨምር", "Add item": "ዕቃ ጨምር", "New item name": "የአዲሱ ዕቃ ስም", "Price (birr)": "ዋጋ (በብር)", "Item name": "የዕቃው ስም", "Save": "አስቀምጥ", "Request change": "ለውጥ ጠይቅ", "Mark sold out": "አልቋል በል", "Back in stock": "ተመልሷል በል", "Live": "በመሸጥ ላይ", "Pending": "በመጠበቅ ላይ", "Pending approval": "ማረጋገጫ በመጠበቅ ላይ", "Sold out": "አልቋል", "Customer ratings": "የደንበኞች አስተያየት", "No ratings yet.": "እስካሁን አስተያየት የለም።", "Past orders": "ያለፉ ትዕዛዞች", "items": "ዕቃዎች", "delivered today": "ዛሬ የደረሱ", "Search your menu…": "ዝርዝርዎን ይፈልጉ…"};
 const L=s=>(S.lang=='am'&&AM[s])||s;Object.assign(AM,{'Notice':'ማስታወሻ','OK':'እሺ','Press back again to exit':'ለመውጣት ተመለስ የሚለውን በድጋሚ ይንኩ','Money':'ገንዘብ','Date range':'የጊዜ ገደብ','7d':'7 ቀን','30d':'30 ቀን','6m':'6 ወር','From date':'ከቀን','To date':'እስከ ቀን','Slide to accept':'ለመቀበል ወደ ቀኝ ይጎትቱ','Slide right to accept, left to decline':'ለመቀበል ወደ ቀኝ፣ ላለመቀበል ወደ ግራ ይጎትቱ','Est. prep':'ግምት ዝግጅት','riders':'አድራሾች','Still owed to you':'ገና ያልተከፈለዎት','Your net share':'የእርስዎ ድርሻ','Paid to you':'የተከፈለዎት','Total sales':'ጠቅላላ ሽያጭ','Commission':'ኮሚሽን','Platform share':'የመድረኩ ድርሻ','Should get':'ማግኘት ያለብዎት','After commission':'ከኮሚሽን በኋላ','Still owed':'ቀሪ ክፍያ','Selected period':'የተመረጠው ጊዜ','Payments received from GO DELIVERY':'ከGO DELIVERY የተቀበሉት ክፍያ','Shop payout':'የሱቅ ክፍያ','No payouts recorded in this period yet.':'በዚህ ጊዜ ውስጥ የተመዘገበ ክፍያ የለም።','Order settlement breakdown':'የትዕዛዞች ሂሳብ ዝርዝር','No delivered orders in this period yet.':'በዚህ ጊዜ ውስጥ የደረሰ ትዕዛዝ የለም።','orders':'ትዕዛዞች','Sales':'ሽያጭ','Offline':'ከመስመር ውጭ','Connection issue':'የግንኙነት ችግር','Retry':'እንደገና ሞክር','Retrying…':'በመሞከር ላይ…','You are offline. Check your internet connection.':'ኢንተርኔትዎ ተቋርጧል። እባክዎ ግንኙነትዎን ያረጋግጡ።','Connection is slow. Please check your internet and try again.':'ግንኙነቱ ዘገየ። እባክዎ ኢንተርኔትዎን አይተው እንደገና ይሞክሩ።','Connection is slow. Request timed out — tap Retry.':'ግንኙነቱ ዘግይቷል። «እንደገና ሞክር» የሚለውን ይንኩ።','This order is already being sent. Please wait a moment.':'ትዕዛዝዎ እየተላከ ነው። ትንሽ ይጠብቁ።','Something went wrong. Please try again.':'ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።','Logging in…':'በመግባት ላይ…','Creating account…':'መለያ በመክፈት ላይ…','Sending code…':'ኮድ በመላክ ላይ…','Verifying…':'በማረጋገጥ ላይ…','Resetting…':'በመቀየር ላይ…','Saving…':'በማስቀመጥ ላይ…','Registering…':'በመመዝገብ ላይ…','Locating…':'ቦታዎን በመፈለግ ላይ…','Resetting…':'በመቀየር ላይ…'});
+Object.assign(AM,{'Turning on…':'በማብራት ላይ…','Sending…':'በመላክ ላይ…','Browser push service is unavailable here. Use Chrome or Edge (not Incognito), or enable Google push messaging in Brave settings.':'የዚህ አሳሽ የማሳወቂያ አገልግሎት አልተገኘም። Chrome ወይም Edge ይጠቀሙ (Incognito አይሁን)፣ ወይም በBrave ቅንብር Google push ያብሩ።','Push key on the server is invalid.':'የሰርቨሩ የማሳወቂያ ቁልፍ ትክክል አይደለም።','Server push keys do not match. Regenerate the public and private push keys together.':'የሰርቨሩ የማሳወቂያ ቁልፎች አይመሳሰሉም።','Server push key format is invalid.':'የሰርቨሩ የማሳወቂያ ቁልፍ ቅርጸት ትክክል አይደለም።','Notifications are not set up on the server yet.':'ማሳወቂያዎች በሰርቨሩ ላይ ገና አልተዘጋጁም።','Local preview shown — device web push is blocked in this browser.':'የሙከራ ማሳወቂያ ታይቷል — ነገር ግን የበስተጀርባ ድረ-ገጽ ማሳወቂያ በዚህ አሳሽ ተከልክሏል።','Could not enable notifications in this browser.':'በዚህ አሳሽ ማሳወቂያዎችን ማብራት አልተቻለም።','Notifications are blocked in this browser window.':'ማሳወቂያዎች በዚህ አሳሽ መስኮት ተከልክለዋል።','Could not display notification in this browser window.':'በዚህ አሳሽ መስኮት ማሳወቂያ ማሳየት አልተቻለም።'});
 const br=n=>(S.lang=='am'?'ብር ':'ETB ')+Math.round(n);
 function applyTheme(t){S.theme=t==='light'?'light':'dark';document.documentElement.dataset.theme=S.theme;const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=S.theme==='light'?'#FFFFFF':'#080D18'}
 function setTheme(t){applyTheme(t);S.msg='';try{localStorage.setItem('dmTheme',S.theme)}catch{}draw()}
@@ -1738,13 +1746,21 @@ function pushCardHtml(){
  const sup='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
  const perm=('Notification' in window)?Notification.permission:'unsupported';
  if(!sup&&!('Notification' in window))return `<div class="card" style="text-align:left"><div class="row"><b>${ico('bell',16,'si')}${L('Notifications')}</b><span class="pill w">Browser unsupported</span></div><div class="mut" style="margin-top:4px">${L('Use Chrome, Edge, or the installed app to receive push alerts.')}</div></div>`;
- return `<div class="card" style="text-align:left"><div class="row"><div><b>${ico('bell',16,'si')}${L('Notifications')}</b><div class="mut">${L('Get a message when your order changes status.')}</div></div><span class="pill ${S.pushOn?'':perm=='denied'?'w':''}">${S.pushOn?L('On'):perm=='denied'?L('Blocked'):perm=='granted'?L('Allowed'):L('Off')}</span></div><div class="row" style="justify-content:flex-start;margin-top:10px;gap:8px;flex-wrap:wrap"><button type="button" class="${S.pushOn?'alt':''}" onclick="${S.pushOn?'disablePush()':'enablePush()'}">${S.pushOn?L('Turn off'):L('Turn on')}</button>${perm!=='denied'?`<button type="button" class="alt" onclick="testPush()">${L('Send test')}</button>`:''}</div></div>`;
+ const hint=(!S.pushOn&&S.pushErr)?`<div class="mut" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surf);border:1px solid var(--line);font-size:12.5px;line-height:1.5">${esc(errTxt({message:S.pushErr}))}</div>`:'';
+ return `<div class="card" style="text-align:left"><div class="row"><div><b>${ico('bell',16,'si')}${L('Notifications')}</b><div class="mut">${L('Get a message when your order changes status.')}</div></div><span class="pill ${S.pushOn?'':perm=='denied'?'w':''}">${S.pushOn?L('On'):perm=='denied'?L('Blocked'):perm=='granted'?L('Allowed'):L('Off')}</span></div><div class="row" style="justify-content:flex-start;margin-top:10px;gap:8px;flex-wrap:wrap"><button type="button" class="${S.pushOn?'alt':''}" ${S.pushBusy?'disabled':''} onclick="${S.pushOn?'disablePush()':'enablePush()'}">${S.pushBusy==='on'?esc(L('Turning on…')):S.pushOn?L('Turn off'):L('Turn on')}</button>${perm!=='denied'?`<button type="button" class="alt" ${S.pushBusy?'disabled':''} onclick="testPush()">${S.pushBusy==='test'?esc(L('Sending…')):L('Send test')}</button>`:''}</div>${hint}</div>`;
 }
 function profileExtras(){
  return `<div class="card" style="text-align:left"><div class="row"><b>${L('My addresses')}</b><button class="alt ibtn" aria-label="${L('Add a new address')}" onclick="openPick()">${ico('plus',16)}</button></div>${S.addrs.map(a=>`<div class="row" style="margin-top:8px"><span style="display:inline-flex;align-items:center;gap:8px">${AEM[a.label]||ico('pin',16)}<span><b>${alabel(a.label)}</b><br><span class="mut">${esc(a.note||'')}</span></span></span><button class="alt" aria-label="${L('Delete')}" onclick="delAddr(${a.id})">${IC.trash}</button></div>`).join('')||`<p class="mut" style="margin:6px 0 0">${L('No saved addresses yet.')}</p>`}</div>`
  +pushCardHtml();
 }
-const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const b64u=s=>{const clean=String(s||'').trim().replace(/\s+/g,'').replace(/=+$/,'').replace(/-/g,'+').replace(/_/g,'/');const p='='.repeat((4-clean.length%4)%4),r=atob(clean+p);return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+function classifyPushErr(err){
+ const m=String((err&&err.message)||err||''),n=String((err&&err.name)||'');
+ if(n==='NotAllowedError'||/permission/i.test(m))return 'PUSH_SUBSCRIBE_BLOCKED';
+ if(/PUSH_KEY_INVALID/.test(m))return 'PUSH_KEY_INVALID';
+ if(n==='AbortError'||/push service error|registration failed/i.test(m))return 'PUSH_SERVICE_UNAVAILABLE';
+ return 'PUSH_FAILED';
+}
 async function getSwReg(){
  if(!('serviceWorker' in navigator))throw new Error('PUSH_FAILED');
  let reg=await navigator.serviceWorker.getRegistration();
@@ -1755,52 +1771,88 @@ async function getSwReg(){
  ]);
 }
 async function ensurePushSub(key){
- const reg=await getSwReg(),appKey=b64u(key);
+ const reg=await getSwReg();
+ let appKey;
+ try{appKey=b64u(key)}catch{throw new Error('PUSH_KEY_INVALID')}
+ if(!appKey||appKey.length!==65||appKey[0]!==4)throw new Error('PUSH_KEY_INVALID');
  let sub=await reg.pushManager.getSubscription();
  if(sub&&sub.options&&sub.options.applicationServerKey){
   const cur=new Uint8Array(sub.options.applicationServerKey);
   if(cur.length!==appKey.length||cur.some((v,i)=>v!==appKey[i])){await sub.unsubscribe().catch(()=>{});sub=null}
  }
- if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
+ if(!sub){
+  try{
+   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
+  }catch(err){
+   try{
+    const old=await reg.pushManager.getSubscription().catch(()=>null);
+    if(old)await old.unsubscribe().catch(()=>{});
+    await reg.update().catch(()=>{});
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
+   }catch(err2){
+    const code=classifyPushErr(err2);
+    S.pushErr=code;
+    throw new Error(code);
+   }
+  }
+ }
  const j=sub.toJSON();
- if(!j||!j.endpoint||!j.keys)throw new Error('PUSH_FAILED');
+ if(!j||!j.endpoint||!j.keys){S.pushErr='PUSH_FAILED';throw new Error('PUSH_FAILED')}
  await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}});
  S.pushOn=true;
+ S.pushErr=null;
  return sub;
 }
-async function enablePush(){try{const k=await api('/push/key');if(!k.key)return toast(L('Notifications are not set up yet.'));const perm=await Notification.requestPermission();if(perm!='granted')return toast(L('Notifications are blocked in your phone settings.'));
- await ensurePushSub(k.key);toast(L('Notifications are on.'));draw()}catch(e){toast(errTxt(e))}}
-async function disablePush(){try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/push/unsubscribe',{m:'POST',b:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe()}S.pushOn=false;draw()}catch(e){}}
+async function enablePush(){
+ if(S.pushBusy)return;
+ S.pushBusy='on';S.pushErr=null;draw();
+ try{
+  const k=await api('/push/key');
+  if(!k.key){S.pushErr='VAPID_NOT_CONFIGURED';toast(L('Notifications are not set up yet.'));return}
+  const perm=await Notification.requestPermission();
+  if(perm!='granted'){S.pushErr='PUSH_SUBSCRIBE_BLOCKED';toast(L('Notifications are blocked in your phone settings.'));return}
+  await ensurePushSub(k.key);
+  toast(L('Notifications are on.'));
+ }catch(e){
+  S.pushErr=(e&&e.message&&TXT[e.message])?e.message:classifyPushErr(e);
+  toast(errTxt(e));
+ }finally{S.pushBusy='';draw()}
+}
+async function disablePush(){if(S.pushBusy)return;S.pushBusy='off';try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub){await api('/push/unsubscribe',{m:'POST',b:{endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe()}S.pushOn=false;S.pushErr=null}catch(e){}finally{S.pushBusy='';draw()}}
 async function testPush(){
+ if(S.pushBusy)return;
+ S.pushBusy='test';draw();
  try{
   if(!('Notification' in window))return toast(L('Notifications are not set up yet.'));
   if(Notification.permission==='default'){
    const perm=await Notification.requestPermission();
-   if(perm!=='granted')return toast(L('Notifications are blocked in your phone settings.'));
+   if(perm!=='granted'){S.pushErr='PUSH_SUBSCRIBE_BLOCKED';return toast(L('Notifications are blocked in your phone settings.'));}
   }
-  if(Notification.permission==='denied')return toast(L('Notifications are blocked in your phone settings.'));
+  if(Notification.permission==='denied'){S.pushErr='PUSH_SUBSCRIBE_BLOCKED';return toast(L('Notifications are blocked in your phone settings.'));}
   let subErr=null;
   const k=await api('/push/key').catch(()=>null);
   if(k&&k.key&&S.tok&&'serviceWorker' in navigator&&'PushManager' in window){
-   try{await ensurePushSub(k.key)}catch(err){subErr=errTxt(err)}
-  }
+   try{await ensurePushSub(k.key)}catch(err){subErr=(err&&err.message&&TXT[err.message])?err.message:classifyPushErr(err);S.pushErr=subErr}
+  }else if(k&&!k.key){subErr='VAPID_NOT_CONFIGURED';S.pushErr=subErr}
   const res=S.tok?await api('/push/test',{m:'POST'}).catch(e=>({sent:0,lastError:errTxt(e)})):{sent:0};
+  if(res&&res.sent>0){S.pushErr=null;toast(L('Test notification sent.'));return}
   let shownLocal=false;
   try{
    const r=await getSwReg();
-   await r.showNotification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png',badge:'./badge-96.png',tag:'go-test',renotify:true});
-   shownLocal=true;
+   try{await r.showNotification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png',badge:'./badge-96.png',tag:'go-test',renotify:true});shownLocal=true}
+   catch{await r.showNotification(brandNow(),{body:L('Notifications are on.')});shownLocal=true}
   }catch{
-   try{new Notification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png'});shownLocal=true}catch{}
+   try{new Notification(brandNow(),{body:L('Notifications are on.'),icon:'./icon-192.png'});shownLocal=true}
+   catch{try{new Notification(brandNow(),{body:L('Notifications are on.')});shownLocal=true}catch{}}
   }
-  if(res&&res.sent>0){toast(L('Test notification sent.'));draw();return}
   if(res&&res.lastError&&res.lastError!=='NO_BROWSER_SUBSCRIPTION'){
-   toast((shownLocal?L('Test notification sent.'):errTxt({message:res.lastError})));
+   S.pushErr=res.lastError;
+   toast(shownLocal?L('Local preview shown — device web push is blocked in this browser.'):errTxt({message:res.lastError}));
    return;
   }
-  toast(shownLocal?L('Local notification preview shown (device push pending).'):(subErr||L('Could not display notification in this browser window.')));
-  draw();
+  toast(shownLocal?L('Local preview shown — device web push is blocked in this browser.'):(subErr?errTxt({message:subErr}):L('Could not display notification in this browser window.')));
  }catch(e){toast(errTxt(e))}
+ finally{S.pushBusy='';draw()}
 }
 async function syncPushLang(){try{const reg=await getSwReg(),sub=await reg.pushManager.getSubscription();if(sub&&S.tok){const j=sub.toJSON();await api('/push/subscribe',{m:'POST',b:{endpoint:j.endpoint,keys:j.keys,lang:S.lang}})}}catch(e){}}
 if('serviceWorker' in navigator&&'PushManager' in window){Promise.all([getSwReg(),fetch(API+'/push/key').then(r=>r.ok?r.json():null).catch(()=>null)]).then(async([r,k])=>{const s=await r.pushManager.getSubscription();if(s&&k&&k.key&&S.tok&&Notification.permission==='granted'){await ensurePushSub(k.key).catch(()=>{S.pushOn=false})}else{S.pushOn=!!s&&Notification.permission==='granted'}if(S.gate=='ok')draw()}).catch(()=>{})}
