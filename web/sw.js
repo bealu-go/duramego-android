@@ -1,5 +1,5 @@
 // Keeps the app shell available even with a weak connection. Orders and data always go to the live server.
-const CACHE = 'go-shell-v4';
+const CACHE = 'go-shell-v6';
 const SHELL = [
   './',
   './index.html',

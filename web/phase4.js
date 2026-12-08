@@ -147,18 +147,19 @@ if(!document.getElementById('dm-phase4-css')){
  st.id='dm-phase4-css';
  st.textContent=`
 .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.pm-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surf);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;text-align:left;min-width:0;overflow-wrap:anywhere}
+@media(max-width:420px){.pm-grid{grid-template-columns:1fr}}
+.pm-btn{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surf);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;text-align:left;min-width:0;overflow-wrap:break-word}
 .pm-btn.on{border-color:var(--g);background:rgba(37,137,255,.13);box-shadow:0 0 0 1px rgba(37,137,255,.25)}
 .pm-badge{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;flex:0 0 auto}
-.acct-box{margin-top:10px;padding:12px;border-radius:14px;border:1px dashed rgba(37,137,255,.45);background:var(--tint-bg,rgba(37,137,255,.08));min-width:0;overflow-wrap:anywhere}
+.acct-box{margin-top:10px;padding:12px;border-radius:14px;border:1px dashed rgba(37,137,255,.45);background:var(--tint-bg,rgba(37,137,255,.08));min-width:0;overflow-wrap:break-word}
 .proof-thumb{max-width:100%;max-height:180px;border-radius:12px;border:1px solid var(--line);display:block;margin-top:8px;object-fit:contain;background:#000}
-.errand-hero{background:linear-gradient(135deg,rgba(245,130,32,.18),rgba(37,137,255,.16));border:1px solid rgba(245,130,32,.38);border-radius:20px;padding:14px 16px;margin:12px 0;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow-wrap:anywhere}
+.errand-hero{background:linear-gradient(135deg,rgba(245,130,32,.18),rgba(37,137,255,.16));border:1px solid rgba(245,130,32,.38);border-radius:20px;padding:14px 16px;margin:12px 0;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow-wrap:break-word}
 .errand-hero:hover{border-color:#F58220}
 .reord-row{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
 .reord-row::-webkit-scrollbar{display:none}
-.reord-card{min-width:210px;max-width:240px;flex:0 0 auto;background:var(--glass-bg,var(--card));border:1px solid var(--glass-bdr,var(--line));border-radius:16px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+.reord-card{min-width:210px;max-width:240px;flex:0 0 auto;background:var(--glass-bg,var(--card));border:1px solid var(--glass-bdr,var(--line));border-radius:16px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow-wrap:break-word}
 @media(max-width:520px){.er-recv-row{flex-direction:column;align-items:stretch}.er-recv-row input{width:100%}}
-.pay-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700}
+.pay-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
 .pay-paid{background:rgba(34,197,94,.16);color:#22C55E}
 .pay-pend{background:rgba(245,158,11,.18);color:#F59E0B}
 .pay-rej{background:rgba(239,68,68,.18);color:#EF4444}
@@ -169,9 +170,11 @@ if(!document.getElementById('dm-phase4-css')){
 .hr-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
 .hr-fill{width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(140,200,255,.7),rgba(37,137,255,.2));min-height:4px}
 .hr-fill.peak{background:linear-gradient(180deg,#FB923C,rgba(245,130,32,.25))}
+@media(max-width:380px){.dstep{grid-template-columns:1fr}}
  `;
  document.head.appendChild(st);
 }
+const p4Star=sz=>(typeof starSvg==='function'?starSvg(1,sz||13):ico('award',sz||13,'si m0'));
 
 /* ---- Image compression helper for proof screenshots ---- */
 function compressProofFile(file){
@@ -288,12 +291,12 @@ if(S.tok){
 function payStatusPill(o){
  if(!o)return '';
  const pm=o.paymentMethod||'CASH',ps=o.paymentStatus||'UNPAID';
- if(o.total===0&&(o.pointsDiscount||0)>0)return `<span class="pay-pill pay-paid">★ ${L('Paid with GO Points')}</span>`;
+ if(o.total===0&&(o.pointsDiscount||0)>0)return `<span class="pay-pill pay-paid">${p4Star(12)} ${L('Paid with GO Points')}</span>`;
  if(pm==='CASH')return `<span class="mut" style="font-size:12px">${L('Cash on delivery')}</span>`;
  const nm=(PAY_META[pm]&&PAY_META[pm].badge)||pm;
- if(ps==='PAID')return `<span class="pay-pill pay-paid">✓ ${esc(nm)} · ${L('Paid')}</span>`;
+ if(ps==='PAID')return `<span class="pay-pill pay-paid">${ico('check',12,'si m0')} ${esc(nm)} · ${L('Paid')}</span>`;
  if(ps==='REJECTED')return `<span class="pay-pill pay-rej">! ${esc(nm)} · ${L('Payment rejected — pay cash')}</span>`;
- return `<span class="pay-pill pay-pend">⏳ ${esc(nm)} · ${L('Verifying')}</span>`;
+ return `<span class="pay-pill pay-pend">${ico('clock',12,'si m0')} ${esc(nm)} · ${L('Verifying')}</span>`;
 }
 
 window.viewMyPaymentProof=async function(id){
@@ -335,7 +338,7 @@ window.copyAcct=function(num){
 window.payBox=function(totalAfterPts){
  const cfg=S.payCfg;
  if(totalAfterPts===0){
-  return `<div class="mut" style="margin-bottom:6px">${L('Payment')}</div><div class="pay-pill pay-paid">★ ${L('Paid with GO Points')} (ETB 0)</div>`;
+  return `<div class="mut" style="margin-bottom:6px">${L('Payment')}</div><div class="pay-pill pay-paid">${p4Star(12)} ${L('Paid with GO Points')} (ETB 0)</div>`;
  }
  const methods=[{code:'CASH',label:L('Cash on delivery'),short:'$',col:'#22C55E',enabled:true}];
  if(cfg&&cfg.prepaidEnabled&&cfg.methods){
@@ -453,7 +456,7 @@ function pointsCheckoutBox(sub,fee,isErrand){
  const maxFree=Math.min(pts,fee),maxFull=Math.min(pts,(isErrand?0:sub)+fee);
  const opts=[['NONE',L('Don’t use')],['FREE_DELIVERY',`${L('Free delivery')} (-${br(maxFree)})`]];
  if(!isErrand&&maxFull>maxFree)opts.push(['FULL_DISCOUNT',`${L('Redeem max points')} (-${br(maxFull)})`]);
- return `<div class="card"><div class="row" style="margin-bottom:8px"><b>★ ${L('Use GO Points')}</b><span class="pill">${pts} pts (${br(pts)})</span></div><div class="pills">${opts.map(([k,lbl])=>`<button type="button" class="pill2 ${cur===k?'on':''}" onclick="S.usePtsMode='${k}';if(typeof saveDraft==='function')saveDraft();draw()">${esc(lbl)}</button>`).join('')}</div></div>`;
+ return `<div class="card"><div class="row" style="margin-bottom:8px"><b style="display:inline-flex;align-items:center;gap:6px">${p4Star(15)} ${L('Use GO Points')}</b><span class="pill">${pts} pts (${br(pts)})</span></div><div class="pills">${opts.map(([k,lbl])=>`<button type="button" class="pill2 ${cur===k?'on':''}" onclick="S.usePtsMode='${k}';if(typeof saveDraft==='function')saveDraft();draw()">${esc(lbl)}</button>`).join('')}</div></div>`;
 }
 function calcPointsDiscount(sub,fee,isErrand){
  const pts=(S.ref&&S.ref.points!=null)?S.ref.points:(S.user&&S.user.points)||0;
@@ -606,7 +609,7 @@ shopPage=function(){
  const m=S.merchants.find(x=>x.id==S.mer);
  if(m&&m.isPaused){
   const until=m.pausedUntil?new Date(m.pausedUntil).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):'';
-  const ban=`<div class="pause-ban"><b>⏸ ${L('Kitchen Paused')}</b>${until?` · Resumes ~${esc(until)}`:''}<div class="mut" style="margin-top:2px">${L(TXT.MERCHANT_PAUSED)}</div></div>`;
+  const ban=`<div class="pause-ban"><b>${ico('clock',14,'si')}${L('Kitchen Paused')}</b>${until?` · Resumes ~${esc(until)}`:''}<div class="mut" style="margin-top:2px">${L(TXT.MERCHANT_PAUSED)}</div></div>`;
   h=h.replace('</div>\n <h3 class="sec"',ban+'</div>\n <h3 class="sec"');
   if(!h.includes('pause-ban'))h=h.replace('<h3 class="sec"',ban+'<h3 class="sec"');
  }
@@ -621,7 +624,7 @@ cartPage=function(){
  const finalTotal=Math.max(0,sub+fee+tip-disc);
  const surgeFee=(q&&q.surgeFee)||0;
  return `<div class="view"><div class="row" style="justify-content:space-between"><div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.cartOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">${L('Your cart')}</h2></div><button class="alt" style="padding:6px 12px;font-size:12px" onclick="clearCart()">${L('Clear')}</button></div>
- ${m.isPaused?`<div class="pause-ban"><b>⏸ ${L('Kitchen Paused')}</b><div class="mut">${L(TXT.MERCHANT_PAUSED)}</div></div>`:''}
+ ${m.isPaused?`<div class="pause-ban"><b>${ico('clock',14,'si')}${L('Kitchen Paused')}</b><div class="mut">${L(TXT.MERCHANT_PAUSED)}</div></div>`:''}
  <div class="card" style="margin-top:12px"><b style="display:inline-flex;align-items:center;gap:8px">${shopEmoji(m)} ${esc(m.name)}</b>${S.cart.map((c,idx)=>`<div class="row" style="margin:12px 0 0"><span>${esc(c.name)}<br><span class="mut">${br(c.p)}</span></span><div class="step"><button aria-label="−" onclick="stepCartIdx(${idx},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="stepCartIdx(${idx},1)">+</button></div></div>`).join('')}</div>
  <div class="card"><div class="row"><div><div class="mut">${L('Delivering to')}</div><b>${ico('pin',15,'si')}${curLoc?locLabel():L('Choose where to deliver.')}</b>${curLoc&&curLoc.note?`<div class="mut">${esc(curLoc.note)}</div>`:''}</div><button class="alt" onclick="S.addrOpen=true;draw()">${L('Change')}</button></div><input id="dn" type="text" maxlength="120" style="width:100%;margin-top:10px" placeholder="${L('Note for the rider (optional)')}" value="${esc(S.dnote||'')}" oninput="S.dnote=this.value;if(typeof saveDraft==='function')saveDraft()"></div>
  ${scheduleBoxHtml()}
@@ -631,10 +634,10 @@ cartPage=function(){
  <div class="card">
   <div class="row"><span>${L('Items')}</span>${br(sub)}</div>
   <div class="row"><span>${L('Delivery')}${q?' ('+q.distanceKm.toFixed(1)+' '+L('km')+')':''}</span>${br(fee)}</div>
-  ${q&&q.baseFee?`<div class="mut" style="font-size:12px;margin-top:2px">${br(q.baseFee)} ${L('base')} (${L('first')} ${q.baseKm} ${L('km')})${q.extraKm>0?` + ${q.extraKm} × ${br(q.perKm)}`:''}${surgeFee>0?` + ⛈️ ${br(surgeFee)} ${L('Rain / Rush Surge')}`:''}</div>`:''}
-  ${surgeFee>0?`<div class="row" style="color:#F59E0B"><span>⛈️ ${L('Rain / Rush Surge')}</span><span>+${br(surgeFee)}</span></div>`:''}
+  ${q&&q.baseFee?`<div class="mut" style="font-size:12px;margin-top:2px">${br(q.baseFee)} ${L('base')} (${L('first')} ${q.baseKm} ${L('km')})${q.extraKm>0?` + ${q.extraKm} × ${br(q.perKm)}`:''}${surgeFee>0?` + ${br(surgeFee)} ${L('Rain / Rush Surge')}`:''}</div>`:''}
+  ${surgeFee>0?`<div class="row" style="color:#F59E0B"><span style="display:inline-flex;align-items:center;gap:5px">${ico('flame',14,'si m0')} ${L('Rain / Rush Surge')}</span><span>+${br(surgeFee)}</span></div>`:''}
   ${tip?`<div class="row"><span>${L('Tip')}</span>${br(tip)}</div>`:''}
-  ${disc>0?`<div class="row" style="color:var(--ok)"><span>★ ${L('Points discount')}</span><span>−${br(disc)}</span></div>`:''}
+  ${disc>0?`<div class="row" style="color:var(--ok)"><span style="display:inline-flex;align-items:center;gap:5px">${p4Star(14)} ${L('Points discount')}</span><span>−${br(disc)}</span></div>`:''}
   <hr>
   <div class="row"><b>${L('Total')}</b><b class="disp" style="font-size:20px">${br(finalTotal)}</b></div>
  </div>
@@ -796,7 +799,7 @@ function errandPage(){
  const disc=calcPointsDiscount(0,fee,true),finalTotal=Math.max(0,fee+tip-disc);
  const spots=(typeof visibleLandmarks==='function'?visibleLandmarks():[]).slice(0,8);
  return `<div class="view">
-  <div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.errandOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0">📦 ${L('Send Anything')}</h2></div>
+  <div class="row" style="justify-content:flex-start;gap:12px"><button class="alt ibtn" aria-label="${L('Back')}" onclick="S.errandOpen=false;draw()">${ico('arrowLeft',18)}</button><h2 style="margin:0;display:inline-flex;align-items:center;gap:8px">${ico('briefcase',20,'si m0')} ${L('Send Anything')}</h2></div>
   <p class="mut" style="margin:6px 0 12px">${L('Courier pickup & drop-off across Durame')} (keys, documents, groceries, packages).</p>
   <div class="card">
    <label style="display:block;font-weight:700">${L('Item to send')}<input type="text" maxlength="80" placeholder="e.g. House keys, envelope, charger" value="${esc(er.title||'')}" oninput="S.er.title=this.value;if(typeof saveDraft==='function')saveDraft()" style="width:100%;margin-top:4px"></label>
@@ -822,9 +825,9 @@ function errandPage(){
   <div class="card">${payBox(finalTotal)}</div>
   <div class="card">
    <div class="row"><span>${L('Delivery')}${q?` (${q.distanceKm.toFixed(1)} ${L('km')})`:''}</span><b>${br(fee)}</b></div>
-   ${surge>0?`<div class="row" style="color:#F59E0B"><span>⛈️ ${L('Rain / Rush Surge')}</span><span>+${br(surge)}</span></div>`:''}
+   ${surge>0?`<div class="row" style="color:#F59E0B"><span style="display:inline-flex;align-items:center;gap:5px">${ico('flame',14,'si m0')} ${L('Rain / Rush Surge')}</span><span>+${br(surge)}</span></div>`:''}
    ${tip?`<div class="row"><span>${L('Tip')}</span><span>${br(tip)}</span></div>`:''}
-   ${disc>0?`<div class="row" style="color:var(--ok)"><span>★ ${L('Points discount')}</span><span>−${br(disc)}</span></div>`:''}
+   ${disc>0?`<div class="row" style="color:var(--ok)"><span style="display:inline-flex;align-items:center;gap:5px">${p4Star(14)} ${L('Points discount')}</span><span>−${br(disc)}</span></div>`:''}
    <hr><div class="row"><b>${L('Total')}</b><b class="disp" style="font-size:20px">${br(finalTotal)}</b></div>
   </div>
   ${q&&!q.inZone?`<p class="err">Locations must be within Durame ${q.maxKm} km delivery zone.</p>`:''}
@@ -838,8 +841,8 @@ homePage=function(){
  let h=_p4HomePage();
  const qs=Object.values(S.qs||{});
  const maxSurge=qs.reduce((m,q)=>Math.max(m,q.surgeFee||0),0);
- const surgePill=maxSurge>0?`<div class="card" style="margin:0 0 10px;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);display:flex;align-items:center;justify-content:space-between;gap:8px"><span>⛈️ <b>${L('Rain / Rush Surge')} active</b></span><span class="pill w">+${br(maxSurge)}</span></div>`:'';
- const errandBanner=`<div class="errand-hero" role="button" tabindex="0" onclick="openErrandPage()" onkeydown="if(event.key=='Enter')openErrandPage()"><div><div style="font-weight:800;font-size:16px">📦 ${L('Send Anything')}</div><div class="mut" style="font-size:12.5px;margin-top:2px">${L('Courier pickup & drop-off across Durame')}</div></div><span class="pill" style="background:#F58220;color:#fff">${L('Request Pickup')}</span></div>`;
+ const surgePill=maxSurge>0?`<div class="card" style="margin:0 0 10px;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="display:inline-flex;align-items:center;gap:6px">${ico('flame',15,'si m0')} <b>${L('Rain / Rush Surge')} active</b></span><span class="pill w">+${br(maxSurge)}</span></div>`:'';
+ const errandBanner=`<div class="errand-hero" role="button" tabindex="0" onclick="openErrandPage()" onkeydown="if(event.key=='Enter')openErrandPage()"><div><div style="font-weight:800;font-size:16px;display:inline-flex;align-items:center;gap:7px">${ico('briefcase',17,'si m0')} ${L('Send Anything')}</div><div class="mut" style="font-size:12.5px;margin-top:2px">${L('Courier pickup & drop-off across Durame')}</div></div><span class="pill" style="background:#F58220;color:#fff">${L('Request Pickup')}</span></div>`;
  let reordHtml='';
  if(S.tok&&Array.isArray(S.orders)){
   const seen=new Set(),picks=[];
@@ -869,12 +872,12 @@ const _p4TrackCard=trackCard;
 trackCard=function(o){
  let h=_p4TrackCard(o);
  const badges=[];
- if(o.orderType==='ERRAND')badges.push(`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220">📦 ${L('Send Anything')}</span>`);
- if(o.scheduledFor)badges.push(`<span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA">🕒 ${L('Scheduled')}: ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
+ if(o.orderType==='ERRAND')badges.push(`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220">${ico('briefcase',12,'si m0')} ${L('Send Anything')}</span>`);
+ if(o.scheduledFor)badges.push(`<span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA">${ico('clock',12,'si m0')} ${L('Scheduled')}: ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
  const payHtml=`<div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px;flex-wrap:wrap">${payStatusPill(o)}${o.paymentMethod&&o.paymentMethod!=='CASH'?`<button type="button" class="alt" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="viewMyPaymentProof(${o.id})">${L('View payment proof')}</button>`:''}</div>`;
  const bHtml=badges.length?`<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px;flex-wrap:wrap">${badges.join('')}</div>`:'';
  if(o.orderType==='ERRAND'&&o.pickupAddress){
-  h=h.replace('</p><div class="mut">', '</p><div class="mut">📍 Pickup: '+esc(o.pickupAddress)+(o.receiverName?' · To: '+esc(o.receiverName):'')+'</div><div class="mut">');
+  h=h.replace('</p><div class="mut">', '</p><div class="mut">'+ico('pin',13,'si')+'Pickup: '+esc(o.pickupAddress)+(o.receiverName?' · To: '+esc(o.receiverName):'')+'</div><div class="mut">');
  }
  return h.replace(/<\/div>\s*$/,bHtml+payHtml+'</div>');
 };
@@ -883,9 +886,8 @@ const _p4PastCard=pastCard;
 pastCard=function(o){
  let h=_p4PastCard(o);
  const pill=o.paymentMethod&&o.paymentMethod!=='CASH'?' · '+((PAY_META[o.paymentMethod]&&PAY_META[o.paymentMethod].badge)||o.paymentMethod):'';
- const errTag=o.orderType==='ERRAND'?'📦 ':'';
- if(errTag&&o.errandTitle){
-  h=h.replace(esc(o.merchant.name),errTag+esc(o.errandTitle));
+ if(o.orderType==='ERRAND'&&o.errandTitle){
+  h=h.replace(esc(o.merchant.name),esc(o.errandTitle));
  }
  if(pill){
   h=h.replace(/(<div class="pr">[\s\S]*?)<\/div>/,(m,a)=>a+esc(pill)+'</div>');
@@ -1019,7 +1021,7 @@ const _p4AdmOrd=adminOrders;
 adminOrders=function(){
  let h=_p4AdmOrd();
  const all=S.adm||[],errN=all.filter(o=>o.orderType==='ERRAND').length,preN=all.filter(o=>o.paymentMethod&&o.paymentMethod!=='CASH').length;
- const addPills=`<button type="button" class="pill2 ${S.admOrdF==='errand'?'on':''}" onclick="S.admOrdF='errand';draw()">📦 Errands (${errN})</button><button type="button" class="pill2 ${S.admOrdF==='prepaid'?'on':''}" onclick="S.admOrdF='prepaid';draw()">💳 Prepaid (${preN})</button>`;
+ const addPills=`<button type="button" class="pill2 ${S.admOrdF==='errand'?'on':''}" onclick="S.admOrdF='errand';draw()">${ico('briefcase',13,'si')}Errands (${errN})</button><button type="button" class="pill2 ${S.admOrdF==='prepaid'?'on':''}" onclick="S.admOrdF='prepaid';draw()">${ico('wallet',13,'si')}Prepaid (${preN})</button>`;
  h=h.replace('>Cancelled</button>',`>Cancelled</button>${addPills}`);
  return h;
 };
@@ -1030,8 +1032,8 @@ admOrdersRows=function(list){
  const rows=admFilterOrders(list);
  rows.forEach(o=>{
   const extras=[];
-  if(o.orderType==='ERRAND')extras.push('<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220;font-size:11px">📦 Errand</span>');
-  if(o.scheduledFor)extras.push(`<span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA;font-size:11px">🕒 ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
+  if(o.orderType==='ERRAND')extras.push(`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220;font-size:11px">${ico('briefcase',11,'si m0')} Errand</span>`);
+  if(o.scheduledFor)extras.push(`<span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA;font-size:11px">${ico('clock',11,'si m0')} ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
   if(o.paymentMethod&&o.paymentMethod!=='CASH')extras.push(payStatusPill(o));
   if(extras.length){
    const rx=new RegExp(`(onclick="viewOrderDlg\\(${o.id}\\)"[\\s\\S]*?)(<td data-l="Customer">)`);
@@ -1059,9 +1061,9 @@ viewOrderDlg=function(id){
  const box=d.querySelector('.dbox');if(!box)return;
  const extra=document.createElement('div');
  extra.style.marginBottom='10px';
- let inner=`<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${payStatusPill(o)}${o.scheduledFor?`<span class="pill">🕒 ${esc(fmtSchedDisp(o.scheduledFor))}</span>`:''}${o.pointsDiscount?`<span class="pill">★ Points: −${etb(o.pointsDiscount)}</span>`:''}${o.surgeFee?`<span class="pill w">⛈️ Surge +${etb(o.surgeFee)}</span>`:''}</div>`;
+ let inner=`<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">${payStatusPill(o)}${o.scheduledFor?`<span class="pill">${ico('clock',12,'si m0')} ${esc(fmtSchedDisp(o.scheduledFor))}</span>`:''}${o.pointsDiscount?`<span class="pill">${p4Star(12)} Points: −${etb(o.pointsDiscount)}</span>`:''}${o.surgeFee?`<span class="pill w">${ico('flame',12,'si m0')} Surge +${etb(o.surgeFee)}</span>`:''}</div>`;
  if(o.orderType==='ERRAND'){
-  inner+=`<div class="card" style="margin:8px 0 0;background:var(--surf)"><b>📦 Send Anything: ${esc(o.errandTitle||'Errand')}</b>${o.errandDetails?`<div class="mut">${esc(o.errandDetails)}</div>`:''}<div class="mut" style="margin-top:4px">Pickup: ${esc(o.pickupAddress||'')}</div>${o.receiverName?`<div class="mut">Receiver: ${esc(o.receiverName)} (${esc(o.receiverPhone||'')})</div>`:''}</div>`;
+  inner+=`<div class="card" style="margin:8px 0 0;background:var(--surf)"><b>${ico('briefcase',14,'si')}Send Anything: ${esc(o.errandTitle||'Errand')}</b>${o.errandDetails?`<div class="mut">${esc(o.errandDetails)}</div>`:''}<div class="mut" style="margin-top:4px">Pickup: ${esc(o.pickupAddress||'')}</div>${o.receiverName?`<div class="mut">Receiver: ${esc(o.receiverName)} (${esc(o.receiverPhone||'')})</div>`:''}</div>`;
  }
  extra.innerHTML=inner;
  const mapEl=box.querySelector('#admOrdMap');
@@ -1127,7 +1129,7 @@ function adminLeaderboardCard(){
  if(!lb||!Array.isArray(lb.leaders)||!lb.leaders.length)return '';
  return `<h3 style="margin:14px 0 8px">Weekly Rider Leaderboard (${esc(lb.weekFrom)} – ${esc(lb.weekTo)})</h3>
  <div class="card tw"><table><tr class="hd"><th>Rank<th>Rider<th>Vehicle<th>7d Trips<th>Rating</tr>
- ${lb.leaders.map(d=>`<tr><td data-l="Rank"><b>#${d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b><td data-l="Vehicle">${esc(d.vehicle)}<td data-l="7d Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`★ ${d.rating} (${d.ratingCount})`:'—'}</tr>`).join('')}
+ ${lb.leaders.map(d=>`<tr><td data-l="Rank"><b>#${d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b><td data-l="Vehicle">${esc(d.vehicle)}<td data-l="7d Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`<span style="display:inline-flex;align-items:center;gap:4px">${p4Star(13)} ${d.rating} (${d.ratingCount})</span>`:'—'}</tr>`).join('')}
  </table></div>`;
 }
 
@@ -1151,7 +1153,7 @@ statsPanel=function(){
    <div class="adm-stat"><div class="adm-stat-k">Net profit</div><div class="adm-stat-v">${etb(pf.netProfit||0)}</div><div class="adm-stat-s">After ${etb(pf.pointsSubsidy||0)} GO Points</div></div>
    <div class="adm-stat"><div class="adm-stat-k">Prepaid volume</div><div class="adm-stat-v">${etb(pf.prepaidTotal||0)}</div><div class="adm-stat-s">${pf.prepaidCount||0} verified orders</div></div>
   </div>
-  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:#F59E0B">⏳ <b>${pf.unverifiedPrepaidCount}</b> prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments</a></div>`:''}
+  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:#F59E0B">${ico('clock',13,'si')}<b>${pf.unverifiedPrepaidCount}</b> prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments</a></div>`:''}
   <div class="mut" style="margin-top:6px;font-size:12px">Automatic daily closing summary sends to Admin Telegram every evening at 9:00 PM EAT (or via <code>/report</code>).</div>
  </div>`;
  const drvIdx=h.indexOf('<h3 style="margin:14px 0 8px">Drivers</h3>');
@@ -1206,8 +1208,8 @@ merchantOrdersView=function(m,mh){
  if(m&&m.approved){
   const paused=!!m.isPaused;
   const pauseBar=paused
-   ?`<div class="pause-ban" style="margin-top:8px"><div class="row"><span><b>⏸ ${L('Kitchen Paused')}</b>${m.pausedUntil?' until '+new Date(m.pausedUntil).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):''}</span><button type="button" style="min-height:32px;padding:4px 12px" onclick="mPause(0)">${L('Resume orders')}</button></div></div>`
-   :`<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="alt" style="flex:1" onclick="mPause(30)">⏸ ${L('Pause 30m')}</button><button type="button" class="alt" style="flex:1" onclick="mPause(60)">⏸ ${L('Pause 60m')}</button></div>`;
+   ?`<div class="pause-ban" style="margin-top:8px"><div class="row"><span><b>${ico('clock',14,'si')}${L('Kitchen Paused')}</b>${m.pausedUntil?' until '+new Date(m.pausedUntil).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):''}</span><button type="button" style="min-height:32px;padding:4px 12px" onclick="mPause(0)">${L('Resume orders')}</button></div></div>`
+   :`<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="alt" style="flex:1" onclick="mPause(30)">${ico('clock',14,'si')}${L('Pause 30m')}</button><button type="button" class="alt" style="flex:1" onclick="mPause(60)">${ico('clock',14,'si')}${L('Pause 60m')}</button></div>`;
   const idx=h.indexOf('<div class="adm-stat-grid">');
   if(idx>=0)h=h.slice(0,idx)+pauseBar+h.slice(idx);
  }
@@ -1218,7 +1220,7 @@ const _p4MerchantOrderCard=merchantOrderCard;
 merchantOrderCard=function(o){
  let h=_p4MerchantOrderCard(o);
  if(o.scheduledFor){
-  h=h.replace(statusPillHtml(o.status),`${statusPillHtml(o.status)} <span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA">🕒 ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
+  h=h.replace(statusPillHtml(o.status),`${statusPillHtml(o.status)} <span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA">${ico('clock',12,'si m0')} ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
  }
  return h;
 };
@@ -1240,11 +1242,11 @@ function driverLeadView(){
  if(!lb)return `<h2 style="margin:6px 0 8px">${L('Weekly Rankings')}</h2>${typeof skHtml==='function'?skHtml('kpis')+skHtml('list'):`<p class="mut">${L('Loading…')}</p>`}`;
  const rows=lb.leaders||[];
  const meRow=rows.find(x=>x.isMe);
- return `<h2 style="margin:6px 0 8px">🏆 ${L('Weekly Rankings')}</h2>
+ return `<h2 style="margin:6px 0 8px;display:inline-flex;align-items:center;gap:8px">${ico('award',20,'si m0')} ${L('Weekly Rankings')}</h2>
   <div class="mut" style="margin-bottom:10px">${esc(lb.weekFrom)} – ${esc(lb.weekTo)} (7-day EAT deliveries &amp; customer ratings)</div>
-  ${meRow?`<div class="adm-glass-hero"><div class="mut">Your weekly rank</div><div class="adm-hero-val">#${meRow.rank}</div><div class="adm-delta" style="margin-top:4px">${meRow.deliveries} ${L('deliveries')}${meRow.rating!=null?' · ★ '+meRow.rating:''}</div></div>`:''}
+  ${meRow?`<div class="adm-glass-hero"><div class="mut">Your weekly rank</div><div class="adm-hero-val">#${meRow.rank}</div><div class="adm-delta" style="margin-top:4px">${meRow.deliveries} ${L('deliveries')}${meRow.rating!=null?` · ${p4Star(13)} ${meRow.rating}`:''}</div></div>`:''}
   <div class="card tw"><table><tr class="hd"><th>#<th>Rider<th>Vehicle<th>Trips<th>Rating</tr>
-  ${rows.map(d=>`<tr${d.isMe?' style="background:rgba(37,137,255,.14)"':''}><td data-l="#"><b>${d.rank===1?'🥇':d.rank===2?'🥈':d.rank===3?'🥉':'#'+d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b>${d.isMe?' <span class="pill">You</span>':''}<td data-l="Vehicle">${esc(d.vehicle)}<td data-l="Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`★ ${d.rating}`:'—'}</tr>`).join('')||'<tr><td colspan="5">No drivers yet.</td></tr>'}
+  ${rows.map(d=>`<tr${d.isMe?' style="background:rgba(37,137,255,.14)"':''}><td data-l="#"><b>#${d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b>${d.isMe?' <span class="pill">You</span>':''}<td data-l="Vehicle">${esc(d.vehicle)}<td data-l="Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`<span style="display:inline-flex;align-items:center;gap:4px">${p4Star(13)} ${d.rating}</span>`:'—'}</tr>`).join('')||'<tr><td colspan="5">No drivers yet.</td></tr>'}
   </table></div>`;
 }
 
@@ -1266,12 +1268,12 @@ offerCardHtml=function(f){
  const isErr=o.orderType==='ERRAND';
  const prepBadge=o.prepMinutes?`<span class="pill" style="background:rgba(245,130,32,.16);color:#FB923C">${L('Est. prep')}: ${o.prepMinutes} ${L('min')}</span>`:'';
  const waveBadge=`<span class="pill" style="background:rgba(37,137,255,.16);color:#60A5FA">Wave ${f.wave||1}${f.competingDrivers>1?` · ${f.competingDrivers} ${L('riders')}`:''}</span>`;
- const errBadge=isErr?`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220">📦 ${L('Send Anything')}</span>`:'';
+ const errBadge=isErr?`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220">${ico('briefcase',12,'si m0')} ${L('Send Anything')}</span>`:'';
  const collectHtml=f.prepaid
   ?`<span class="pay-pill pay-paid">${L('PREPAID · Collect ETB 0')}</span>`
   :`<span class="mut">(${L('Collect')} ${etb(f.collectCash!=null?f.collectCash:o.total)})</span>`;
  const titleLine=isErr
-  ?`<div><b>📦 ${esc(o.errandTitle||'Send Anything')}</b> · <span class="mut">Pickup: ${esc(o.pickupAddress||'')}</span></div>${o.errandDetails?`<div class="mut">${esc(o.errandDetails)}</div>`:''}`
+  ?`<div><b style="display:inline-flex;align-items:center;gap:5px">${ico('briefcase',14,'si m0')} ${esc(o.errandTitle||'Send Anything')}</b> · <span class="mut">Pickup: ${esc(o.pickupAddress||'')}</span></div>${o.errandDetails?`<div class="mut">${esc(o.errandDetails)}</div>`:''}`
   :`<div><b>${esc(o.merchant.name)}</b>${o.merchant.address?' · <span class="mut">'+esc(o.merchant.address)+'</span>':''}</div>`;
  return `<div class="card offer-card"><div class="row"><b>${ico('bike',16,'si')}${L('New delivery request')} #${o.id}</b><span class="pill mono" data-exp="${esc(f.expiresAt)}">${gdFmtSec(sec)}</span></div><div class="offer-bar"><i data-bar-exp="${esc(f.expiresAt)}" style="width:${pct}%"></i></div><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:6px">${waveBadge}${errBadge}${prepBadge}</div>${titleLine}<div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')} · ${f.distanceKm.toFixed(1)} ${L('km')}</div><div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:var(--ok)">${L('You earn')} ${etb(f.youKeep)}</b> ${collectHtml}</div>${o.deliveryNote?`<div class="card" style="background:var(--note-bg);margin:8px 0">${ico('note',15,'si')}${esc(o.deliveryNote)}</div>`:''}
  <div class="gd-slide" data-slide-offer="${f.id}">
@@ -1300,7 +1302,7 @@ driverOrdersView=function(){
    ?`<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><span class="pay-pill pay-paid">${L('PREPAID · Collect ETB 0')}</span>${o.youKeep!=null?`<span class="mut">· you keep <b>${etb(o.youKeep)}</b></span>`:''}</div>`
    :`<div><b>Collect ${etb(o.collectCash!=null?o.collectCash:o.total)}</b> <span class="mut">(${L('cash on delivery')})</span>${o.youKeep!=null?` <span class="mut">· you keep ${etb(o.youKeep)}</span>`:''}</div>`;
   return `<div class="card ocard ocard-${esc(o.status)}">
-   <div class="row"><b><span class="mono">#${o.id}</span> · ${isErr?'📦 '+esc(o.errandTitle||'Send Anything'):esc(o.merchant.name)}</b>${statusPillHtml(o.status)}</div>
+   <div class="row"><b><span class="mono">#${o.id}</span> · ${isErr?ico('briefcase',14,'si')+esc(o.errandTitle||'Send Anything'):esc(o.merchant.name)}</b>${statusPillHtml(o.status)}</div>
    <div class="dstep"><div class="dstep-b ${!picked?'on':''}"><b>1. ${L('Pickup')}</b><div class="mut">${esc(pickupTitle)}</div></div><div class="dstep-b ${picked?'on':''}"><b>2. ${L('Drop-off')}</b><div class="mut">${esc(dropPerson)}</div></div></div>
    <div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div>
    ${isErr&&o.errandDetails?`<div class="mut">${esc(o.errandDetails)}</div>`:''}
@@ -1320,7 +1322,7 @@ earnView=function(){
  let h=_p4EarnView();
  const e=S.dearn;
  if(e&&e.cash&&e.cash.prepaidCount>0){
-  const banner=`<div class="card" style="margin-bottom:10px;border-color:rgba(34,197,94,.4)"><b>✓ ${e.cash.prepaidCount} Prepaid deliveries included</b><div class="mut" style="margin-top:2px">You earned <b>${br(e.cash.prepaidEarned)}</b> on prepaid orders — automatically deducted from what you hand in!</div></div>`;
+  const banner=`<div class="card" style="margin-bottom:10px;border-color:rgba(34,197,94,.4)"><b>${ico('check',14,'si')}${e.cash.prepaidCount} Prepaid deliveries included</b><div class="mut" style="margin-top:2px">You earned <b>${br(e.cash.prepaidEarned)}</b> on prepaid orders — automatically deducted from what you hand in!</div></div>`;
   h=h.replace('<div class="sec"><h3>'+L('Hand-in payment records'),banner+'<div class="sec"><h3>'+L('Hand-in payment records'));
  }
  return h;

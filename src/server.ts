@@ -17,6 +17,7 @@ import { fallbackToMockDatabase, initDatabase, isDbConnectivityError, isMockData
 import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DEFAULT_PAYMENT_CONFIG, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, getOrderChannel, gpsFresh, haversineKm, isInEthiopia, isPrepaidOrder, makePin, makeReferralCode, MAX_PIN_ATTEMPTS, MenuOption, MIN_STARTING_FEE, ORDER_LOYALTY_POINTS, parseMenuOptions, PaymentConfig, PaymentMethodCode, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, rankDrivers, REFEREE_BATCH_POINTS, REFERRAL_BATCH_SIZE, REFERRER_BATCH_POINTS, sanitizeImageDataUrl, splitOrder, surgeOf, OPEN_STATUSES } from './rules'
 import { DURAME_FOOD_CATALOG } from './durame-catalog'
 import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
+import { buildPdfReport, buildXlsxWorkbook } from './exports'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
 
@@ -424,7 +425,16 @@ function parseRangeQuery(q: any, defaultDays = 180) {
 const VISITOR_KEY = 'visitor_stats'
 const VISITOR_COOKIE = 'gd_vid'
 type VisitorDay = { date: string; visits: number; unique: number }
-type VisitorState = { totalVisits: number; totalUnique: number; webVisits: number; appVisits: number; daily: VisitorDay[] }
+type VisitorEvent = { at: string; mode: 'web' | 'app' }
+type VisitorState = {
+  totalVisits: number
+  totalUnique: number
+  webVisits: number
+  appVisits: number
+  lastVisitAt: string | null
+  daily: VisitorDay[]
+  recent: VisitorEvent[]
+}
 let visitorState: VisitorState | null = null
 const visitorDailySeen = new Map<string, Set<string>>()
 let visitorChain: Promise<any> = Promise.resolve()
@@ -440,12 +450,18 @@ async function ensureVisitorState(): Promise<VisitorState> {
         totalUnique: Number(p.totalUnique) || 0,
         webVisits: Number(p.webVisits) || 0,
         appVisits: Number(p.appVisits) || 0,
+        lastVisitAt: typeof p.lastVisitAt === 'string' ? p.lastVisitAt : null,
         daily: Array.isArray(p.daily) ? p.daily.slice(-MAX_HISTORY_DAYS) : [],
+        recent: Array.isArray(p.recent)
+          ? p.recent
+              .filter((e: any) => e && typeof e.at === 'string' && (e.mode === 'web' || e.mode === 'app'))
+              .slice(0, 50)
+          : [],
       }
       return visitorState
     }
   } catch { /* fallback to empty state */ }
-  visitorState = { totalVisits: 0, totalUnique: 0, webVisits: 0, appVisits: 0, daily: [] }
+  visitorState = { totalVisits: 0, totalUnique: 0, webVisits: 0, appVisits: 0, lastVisitAt: null, daily: [], recent: [] }
   return visitorState
 }
 
@@ -464,9 +480,11 @@ async function getVisitorSummary(days = 14, fromStr?: string, toStr?: string) {
     totalVisits: st.totalVisits,
     webVisits: st.webVisits,
     appVisits: st.appVisits,
+    lastVisitAt: st.lastVisitAt ?? null,
     rangeUnique: daily.reduce((s, d) => s + (d.unique || 0), 0),
     rangeVisits: daily.reduce((s, d) => s + (d.visits || 0), 0),
     daily,
+    recent: (st.recent || []).slice(0, 50),
   }
 }
 
@@ -562,10 +580,14 @@ app.post('/visit', rateLimit({ windowMs: 60 * 1000, max: 30 }), wrap(async (req,
     }
     const isNewToday = !set.has(vid)
     if (isNewToday && set.size < 50_000) set.add(vid)
+    const visitedAt = new Date().toISOString()
     st.totalVisits++
     if (!hasValid) st.totalUnique++
-    if (mode === 'app') st.appVisits++
+    const visitMode: 'app' | 'web' = mode === 'app' ? 'app' : 'web'
+    if (visitMode === 'app') st.appVisits++
     else st.webVisits++
+    st.lastVisitAt = visitedAt
+    st.recent = [{ at: visitedAt, mode: visitMode }, ...(st.recent || [])].slice(0, 50)
     let day = st.daily.find((d) => d.date === today)
     if (!day) {
       day = { date: today, visits: 0, unique: 0 }
@@ -579,7 +601,7 @@ app.post('/visit', rateLimit({ windowMs: 60 * 1000, max: 30 }), wrap(async (req,
       update: { value: JSON.stringify(st) },
       create: { key: VISITOR_KEY, value: JSON.stringify(st) },
     }).catch(() => {})
-    return { todayUnique: day.unique, todayVisits: day.visits, totalUnique: st.totalUnique, totalVisits: st.totalVisits }
+    return { todayUnique: day.unique, todayVisits: day.visits, totalUnique: st.totalUnique, totalVisits: st.totalVisits, lastVisitAt: st.lastVisitAt }
   }))
   res.json({ ok: true, ...result })
 }))
@@ -830,6 +852,20 @@ app.get('/events', (req, res) => {
 const noPin = <T extends { deliveryPin?: string | null; platformCut?: number; paymentProof?: string | null }>(o: T) => {
   const { deliveryPin, platformCut, paymentProof, ...rest } = o
   return { ...rest, hasPaymentProof: !!paymentProof }
+}
+// Restaurants see customer name/phone and delivery GPS to coordinate prep & delivery, while PINs, payment refs/proofs, and internal cuts remain hidden.
+const merchantSafeOrder = <T extends Record<string, any>>(o: T) => {
+  const clean: Record<string, any> = { ...noPin(o) }
+  delete clean.pickupLat
+  delete clean.pickupLon
+  delete clean.receiverPhone
+  delete clean.paymentRef
+  delete clean.pointsUsed
+  delete clean.pointsDiscount
+  delete clean.paymentVerifiedById
+  delete clean.pinGeneratedById
+  delete clean.pinGeneratedByName
+  return clean
 }
 const loginFails = new FailCounter(8, 15 * 60 * 1000)
 const accountFails = new FailCounter(30, 15 * 60 * 1000)
@@ -1307,7 +1343,7 @@ app.get('/merchants', wrap(async (req, res) => {
     : []
   const rm = new Map(rs.map((r) => [r.merchantId, { avg: avgStars(r._avg.shopStars), count: r._count._all }]))
   const data = ms.map((m) => {
-    const { commissionPct: _c, zone, items, lat, lon, ...mRest } = m as any
+    const { commissionPct: _c, ownerId: _oid, zone, items, lat, lon, ...mRest } = m as any
     const safeZone = isAuthed || !zone ? zone : (({ baseFee: _bf, ...zRest }) => zRest)(zone)
     const parsedItems = (items || []).map((it: any) => {
       const options = parseMenuOptions(it.optionsJson)
@@ -2887,8 +2923,8 @@ app.get('/merchant/orders', merchantOnly, wrap(async (req, res) => {
   const m = await myShop(req)
   res.json((await db.order.findMany({
     where: { merchantId: m.id, status: { in: ['CONFIRMED', 'PREPARING', 'ASSIGNED', 'ON_THE_WAY'] } }, orderBy: { createdAt: 'asc' },
-    include: { items: true, user: { select: { name: true } }, driver: { select: { name: true } } },
-  })).map(noPin))
+    include: { items: true, user: { select: { name: true, phone: true } }, driver: { select: { name: true } } },
+  })).map(merchantSafeOrder))
 }))
 app.get('/merchant/orders/history', merchantOnly, wrap(async (req, res) => {
   const m = await myShop(req)
@@ -2896,8 +2932,8 @@ app.get('/merchant/orders/history', merchantOnly, wrap(async (req, res) => {
   const rows = (await db.order.findMany({
     where: { merchantId: m.id, status: { in: ['DELIVERED', 'CANCELLED'] }, createdAt: { gte: new Date(rng.fromMs), lte: new Date(rng.toMs) } },
     orderBy: { id: 'desc' }, take: 300,
-    include: { items: true, driver: { select: { name: true } } },
-  })).map(noPin)
+    include: { items: true, user: { select: { name: true, phone: true } }, driver: { select: { name: true } } },
+  })).map(merchantSafeOrder)
   const t0 = todayStartEAT()
   const doneToday = rows.filter((o: any) => o.status === 'DELIVERED' && !o.refunded && new Date(o.deliveredAt ?? o.createdAt).getTime() >= t0)
   res.json({
@@ -2976,7 +3012,7 @@ app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => 
   if (b.data.status === 'CANCELLED') {
     const c = await cancelOrder(id, 'MERCHANT', 'Rejected by the restaurant', ['CONFIRMED'], { merchantId: m.id })
     if (!c) return res.status(409).json({ error: 'WRONG_STATE' })
-    return res.json(noPin(c))
+    return res.json(merchantSafeOrder(c))
   }
   const prepData = b.data.prepMinutes
     ? { prepMinutes: b.data.prepMinutes, prepReadyAt: new Date(Date.now() + b.data.prepMinutes * 60000) }
@@ -2986,7 +3022,7 @@ app.patch('/merchant/orders/:id/status', merchantOnly, wrap(async (req, res) => 
   const o = await db.order.findUniqueOrThrow({ where: { id } })
   emit('order.status', o, { status: o.status })
   await scheduleDispatchNow() // the restaurant accepted: look for a rider now
-  res.json(noPin(o))
+  res.json(merchantSafeOrder(o))
 }))
 
 app.get('/admin/zones', admin, wrap(async (_req, res) => res.json(await db.zone.findMany({ orderBy: { id: 'asc' } }))))
@@ -4220,16 +4256,162 @@ const refundList = async (take: number) => (await db.order.findMany({
   select: { id: true, total: true, status: true, refundReason: true, refundedAt: true, merchant: { select: { name: true } } },
 })).map((o) => ({ id: o.id, shop: o.merchant.name, total: o.total, reason: o.refundReason, at: o.refundedAt }))
 
-// Everything in one list for the downloadable money statement (the app turns it into a spreadsheet file).
-app.get('/admin/statement', admin, wrap(async (_req, res) => {
-  const [m, payouts, refunds] = await Promise.all([computeMoney(), db.payout.findMany({ orderBy: { id: 'asc' }, take: 5000 }), refundList(1000)])
-  res.json({
-    at: new Date().toISOString(), drivers: m.drivers, shops: m.shops, totals: m.totals, refunds,
+function setSensitiveDownloadHeaders(res: Response, contentType: string, filename: string) {
+  res.setHeader('Content-Type', contentType)
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+  res.setHeader('Cache-Control', 'no-store, private')
+  res.setHeader('Pragma', 'no-cache')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+}
+
+async function loadStatementReportData() {
+  const [m, payouts, refunds] = await Promise.all([
+    computeMoney(),
+    db.payout.findMany({ orderBy: { id: 'asc' }, take: 5000 }),
+    refundList(1000),
+  ])
+  return {
+    at: new Date().toISOString(),
+    drivers: m.drivers,
+    shops: m.shops,
+    totals: m.totals,
+    refunds,
     records: payouts.map((p) => ({
-      id: p.id, kind: p.kind, amount: p.amount, note: p.note, at: p.createdAt,
+      id: p.id,
+      kind: p.kind,
+      amount: p.amount,
+      note: p.note,
+      at: p.createdAt,
       who: p.kind === 'HANDIN' ? m.names.d.get(p.driverId ?? -1) ?? '?' : m.names.m.get(p.merchantId ?? -1) ?? '?',
     })),
+  }
+}
+
+// Everything in one list for the downloadable money statement (JSON, Excel .xlsx, and PDF .pdf).
+app.get('/admin/statement', admin, wrap(async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private')
+  res.setHeader('Pragma', 'no-cache')
+  res.json(await loadStatementReportData())
+}))
+
+app.get('/admin/statement.xlsx', admin, wrap(async (req, res) => {
+  const s = await loadStatementReportData()
+  const dt = new Date().toISOString().slice(0, 10)
+  const buf = buildXlsxWorkbook([
+    {
+      name: 'Summary',
+      rows: [
+        ['GO DELIVERY Money Statement', 'Birr (ETB)'],
+        ['Generated At (UTC)', s.at],
+        ['Owner Keeps (Commission + Platform Cut)', s.totals.ownerKeeps],
+        ['Restaurant Commission', s.totals.commission],
+        ['Platform Delivery Share', s.totals.platformCut],
+        ['Cash Drivers Still Hold', s.totals.cashWithDrivers],
+        ['Still Owed to Restaurants', s.totals.owedToShops],
+      ],
+    },
+    {
+      name: 'Drivers',
+      rows: [
+        ['Driver', 'Deliveries', 'Cash Collected', 'Driver Keeps', 'Must Hand In', 'Handed In', 'Still To Hand In'],
+        ...s.drivers.map((d) => [d.name, d.deliveries, d.collected, d.driverKeeps, d.mustHandIn, d.handedIn, d.toHandIn]),
+      ],
+    },
+    {
+      name: 'Restaurants',
+      rows: [
+        ['Restaurant', 'Orders', 'Sales', 'Our Commission', 'Should Get', 'Paid Out', 'Still Owed'],
+        ...s.shops.map((x) => [x.name, x.orders, x.sales, x.commission, x.owed, x.paidOut, x.stillOwed]),
+      ],
+    },
+    {
+      name: 'Payout Records',
+      rows: [
+        ['ID', 'Date', 'Type', 'Who', 'Amount ETB', 'Note'],
+        ...s.records.map((p) => [
+          p.id,
+          new Date(p.at).toISOString().slice(0, 16).replace('T', ' '),
+          p.kind === 'HANDIN' ? 'Driver Hand-in' : 'Paid Restaurant',
+          p.who,
+          p.amount,
+          p.note || '',
+        ]),
+      ],
+    },
+    {
+      name: 'Refunds',
+      rows: [
+        ['Order #', 'When', 'Restaurant', 'Amount ETB', 'Reason'],
+        ...s.refunds.map((x) => [
+          `#${x.id}`,
+          x.at ? new Date(x.at).toISOString().slice(0, 16).replace('T', ' ') : '-',
+          x.shop,
+          x.total,
+          x.reason || '',
+        ]),
+      ],
+    },
+  ])
+  log('info', 'admin_statement_xlsx', { admin: me(req).id })
+  setSensitiveDownloadHeaders(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `go-delivery-statement-${dt}.xlsx`)
+  res.send(buf)
+}))
+
+app.get('/admin/statement.pdf', admin, wrap(async (req, res) => {
+  const s = await loadStatementReportData()
+  const dt = new Date().toISOString().slice(0, 10)
+  const pdf = buildPdfReport({
+    title: 'GO DELIVERY - Money Statement',
+    subtitle: `Durame, Ethiopia | Generated ${s.at.slice(0, 19).replace('T', ' ')} UTC`,
+    kpis: [
+      { label: 'Owner Keeps', value: `ETB ${Math.round(s.totals.ownerKeeps)}` },
+      { label: 'Commission', value: `ETB ${Math.round(s.totals.commission)}` },
+      { label: 'Cash With Drivers', value: `ETB ${Math.round(s.totals.cashWithDrivers)}` },
+      { label: 'Owed to Shops', value: `ETB ${Math.round(s.totals.owedToShops)}` },
+    ],
+    sections: [
+      {
+        title: 'Drivers Settlement',
+        headers: ['Driver', 'Trips', 'Collected', 'Keeps', 'Must Hand In', 'Handed In', 'Remaining'],
+        colWidths: [105, 42, 70, 70, 78, 72, 86],
+        rows: s.drivers.map((d) => [d.name, d.deliveries, `ETB ${d.collected}`, `ETB ${d.driverKeeps}`, `ETB ${d.mustHandIn}`, `ETB ${d.handedIn}`, `ETB ${d.toHandIn}`]),
+      },
+      {
+        title: 'Restaurants Settlement',
+        headers: ['Restaurant', 'Orders', 'Sales', 'Comm.', 'Should Get', 'Paid Out', 'Still Owed'],
+        colWidths: [115, 44, 72, 64, 76, 72, 80],
+        rows: s.shops.map((x) => [x.name, x.orders, `ETB ${x.sales}`, `ETB ${x.commission}`, `ETB ${x.owed}`, `ETB ${x.paidOut}`, `ETB ${x.stillOwed}`]),
+      },
+      {
+        title: 'Payout & Hand-In Records',
+        headers: ['ID', 'Date', 'Type', 'Who', 'Amount', 'Note'],
+        colWidths: [34, 92, 90, 110, 72, 125],
+        rows: s.records.slice(-120).map((p) => [
+          `#${p.id}`,
+          new Date(p.at).toISOString().slice(0, 16).replace('T', ' '),
+          p.kind === 'HANDIN' ? 'Hand-in' : 'Shop payout',
+          p.who,
+          `ETB ${p.amount}`,
+          p.note || '-',
+        ]),
+      },
+      {
+        title: 'Refunded Orders',
+        headers: ['Order', 'Date', 'Restaurant', 'Amount', 'Reason'],
+        colWidths: [55, 100, 130, 75, 163],
+        rows: s.refunds.map((r) => [
+          `#${r.id}`,
+          r.at ? new Date(r.at).toISOString().slice(0, 16).replace('T', ' ') : '-',
+          r.shop,
+          `ETB ${r.total}`,
+          r.reason || '-',
+        ]),
+      },
+    ],
   })
+  log('info', 'admin_statement_pdf', { admin: me(req).id })
+  setSensitiveDownloadHeaders(res, 'application/pdf', `go-delivery-statement-${dt}.pdf`)
+  res.send(pdf)
 }))
 
 app.get('/admin/money', admin, wrap(async (req, res) => {
@@ -4444,8 +4626,7 @@ app.patch('/admin/inquiries/:id', admin, wrap(async (req, res) => {
   res.json(updated)
 }))
 
-// An organized copy of the important data for the admin to download (no password hashes, no push keys, no login codes, no PINs).
-app.get('/admin/backup', admin, wrap(async (req, res) => {
+async function collectOrganizedBackup() {
   const [cities, zones, users, merchants, items, drivers, orders, orderItems, settings, addresses, payouts, reviews, inquiries, referrals, pointTxs, visitors] = await Promise.all([
     db.city.findMany(), db.zone.findMany(), db.user.findMany({ select: { id: true, name: true, phone: true, role: true, points: true, referralCode: true, createdAt: true } }),
     db.merchant.findMany(), db.menuItem.findMany(), db.driver.findMany(), db.order.findMany({ orderBy: { id: 'asc' } }), db.orderItem.findMany(), db.setting.findMany(), db.savedAddress.findMany(), db.payout.findMany({ orderBy: { id: 'asc' } }), db.review.findMany({ orderBy: { id: 'asc' } }),
@@ -4467,7 +4648,7 @@ app.get('/admin/backup', admin, wrap(async (req, res) => {
     }
   })
   const deliveredOrders = cleanOrders.filter((o) => o.status === 'DELIVERED' && !o.refunded)
-  const payload = {
+  return {
     version: APP_VERSION,
     at: new Date().toISOString(),
     summary: {
@@ -4499,10 +4680,186 @@ app.get('/admin/backup', admin, wrap(async (req, res) => {
     referrals,
     pointTxs,
   }
+}
+
+// An organized copy of the important data for the admin to download (no password hashes, no push keys, no login codes, no PINs).
+app.get('/admin/backup', admin, wrap(async (req, res) => {
+  const payload = await collectOrganizedBackup()
   log('info', 'admin_backup', { admin: me(req).id })
-  res.set('Content-Disposition', `attachment; filename="go-delivery-backup-${new Date().toISOString().slice(0, 10)}.json"`)
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  setSensitiveDownloadHeaders(res, 'application/json; charset=utf-8', `go-delivery-backup-${new Date().toISOString().slice(0, 10)}.json`)
   res.send(JSON.stringify(payload, null, 2))
+}))
+
+app.get('/admin/export.xlsx', admin, wrap(async (req, res) => {
+  const data = await collectOrganizedBackup()
+  const dt = new Date().toISOString().slice(0, 10)
+  const vis = data.summary.visitors
+  const zoneMap = new Map(data.zones.map((z) => [z.id, z.name]))
+  const itemsByOrder = new Map<number, string[]>()
+  for (const it of data.orderItems) {
+    const arr = itemsByOrder.get(it.orderId) || []
+    arr.push(`${it.qty}x ${it.name}`)
+    itemsByOrder.set(it.orderId, arr)
+  }
+  const buf = buildXlsxWorkbook([
+    {
+      name: 'Summary',
+      rows: [
+        ['Metric', 'Value'],
+        ['Generated At (UTC)', data.at],
+        ['App Version', data.version],
+        ['Total Orders', data.summary.totalOrders],
+        ['Delivered Orders', data.summary.deliveredOrders],
+        ['Cancelled Orders', data.summary.cancelledOrders],
+        ['Delivered Sales (ETB)', data.summary.deliveredSalesEtb],
+        ['Total Visitors (Unique)', vis.totalUnique],
+        ['Total Visits (All Time)', vis.totalVisits],
+        ['Last Visit At (UTC)', vis.lastVisitAt || 'Never'],
+        ['Users Count', data.summary.totalUsers],
+        ['Shops Count', data.summary.totalShops],
+        ['Drivers Count', data.summary.totalDrivers],
+      ],
+    },
+    {
+      name: 'Orders',
+      rows: [
+        ['Order #', 'Created At', 'Status', 'Payment', 'Shop', 'Zone', 'Customer', 'Phone', 'Driver', 'Subtotal ETB', 'Delivery Fee ETB', 'Tip ETB', 'Total ETB', 'Refunded', 'Items', 'Delivery Note'],
+        ...data.orders.map((o: any) => [
+          `#${o.id}`,
+          o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 16).replace('T', ' ') : '',
+          o.status,
+          o.paymentMethod || 'CASH',
+          o.merchantName || '',
+          o.zoneName || '',
+          o.customerName || '',
+          o.customerPhone || '',
+          o.driverName || '',
+          o.subtotal,
+          o.deliveryFee,
+          o.tip,
+          o.total,
+          o.refunded ? 'Yes' : 'No',
+          (itemsByOrder.get(o.id) || []).join('; '),
+          o.deliveryNote || '',
+        ]),
+      ],
+    },
+    {
+      name: 'Restaurants',
+      rows: [
+        ['ID', 'Shop Name', 'Category', 'Zone', 'Address', 'Approved', 'Active', 'Commission %'],
+        ...data.merchants.map((m: any) => [m.id, m.name, m.vertical, zoneMap.get(m.zoneId) || '', m.address || '', m.approved ? 'Yes' : 'No', m.active ? 'Yes' : 'No', m.commissionPct]),
+      ],
+    },
+    {
+      name: 'Drivers',
+      rows: [
+        ['ID', 'Name', 'Vehicle', 'Zone', 'Status', 'Last Seen'],
+        ...data.drivers.map((d: any) => [d.id, d.name, d.vehicle, zoneMap.get(d.zoneId) || '', d.status, d.lastSeen ? new Date(d.lastSeen).toISOString().slice(0, 16).replace('T', ' ') : 'Never']),
+      ],
+    },
+    {
+      name: 'Customers & Staff',
+      rows: [
+        ['ID', 'Name', 'Phone', 'Role', 'GO Points', 'Referral Code', 'Joined'],
+        ...data.users.map((u: any) => [u.id, u.name, u.phone, u.role, u.points ?? 0, u.referralCode || '', u.createdAt ? new Date(u.createdAt).toISOString().slice(0, 16).replace('T', ' ') : '']),
+      ],
+    },
+    {
+      name: 'Visitors',
+      rows: [
+        ['Visited At (UTC)', 'Channel'],
+        ...(vis.recent || []).map((rv: any) => [rv.at, rv.mode === 'app' ? 'Installed App' : 'Website']),
+      ],
+    },
+    {
+      name: 'Inquiries',
+      rows: [
+        ['ID', 'Date', 'Category', 'Status', 'Name', 'Phone', 'Email', 'Message', 'Admin Note'],
+        ...data.inquiries.map((q: any) => [q.id, q.createdAt ? new Date(q.createdAt).toISOString().slice(0, 16).replace('T', ' ') : '', q.kind, q.status, q.name, q.phone, q.email || '', q.message, q.adminNote || '']),
+      ],
+    },
+  ])
+  log('info', 'admin_export_xlsx', { admin: me(req).id })
+  setSensitiveDownloadHeaders(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `go-delivery-report-${dt}.xlsx`)
+  res.send(buf)
+}))
+
+app.get('/admin/export.pdf', admin, wrap(async (req, res) => {
+  const data = await collectOrganizedBackup()
+  const dt = new Date().toISOString().slice(0, 10)
+  const vis = data.summary.visitors
+  const zoneMap = new Map(data.zones.map((z) => [z.id, z.name]))
+  const itemsByOrder = new Map<number, string[]>()
+  for (const it of data.orderItems) {
+    const arr = itemsByOrder.get(it.orderId) || []
+    arr.push(`${it.qty}x ${it.name}`)
+    itemsByOrder.set(it.orderId, arr)
+  }
+  const pdf = buildPdfReport({
+    title: 'GO DELIVERY - Organized Report',
+    subtitle: `Durame, Ethiopia | Generated ${data.at.slice(0, 19).replace('T', ' ')} UTC | v${data.version}`,
+    kpis: [
+      { label: 'Total Orders', value: String(data.summary.totalOrders) },
+      { label: 'Delivered Sales', value: `ETB ${Math.round(data.summary.deliveredSalesEtb)}` },
+      { label: 'Unique Visitors', value: `${vis.totalUnique} (${vis.totalVisits} visits)` },
+      { label: 'Active Shops / Riders', value: `${data.summary.totalShops} / ${data.summary.totalDrivers}` },
+    ],
+    sections: [
+      {
+        title: `Orders (${data.orders.length})`,
+        headers: ['Order', 'Date', 'Status', 'Shop', 'Customer', 'Driver', 'Items', 'Total'],
+        colWidths: [34, 68, 56, 80, 92, 65, 78, 50],
+        rows: data.orders.slice(-200).map((o: any) => [
+          `#${o.id}`,
+          o.createdAt ? new Date(o.createdAt).toISOString().slice(5, 16).replace('T', ' ') : '',
+          o.status,
+          o.merchantName || '',
+          `${o.customerName || ''} ${o.customerPhone ? '(' + o.customerPhone + ')' : ''}`.trim(),
+          o.driverName || '-',
+          (itemsByOrder.get(o.id) || []).join(', '),
+          `ETB ${Math.round(o.total)}`,
+        ]),
+      },
+      {
+        title: `Restaurants & Shops (${data.merchants.length})`,
+        headers: ['ID', 'Name', 'Category', 'Zone', 'Status', 'Fee %'],
+        colWidths: [32, 150, 88, 115, 78, 60],
+        rows: data.merchants.map((m: any) => [
+          `#${m.id}`,
+          m.name,
+          m.vertical,
+          zoneMap.get(m.zoneId) || '',
+          m.approved && m.active ? 'Live' : 'Paused',
+          `${m.commissionPct}%`,
+        ]),
+      },
+      {
+        title: `Recent Visits (Last: ${vis.lastVisitAt ? vis.lastVisitAt.slice(0, 16).replace('T', ' ') : 'None'})`,
+        headers: ['Visited At (UTC)', 'Channel'],
+        colWidths: [280, 243],
+        rows: (vis.recent || []).slice(0, 20).map((rv: any) => [
+          rv.at ? rv.at.slice(0, 19).replace('T', ' ') : '',
+          rv.mode === 'app' ? 'Installed App' : 'Website',
+        ]),
+      },
+      {
+        title: `Inquiries & Feedback (${data.inquiries.length})`,
+        headers: ['ID', 'Category', 'Status', 'Contact', 'Message'],
+        colWidths: [32, 105, 65, 130, 191],
+        rows: data.inquiries.slice(0, 60).map((q: any) => [
+          `#${q.id}`,
+          q.kind,
+          q.status,
+          `${q.name} (${q.phone})`,
+          q.message,
+        ]),
+      },
+    ],
+  })
+  log('info', 'admin_export_pdf', { admin: me(req).id })
+  setSensitiveDownloadHeaders(res, 'application/pdf', `go-delivery-report-${dt}.pdf`)
+  res.send(pdf)
 }))
 
 app.get('/health', wrap(async (_req, res) => {
@@ -4715,6 +5072,31 @@ async function ensureDurameDatabase() {
       invalidateCityZonesCache()
     } else {
       await ensureExtraCatalog()
+    }
+
+    const mockPurgeKey = 'purge_legacy_mock_orders_v1'
+    const mockPurgeDone = await db.appConfig.findUnique({ where: { key: mockPurgeKey } })
+    if (!mockPurgeDone) {
+      const demoCustomer = await db.user.findUnique({ where: { phone: '0911000002' }, select: { id: true } })
+      if (demoCustomer) {
+        const legacySeeds = await db.order.findMany({
+          where: { userId: demoCustomer.id, subtotal: 700, total: { in: [740, 750] }, paymentMethod: 'CASH' },
+          select: { id: true, deliveryNote: true },
+        })
+        const seedIds = legacySeeds
+          .filter((o) => o.deliveryNote === null || o.deliveryNote === 'Blue gate near Main Square' || o.deliveryNote === 'Call on arrival')
+          .map((o) => o.id)
+        if (seedIds.length) {
+          await db.dispatchOffer.deleteMany({ where: { orderId: { in: seedIds } } })
+          await db.orderPinHistory.deleteMany({ where: { orderId: { in: seedIds } } })
+          await db.review.deleteMany({ where: { orderId: { in: seedIds } } })
+          await db.notice.deleteMany({ where: { orderId: { in: seedIds } } })
+          await db.orderItem.deleteMany({ where: { orderId: { in: seedIds } } })
+          await db.order.deleteMany({ where: { id: { in: seedIds } } })
+          log('info', 'purged_legacy_mock_orders', { count: seedIds.length })
+        }
+      }
+      await db.appConfig.upsert({ where: { key: mockPurgeKey }, update: { value: '1' }, create: { key: mockPurgeKey, value: '1' } })
     }
     log('info', 'postgres_bootstrapped', { city: city.name })
   } catch (e) {

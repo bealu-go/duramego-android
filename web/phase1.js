@@ -514,12 +514,13 @@ function triggerFileDownload(blob,filename){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
-function csvCell(v){
- let s=v==null?'':String(v).replace(/\r?\n/g,' ');
- if(/^[=+\-@\t\r]/.test(s))s="'"+s;
- return `"${s.replace(/"/g,'""')}"`;
+async function downloadAdminBinary(path,filename,okMsg){
+ const r=await fetch(API+path,{credentials:'same-origin',headers:{'X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})}});
+ if(!r.ok)throw new Error('ERROR');
+ const blob=await r.blob();
+ triggerFileDownload(blob,filename);
+ toast(okMsg);
 }
-function csvRow(arr){return arr.map(csvCell).join(',')}
 async function downloadBackup(){
  try{const data=await fetchBackupData();
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});
@@ -527,84 +528,18 @@ async function downloadBackup(){
   toast('Formatted JSON backup downloaded')}
  catch(e){toast('Backup failed. Try again.')}
 }
-async function downloadBackupCsv(){
- try{const data=await fetchBackupData(),dt=new Date().toISOString().slice(0,10),lines=[];
-  const sum=data.summary||{};const vis=sum.visitors||{};
-  const merMap=Object.fromEntries((data.merchants||[]).map(m=>[m.id,m.name]));
-  const usrMap=Object.fromEntries((data.users||[]).map(u=>[u.id,u]));
-  const drvMap=Object.fromEntries((data.drivers||[]).map(d=>[d.id,d.name]));
-  const zoneMap=Object.fromEntries((data.zones||[]).map(z=>[z.id,z.name]));
-  const itemsByOrd={};
-  (data.orderItems||[]).forEach(it=>{(itemsByOrd[it.orderId]=itemsByOrd[it.orderId]||[]).push(`${it.qty}x ${it.name}`)});
-  lines.push('GO DELIVERY ORGANIZED REPORT ('+dt+')');
-  lines.push(csvRow(['Generated At',data.at||new Date().toISOString(),'Version',data.version||'']));
-  lines.push(csvRow(['Total Orders',sum.totalOrders??(data.orders||[]).length,'Delivered Orders',sum.deliveredOrders??0,'Delivered Sales ETB',sum.deliveredSalesEtb??0,'Total Visitors',vis.totalVisits??0,'Unique Visitors',vis.totalUnique??0]));
-  lines.push('');
-  lines.push('ORDERS');
-  lines.push(csvRow(['Order #','Date','Status','Shop','Zone','Customer','Customer Phone','Driver','Subtotal ETB','Delivery Fee ETB','Tip ETB','Total ETB','Platform Cut ETB','Refunded','Items','Delivery Note']));
-  (data.orders||[]).forEach(o=>{
-   const u=usrMap[o.userId]||{};
-   lines.push(csvRow([
-    '#'+o.id, o.createdAt?new Date(o.createdAt).toLocaleString():'', o.status,
-    o.merchantName||merMap[o.merchantId]||'', o.zoneName||zoneMap[o.zoneId]||'',
-    o.customerName||u.name||'', o.customerPhone||u.phone||'', o.driverName||drvMap[o.driverId]||'',
-    o.subtotal, o.deliveryFee, o.tip, o.total, o.platformCut||0, o.refunded?'Yes':'No',
-    (itemsByOrd[o.id]||[]).join('; '), o.deliveryNote||''
-   ]));
-  });
-  lines.push('');
-  lines.push('SHOPS & MERCHANTS');
-  lines.push(csvRow(['ID','Shop Name','Category','Zone','Address','Approved','Active','Commission %']));
-  (data.merchants||[]).forEach(m=>{
-   lines.push(csvRow([m.id,m.name,m.vertical,zoneMap[m.zoneId]||'',m.address||'',m.approved?'Yes':'No',m.active?'Yes':'No',m.commissionPct]));
-  });
-  lines.push('');
-  lines.push('DRIVERS');
-  lines.push(csvRow(['ID','Name','Vehicle','Zone','Status','Last Seen']));
-  (data.drivers||[]).forEach(d=>{
-   lines.push(csvRow([d.id,d.name,d.vehicle,zoneMap[d.zoneId]||'',d.status,d.lastSeen?new Date(d.lastSeen).toLocaleString():'Never']));
-  });
-  lines.push('');
-  lines.push('CUSTOMERS & STAFF');
-  lines.push(csvRow(['ID','Name','Phone','Role','Joined']));
-  (data.users||[]).forEach(u=>{
-   lines.push(csvRow([u.id,u.name,u.phone,u.role,u.createdAt?new Date(u.createdAt).toLocaleString():'']));
-  });
-  lines.push('');
-  lines.push('INQUIRIES & FEEDBACK');
-  lines.push(csvRow(['ID','Date','Category','Status','Name','Phone','Email','Message','Admin Note']));
-  (data.inquiries||[]).forEach(q=>{
-   lines.push(csvRow([q.id,q.createdAt?new Date(q.createdAt).toLocaleString():'',q.kind,q.status,q.name,q.phone,q.email||'',q.message,q.adminNote||'']));
-  });
-  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
-  triggerFileDownload(blob,'go-delivery-spreadsheet-'+dt+'.csv');
-  toast('Spreadsheet report (.csv) downloaded')}
- catch(e){toast('Spreadsheet export failed. Try again.')}
+async function downloadExportXlsx(){
+ try{const dt=new Date().toISOString().slice(0,10);
+  await downloadAdminBinary('/admin/export.xlsx','go-delivery-report-'+dt+'.xlsx','Excel workbook (.xlsx) downloaded');}
+ catch(e){toast('Excel export failed. Try again.')}
 }
-async function downloadBackupReport(){
- try{const data=await fetchBackupData(),dt=new Date().toISOString().slice(0,10);
-  const sum=data.summary||{};const vis=sum.visitors||{};
-  const merMap=Object.fromEntries((data.merchants||[]).map(m=>[m.id,m.name]));
-  const usrMap=Object.fromEntries((data.users||[]).map(u=>[u.id,u]));
-  const drvMap=Object.fromEntries((data.drivers||[]).map(d=>[d.id,d.name]));
-  const zoneMap=Object.fromEntries((data.zones||[]).map(z=>[z.id,z.name]));
-  const itemsByOrd={};
-  (data.orderItems||[]).forEach(it=>{(itemsByOrd[it.orderId]=itemsByOrd[it.orderId]||[]).push(`${it.qty}\u00d7 ${it.name}`)});
-  const stBg={CONFIRMED:'#2589FF',PREPARING:'#F58220',ASSIGNED:'#7C3AED',ON_THE_WAY:'#0891B2',DELIVERED:'#16A34A',CANCELLED:'#DC2626'};
-  const ordRows=(data.orders||[]).map(o=>{
-   const u=usrMap[o.userId]||{},bg=stBg[o.status]||'#2589FF';
-   return `<tr><td><b>#${o.id}</b></td><td>${esc(o.createdAt?new Date(o.createdAt).toLocaleString():'')}</td><td><span class="badge" style="background:${bg}">${esc(o.status)}</span></td><td>${esc(o.merchantName||merMap[o.merchantId]||'')}</td><td>${esc(o.customerName||u.name||'')} (${esc(o.customerPhone||u.phone||'')})</td><td>${esc(o.driverName||drvMap[o.driverId]||'\u2014')}</td><td>${esc((itemsByOrd[o.id]||[]).join(', '))}</td><td><b>ETB ${Math.round(o.total)}</b></td></tr>`;
-  }).join('')||'<tr><td colspan="8">No orders recorded.</td></tr>';
-  const shopRows=(data.merchants||[]).map(m=>`<tr><td>#${m.id}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.vertical)}</td><td>${esc(zoneMap[m.zoneId]||'')}</td><td>${m.approved&&m.active?'Live':'Paused/Pending'}</td><td>${m.commissionPct}%</td></tr>`).join('');
-  const inqRows=(data.inquiries||[]).map(q=>`<tr><td>#${q.id}</td><td>${esc(q.kind)}</td><td>${esc(q.status)}</td><td>${esc(q.name)} (${esc(q.phone)})</td><td>${esc(q.message)}</td></tr>`).join('')||'<tr><td colspan="5">No inquiries yet.</td></tr>';
-  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GO DELIVERY Report - ${dt}</title><style>body{font-family:system-ui,-apple-system,sans-serif;margin:28px;color:#0f172a;background:#f8fafc}h1{margin:0 0 4px}h2{margin:24px 0 10px;font-size:18px;border-bottom:2px solid #e2e8f0;padding-bottom:4px}.mut{color:#475569;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.kpi{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:20px;margin-top:4px}table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}th{background:#f1f5f9;font-size:11px;text-transform:uppercase;letter-spacing:.05em}.badge{color:#fff;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;display:inline-block}@media print{body{margin:10px;background:#fff}}</style></head><body><h1>GO DELIVERY — Organized Report</h1><div class="mut">Generated ${esc(new Date(data.at||Date.now()).toLocaleString())} · Version ${esc(data.version||'')}</div><div class="grid"><div class="kpi"><span class="mut">Total Orders</span><b>${sum.totalOrders??(data.orders||[]).length}</b></div><div class="kpi"><span class="mut">Delivered Orders</span><b>${sum.deliveredOrders??0}</b></div><div class="kpi"><span class="mut">Delivered Sales</span><b>ETB ${Math.round(sum.deliveredSalesEtb??0)}</b></div><div class="kpi"><span class="mut">Total Visitors</span><b>${vis.totalUnique??0} (${vis.totalVisits??0} visits)</b></div><div class="kpi"><span class="mut">Active Shops</span><b>${(data.merchants||[]).length}</b></div><div class="kpi"><span class="mut">Drivers</span><b>${(data.drivers||[]).length}</b></div></div><h2>Orders (${(data.orders||[]).length})</h2><table><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Shop</th><th>Customer</th><th>Driver</th><th>Items</th><th>Total</th></tr></thead><tbody>${ordRows}</tbody></table><h2>Shops &amp; Merchants (${(data.merchants||[]).length})</h2><table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Zone</th><th>Status</th><th>Commission</th></tr></thead><tbody>${shopRows}</tbody></table><h2>Inquiries &amp; Feedback (${(data.inquiries||[]).length})</h2><table><thead><tr><th>ID</th><th>Category</th><th>Status</th><th>Contact</th><th>Message</th></tr></thead><tbody>${inqRows}</tbody></table></body></html>`;
-  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
-  triggerFileDownload(blob,'go-delivery-report-'+dt+'.html');
-  toast('Printable HTML report downloaded')}
- catch(e){toast('Report export failed. Try again.')}
+async function downloadExportPdf(){
+ try{const dt=new Date().toISOString().slice(0,10);
+  await downloadAdminBinary('/admin/export.pdf','go-delivery-report-'+dt+'.pdf','PDF report (.pdf) downloaded');}
+ catch(e){toast('PDF export failed. Try again.')}
 }
 const _adm=admin;
-admin=function(){return _adm()+`<h2 id="adm-backup" style="margin:18px 0 8px">Backup &amp; Organized Exports</h2><div class="card"><p class="mut" style="margin:0 0 10px">Download clean, readable reports for Excel / Google Sheets, a printable HTML summary, or a formatted full JSON backup (no passwords or PINs).</p><div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button onclick="downloadBackupCsv()">Download Spreadsheet (.csv)</button><button class="alt" onclick="downloadBackupReport()">Printable Report (.html)</button><button class="alt" onclick="downloadBackup()">Full JSON Backup (.json)</button></div></div>`};
+admin=function(){return _adm()+`<h2 id="adm-backup" style="margin:18px 0 8px">Backup &amp; Organized Exports</h2><div class="card"><p class="mut" style="margin:0 0 10px">Download clean Excel workbooks (.xlsx), printable PDF reports (.pdf), or a full JSON backup (passwords and PINs omitted).</p><div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button onclick="downloadExportXlsx()">Download Excel (.xlsx)</button><button class="alt" onclick="downloadExportPdf()">Download PDF (.pdf)</button><button class="alt" onclick="downloadBackup()">Full JSON Backup (.json)</button></div></div>`};
 
 /* ---- a session restored at start used the old live updates: reconnect with a ticket ---- */
 if(S.tok&&S.gate=='ok')live();

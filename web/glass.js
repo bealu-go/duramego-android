@@ -115,12 +115,13 @@ html[data-theme="light"] .pill2:not(.on){
 
 /* Admin segmented glass dock */
 .atabs{
+  position:static;
   background:var(--glass-bg2);
   backdrop-filter:blur(10px) saturate(135%);
   -webkit-backdrop-filter:blur(10px) saturate(135%);
   border:1px solid var(--glass-bdr);
-  border-radius:99px;
-  padding:5px;
+  border-radius:18px;
+  padding:6px;
   gap:4px;
   box-shadow:var(--glass-sh);
   transform:translateZ(0);
@@ -338,6 +339,24 @@ html[data-theme="light"] .adm-seg button.on{
   font-size:12px;
   color:var(--mut);
 }
+.adm-vis-log{
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px solid var(--glass-bdr);
+  display:grid;
+  gap:6px;
+}
+.adm-vis-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  font-size:12.5px;
+  padding:5px 8px;
+  border-radius:10px;
+  background:var(--glass-seg);
+}
 @media(hover:hover){
   .tw tbody tr:hover{background:rgba(37,137,255,.06)}
 }
@@ -444,6 +463,36 @@ html[data-theme="light"] .adm-seg button.on{
     </div>`;
   }
 
+  function fmtVisitAt(iso) {
+    if (!iso) return 'No visits recorded yet';
+    try {
+      return new Date(iso).toLocaleString(undefined, {
+        timeZone: 'Africa/Addis_Ababa',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }) + ' EAT';
+    } catch {
+      return String(iso).slice(0, 19).replace('T', ' ') + ' UTC';
+    }
+  }
+
+  function recentVisitsHtml(v, limit) {
+    const rec = Array.isArray(v && v.recent) ? v.recent.slice(0, limit || 8) : [];
+    if (!rec.length) {
+      return `<div class="adm-vis-log"><div class="mut" style="font-size:12.5px">No recent visits recorded yet.</div></div>`;
+    }
+    return `<div class="adm-vis-log">
+      <div class="row"><b style="font-size:12.5px">Recent visits</b><span class="mut" style="font-size:12px">Last visit: ${esc(fmtVisitAt(v.lastVisitAt || rec[0].at))}</span></div>
+      ${rec.map((item) => {
+        const modeTxt = item && item.mode === 'app' ? 'Installed App' : 'Website';
+        return `<div class="adm-vis-row"><span class="mono">${esc(fmtVisitAt(item && item.at))}</span><span class="pill" style="font-size:11px">${esc(modeTxt)}</span></div>`;
+      }).join('')}
+    </div>`;
+  }
+
   function visitorBars(v) {
     const raw = (v && Array.isArray(v.daily) && v.daily.length) ? v.daily : [{ date: new Date().toISOString().slice(0, 10), visits: 0, unique: 0 }];
     let buckets = [];
@@ -470,7 +519,7 @@ html[data-theme="light"] .adm-seg button.on{
       const val = d.visits || 0;
       const h = Math.max(10, Math.round((val / maxV) * 96));
       return `<div class="adm-bar-col" title="${esc(d.title)}: ${d.unique || 0} unique / ${val} visits"><span class="adm-bar-val">${d.unique || 0}/${val}</span><div class="adm-bar-fill${val === maxV && val > 0 ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(d.lbl)}</span></div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>` + recentVisitsHtml(v, 10);
   }
 
   window.setAdmChart = function (m) {
@@ -525,7 +574,10 @@ html[data-theme="light"] .adm-seg button.on{
 
       const visBanner = `<div class="card" style="margin-bottom:12px">
         <div class="row" style="margin-bottom:8px">
-          <b>Website &amp; App Visitors</b>
+          <div>
+            <b>Website &amp; App Visitors</b>
+            <div class="mut" style="font-size:12px">Last visited: ${esc(fmtVisitAt(v.lastVisitAt))}</div>
+          </div>
           <button type="button" class="alt" style="min-height:30px;padding:3px 10px;font-size:12px" onclick="setAdmChart('vis')">View visitor chart</button>
         </div>
         <div class="adm-stat-grid" style="margin-bottom:0">
@@ -534,6 +586,7 @@ html[data-theme="light"] .adm-seg button.on{
           <div class="adm-stat"><div class="adm-stat-k">Website visits</div><div class="adm-stat-v">${v.webVisits || 0}</div><div class="adm-stat-s">Desktop &amp; mobile web</div></div>
           <div class="adm-stat"><div class="adm-stat-k">Installed app visits</div><div class="adm-stat-v">${v.appVisits || 0}</div><div class="adm-stat-s">PWA &amp; Android</div></div>
         </div>
+        ${recentVisitsHtml(v, 5)}
       </div>`;
 
       const grid = `<div class="adm-stat-grid">

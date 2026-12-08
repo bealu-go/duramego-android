@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080D18">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -117,8 +117,8 @@
 :root{--g:#2589FF;--gd:#174EA6;--l:#8CC8FF;--ora:#F58220;--ora-soft:rgba(245,130,32,.14);--bg:#080D18;--card:#101B30;--surf:#16253F;--surf2:#22365A;--ink:#EAF1FC;--line:rgba(140,200,255,.14);--mut:#93A6C5;--r:#EAF1FC;--rt:#8CC8FF;--s:#174EA6;--ok:#22C55E;--warn:#F5B942;--bad:#EF4444;--inp-bg:rgba(8,13,24,.72);--brand-ink:#8CC8FF;--pill-bg:#8CC8FF;--pill-ink:#14213D;--warn-bg:rgba(239,68,68,.16);--warn-ink:#FF8A8A;--toast-bg:#8CC8FF;--toast-ink:#080D18;--tag-bg:rgba(8,13,24,.78);--tag-ink:#EAF1FC;--dlg-bg:rgba(2,6,14,.68);--wk-bg:rgba(8,13,24,.72);--offer-bg:linear-gradient(135deg,rgba(37,137,255,.16),rgba(16,27,48,.88));--note-bg:rgba(245,185,66,.14);--tint-bg:rgba(37,137,255,.12);--card-sh:0 10px 30px rgba(2,6,18,.34),inset 0 1px 0 rgba(255,255,255,.07);--rc-sh:0 12px 28px rgba(2,6,18,.38);--search-sh:0 8px 24px rgba(2,6,18,.30);--top-sh:0 4px 20px rgba(2,6,18,.28);--star-off:#5B6B86;--ease:cubic-bezier(.16,1,.3,1);--font-disp:'Plus Jakarta Sans','DM Sans',system-ui,-apple-system,sans-serif;--font-body:'DM Sans',system-ui,-apple-system,sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
 html[data-theme="light"]{--g:#1971E5;--gd:#1254B5;--l:#D6E8FF;--ora:#E87112;--ora-soft:rgba(232,113,18,.11);--bg:#F4F7FB;--card:#FFFFFF;--surf:#EAF0F7;--surf2:#DCE6F3;--ink:#0F172A;--line:rgba(15,23,42,.09);--mut:#475569;--r:#0F172A;--rt:#174EA6;--s:#C4D7F5;--ok:#16A34A;--warn:#D97706;--bad:#DC2626;--inp-bg:rgba(255,255,255,.88);--brand-ink:#174EA6;--pill-bg:#DBEAFE;--pill-ink:#1E40AF;--warn-bg:#FEE2E2;--warn-ink:#B91C1C;--toast-bg:#0F172A;--toast-ink:#FFFFFF;--tag-bg:rgba(255,255,255,.92);--tag-ink:#0F172A;--dlg-bg:rgba(15,23,42,.44);--wk-bg:rgba(244,247,251,.78);--offer-bg:linear-gradient(135deg,rgba(25,113,229,.08),rgba(255,255,255,.94));--note-bg:#FEF3C7;--tint-bg:rgba(25,113,229,.08);--card-sh:0 10px 28px rgba(15,23,42,.07),inset 0 1px 0 rgba(255,255,255,.92);--rc-sh:0 10px 26px rgba(15,23,42,.08);--search-sh:0 6px 20px rgba(15,23,42,.06);--top-sh:0 4px 18px rgba(15,23,42,.05);--star-off:#CBD5E1;color-scheme:light}
 *{box-sizing:border-box}
-html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font-body);overflow-x:hidden;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;transition:background-color .22s var(--ease),color .22s var(--ease)}
+html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:pan-x pan-y}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font-body);overflow-x:hidden;touch-action:pan-x pan-y;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;transition:background-color .22s var(--ease),color .22s var(--ease)}
 .top{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 14px;min-height:52px;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:var(--top-sh);position:sticky;top:0;z-index:20;transform:translateZ(0)}
 .top-left{display:flex;align-items:center;gap:10px;min-width:0}
 #brand{font-family:var(--font-disp);font-weight:800;font-size:clamp(15px,3.8vw,18px);letter-spacing:-.01em;color:var(--brand-ink);display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -130,7 +130,8 @@ button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
 button:disabled{opacity:.48;cursor:default}
 button:active:not(:disabled){transform:scale(.97)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.search:focus-visible,a:focus-visible{outline:2px solid var(--g);outline-offset:2px}
-input,select,textarea{font:inherit;padding:10px 13px;min-height:42px;border:1px solid var(--line);border-radius:12px;max-width:100%;background:var(--inp-bg);color:var(--ink);transition:border-color .2s ease,box-shadow .2s ease}
+input,select,textarea{font:inherit;padding:10px 13px;min-height:42px;border:1px solid var(--line);border-radius:12px;max-width:100%;background:var(--inp-bg);color:var(--ink);touch-action:manipulation;transition:border-color .2s ease,box-shadow .2s ease}
+@media(max-width:768px){input,select,textarea{font-size:16px}}
 input:focus,select:focus,textarea:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(37,137,255,.16);outline:none}
 input::placeholder,textarea::placeholder{color:var(--mut)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.mut{color:var(--mut);font-size:13px}
@@ -208,18 +209,25 @@ h1,h2,h3,.disp{font-family:var(--font-disp);letter-spacing:-.02em;color:var(--r)
 .uname{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;color:var(--mut)}
 @media(max-width:460px){.uname{display:none}}
 .chipbtn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:7px 14px;min-height:38px;font-size:13px;box-shadow:var(--card-sh)}
-.atabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding:5px;scrollbar-width:none;position:sticky;top:60px;z-index:12;border-radius:99px}.atabs button{flex:0 0 auto;min-height:36px;padding:7px 14px;border-radius:99px;font-size:13px;white-space:nowrap}.atabs .bd{background:var(--ora,#F58220);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
-@media(max-width:700px){
+.atabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding:6px;scrollbar-width:none;position:static;border-radius:18px}.atabs button{flex:0 0 auto;min-height:36px;padding:7px 14px;border-radius:99px;font-size:13px;white-space:nowrap}.atabs .bd{background:var(--ora,#F58220);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px}
+.tw table{width:100%;min-width:780px;border-collapse:collapse}
+.tw th,.tw td{word-break:normal;overflow-wrap:break-word;vertical-align:middle}
+.tw th{white-space:nowrap;font-size:12px}
+.tw td[data-l="Type"],.tw td[data-l="Owner login"],.tw td[data-l="Status"],.tw td[data-l="Login"],.tw td[data-l="Zone"]{white-space:nowrap}
+.adm-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:210px}
+.adm-act button{min-height:32px;padding:5px 10px;font-size:12px;border-radius:10px;flex:0 0 auto;white-space:nowrap}
+@media(max-width:960px){
 .card.tw{background:none;border:0;padding:0;overflow:visible;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tw table{display:block;min-width:0;width:100%}.tw tbody{display:block}
 .tw tr{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--card-sh)}
 .tw tr.hd{display:none}
-.tw td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 0;text-align:right}
+.tw td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 0;text-align:right;white-space:normal!important}
 .tw td[data-l]::before{content:attr(data-l);color:var(--mut);font-size:12px;font-weight:700;text-align:left;flex:0 0 auto}
 .tw td:empty{display:none}
-.tw td.act{justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-top:10px}.tw td.act button{flex:1 1 auto}
-.tw td select{max-width:62%}
+.tw td.act{justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-top:10px}.tw td.act>button{flex:1 1 auto}.adm-act{width:100%;min-width:0}.adm-act button{flex:1 1 auto;white-space:normal}
+.tw td select{max-width:64%}
 }
+@media(max-width:520px){.dbox .grid{grid-template-columns:1fr!important}}
 .dlg{position:fixed;inset:0;background:var(--dlg-bg);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;z-index:50;animation:fade .2s var(--ease);padding:12px 0 0}
 .dbox{background:var(--card);border:1px solid var(--line);width:100%;max-width:440px;max-height:88vh;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.28);animation:dup .24s var(--ease)}
 .dbox h3{margin:0 0 4px;font-size:20px}.dbox label{display:block;font-weight:700;font-size:13px;margin-top:12px}.dbox input[type=tel],.dbox input[type=password],.dbox input[type=text]{width:100%;margin-top:4px;padding:12px;font-weight:400}
@@ -229,10 +237,10 @@ h1,h2,h3,.disp{font-family:var(--font-disp);letter-spacing:-.02em;color:var(--r)
 @keyframes dup{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
 
 /* Responsive resilience: long names, large system text scaling, landscape rotation */
-h1,h2,h3,.disp,.rb b,.tx b,.adm-stat-v,.adm-shop,.dbox,.card,.item,.ocard{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+h1,h2,h3,.disp,.rb b,.tx b,.adm-stat-v,.adm-shop,.dbox,.item,.ocard{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .row>*,.mitem-id>div,.dr-user>div{min-width:0}
 .rb b,.item .tx b{display:block}
-button,a.btn,.pill2,.seg button,.chipbtn,.pm-btn,.dr-item{white-space:normal;height:auto;line-height:1.3;overflow-wrap:anywhere;text-align:center}
+button,a.btn,.pill2,.seg button,.chipbtn,.pm-btn,.dr-item{white-space:normal;height:auto;line-height:1.3;overflow-wrap:break-word;text-align:center}
 .dr-item{text-align:left}
 .pm-btn{text-align:left}
 .gate-back{margin-top:10px!important}
@@ -970,7 +978,7 @@ function ordersList(){return S.orders.map(o=>{const i=ST.indexOf(o.status),x=o.s
 function admin(){const t=S.atab||'over',na=(S.appr||[]).length,nw=S.adm.filter(o=>!o.driver&&['CONFIRMED','PREPARING'].includes(o.status)).length,ni=(S.inq&&S.inq.openCount)||0,
  T=[['over','Overview',0],['ord','Orders',nw],['res','Restaurants',na],['drv','Drivers',0],['inbox','Inbox',ni],['tg','Telegram Bot',0],['set','Settings',0]];
  return `<div class="atabs">${T.map(x=>`<button class="${t==x[0]?'':'alt'}" onclick="S.atab='${x[0]}';S.msg='';draw();scrollTo(0,0)">${x[1]}${x[2]?`<span class="bd">${x[2]}</span>`:''}</button>`).join('')}</div>`+(t=='ord'?adminOrders():t=='res'?restaurantsPanel():t=='drv'?driversPanel():t=='inbox'?inboxPanel():t=='tg'?tgPanel():t=='set'?settingsPanel():statsPanel())}
-function ordChBadge(o){const n=String(o&&o.deliveryNote||'');if(n.startsWith('[Telegram Bot]'))return `<span class="pill" style="margin-left:4px">${ico('send',11,'si m0')} Telegram</span>`;if(n.startsWith('[Phone Call]'))return `<span class="pill" style="margin-left:4px">📞 Phone</span>`;return ''}
+function ordChBadge(o){const n=String(o&&o.deliveryNote||'');if(n.startsWith('[Telegram Bot]'))return `<span class="pill" style="margin-left:4px">${ico('send',11,'si m0')} Telegram</span>`;if(n.startsWith('[Phone Call]'))return `<span class="pill" style="margin-left:4px">${ico('headphones',11,'si m0')} Phone</span>`;return ''}
 const PO_SPOTS=[
  {name:'Durame Center',lat:7.2360,lon:37.9020},
  {name:'Unity Square',lat:7.2363,lon:37.9024},
@@ -1341,7 +1349,7 @@ function mMenuListHtml(m){
   return true;
  });
  return list.map(i=>{
-  const img=safeImgUrl(i.imageUrl);
+  const img=itemImg(i.name,m.vertical,i.imageUrl);
   const stPill=!i.approved?`<span class="st-pill st-PREPARING">${L('Pending approval')}</span>`:!i.available?`<span class="st-pill st-CANCELLED">${L('Sold out')}</span>`:`<span class="st-pill st-DELIVERED">${L('Live')}</span>`;
   return `<div class="mitem">
    <div class="mitem-top">
@@ -1365,6 +1373,10 @@ function mMenuSearch(v){S.mMenuQ=v;const el=document.getElementById('mMenuList')
 function merchantOrderCard(o){
  const mins=Math.max(1,Math.floor((Date.now()-new Date(o.createdAt))/60000));
  const custPhone=o.user&&o.user.phone?o.user.phone:'';
+ const hasGps=Number.isFinite(Number(o.custLat))&&Number.isFinite(Number(o.custLon));
+ const gpsLat=hasGps?Number(o.custLat).toFixed(5):'';
+ const gpsLon=hasGps?Number(o.custLon).toFixed(5):'';
+ const gpsUrl=hasGps?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gpsLat+','+gpsLon)}`:'';
  return `<div class="card ocard ocard-${esc(o.status)}">
   <div class="row"><div><b class="mono">#${o.id}</b> · <b>${esc(o.user.name)}</b> ${ordChBadge(o)}</div>${statusPillHtml(o.status)}</div>
   <div class="mut" style="margin-top:4px">${mins} ${L('min ago')} · <b>${br(o.subtotal)}</b>${o.prepMinutes?` · <span style="color:#FB923C">${L('Est. prep')}: ${o.prepMinutes} ${L('min')}</span>`:''}${o.driver?' · '+L('Rider')+' '+esc(o.driver.name):o.status=='PREPARING'?' · '+L('Finding rider…'):''}</div>
@@ -1374,6 +1386,7 @@ function merchantOrderCard(o){
    ${o.status=='CONFIRMED'?`<button style="flex:2" onclick="mOrder(${o.id},'PREPARING')">${L('Accept & prepare')}</button><button class="alt" style="flex:1" onclick="rejectOrder(${o.id})">${L('Reject')}</button>`:''}
    ${o.status=='PREPARING'&&!o.driver?`<button class="alt" style="flex:1" onclick="rejectOrder(${o.id})">${L('Cancel (out of stock)')}</button>`:''}
    ${custPhone?`<a class="btn alt" href="tel:${esc(custPhone)}">${ico('headphones',14,'si')}${esc(custPhone)}</a>`:''}
+   ${hasGps?`<a class="btn alt" href="${esc(gpsUrl)}" target="_blank" rel="noopener noreferrer">${ico('pin',14,'si')}GPS (${esc(gpsLat)}, ${esc(gpsLon)})</a>`:''}
   </div>
  </div>`;
 }
@@ -1546,16 +1559,16 @@ async function adminRemovePhoto(kind,id,reopenShopId){
 function viewShopMenu(id){
  const m=(S.mers||[]).find(x=>x.id==id);if(!m)return;
  closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
- const img=shopImg(m),items=m.items||[];
+ const img=shopImg(m),hasCustom=!!safeImgUrl(m.imageUrl),items=m.items||[];
  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:560px"><div class="row" style="margin-bottom:4px"><div><h3 style="margin:0">${esc(m.name)}</h3><div class="mut">${esc(m.vertical)} · ${esc(m.address||(m.zone?m.zone.name:''))}</div></div><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span></div>
  <div class="adm-mhead" style="background:${grad(m.name)}"><span class="big">${emo('',m.vertical)}</span>${img?`<img src="${esc(img)}" alt="${esc(m.name)}" decoding="async" onerror="this.remove()">`:''}</div>
- <div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminUploadPhoto('merchant',${m.id},${m.id})">${img?'Change cover photo':'Upload cover photo'}</button>${img?`<button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminRemovePhoto('merchant',${m.id},${m.id})">Remove cover</button>`:''}</div>
- <div class="mut">Sub-items (${items.length}) · Admin-only photo control</div>
- <div class="adm-mlist">${items.map(i=>{const iImg=safeImgUrl(i.imageUrl);return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${etb(i.priceEtb)}</div><div class="row" style="justify-content:flex-start;gap:6px;margin-top:4px"><button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminUploadPhoto('item',${i.id},${m.id})">${iImg?'Change photo':'Upload photo'}</button>${iImg?`<button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminRemovePhoto('item',${i.id},${m.id})">Remove</button>`:''}</div></div><span class="pill ${i.approved&&i.available?'':'w'}">${!i.approved?'Pending':i.available?'Live':'Sold out'}</span></div>`}).join('')||'<p class="mut">No items yet.</p>'}</div>
+ <div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminUploadPhoto('merchant',${m.id},${m.id})">${hasCustom?'Change cover photo':'Upload custom cover'}</button>${hasCustom?`<button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminRemovePhoto('merchant',${m.id},${m.id})">Reset to AI photo</button>`:''}</div>
+ <div class="mut">Sub-items (${items.length}) · Admin-only custom photo control</div>
+ <div class="adm-mlist">${items.map(i=>{const iCustom=!!safeImgUrl(i.imageUrl);return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${etb(i.priceEtb)}</div><div class="row" style="justify-content:flex-start;gap:6px;margin-top:4px"><button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminUploadPhoto('item',${i.id},${m.id})">${iCustom?'Change photo':'Upload photo'}</button>${iCustom?`<button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminRemovePhoto('item',${i.id},${m.id})">Remove</button>`:''}</div></div><span class="pill ${i.approved&&i.available?'':'w'}">${!i.approved?'Pending':i.available?'Live':'Sold out'}</span></div>`}).join('')||'<p class="mut">No items yet.</p>'}</div>
  <div class="btns"><button type="button" onclick="closeDlg()">Close</button></div></div>`;
  d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);
 }
-function restaurantsPanel(){return menuApprovalsPanel()+`<h2 style="margin:18px 0 8px">Restaurants &amp; Shops (${(S.mers||[]).length})</h2><div class="card tw"><table><tr class="hd"><th>Name<th>Type<th>Address<th>Owner login<th>Zone<th>Fee %<th>Status<th></tr>${(S.mers||[]).map(m=>{const mImg=shopImg(m);return `<tr><td data-l="Name"><span class="adm-shop">${shopThumbHtml(m)}<span><b>${esc(m.name)}</b><div class="mut">${(m.items||[]).length} sub-items</div></span></span><td data-l="Type">${esc(m.vertical)}<td data-l="Address">${esc(m.address||'')}<td data-l="Owner login">${m.owner?esc(m.owner.phone):'none'}<td data-l="Zone"><select id="z${m.id}" aria-label="Zone">${(S.zones||[]).map(z=>`<option value="${z.id}" ${z.id==m.zoneId?'selected':''}>${esc(z.name)}</option>`).join('')}</select><td data-l="Commission"><select id="c${m.id}" aria-label="Commission">${[5,6,7,8,9,10].map(p=>`<option value="${p}" ${p==m.commissionPct?'selected':''}>${p}%</option>`).join('')}</select><td data-l="Status"><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span><td class="act"><button class="alt" onclick="viewShopMenu(${m.id})">Menu &amp; Photos (${(m.items||[]).length})</button> <button class="alt" onclick="adminUploadPhoto('merchant',${m.id})">${mImg?'Change photo':'Upload photo'}</button>${mImg?` <button class="alt" onclick="adminRemovePhoto('merchant',${m.id})">Remove photo</button>`:''} ${m.approved?`<button class="alt" onclick="saveShopCfg(${m.id})">Save</button> <button class="alt" onclick="admActive(${m.id},${m.active?0:1})">${m.active?'Pause':'Resume'}</button> <button class="alt" onclick="mApprove(${m.id},0)">Unapprove</button>`:`<button onclick="mApprove(${m.id},1)">Approve</button>`} <button class="alt" onclick="setShopLogin(${m.id})">${m.owner?'Change login':'Set login'}</button></tr>`}).join('')||'<tr><td colspan="8">No restaurants yet.</td></tr>'}</table></div>`}
+function restaurantsPanel(){return menuApprovalsPanel()+`<h2 style="margin:18px 0 8px">Restaurants &amp; Shops (${(S.mers||[]).length})</h2><div class="card tw"><table><tr class="hd"><th>Name<th>Type<th>Address<th>Owner login<th>Zone<th>Fee %<th>Status<th>Actions</tr>${(S.mers||[]).map(m=>{const hasCustom=!!safeImgUrl(m.imageUrl);return `<tr><td data-l="Name"><span class="adm-shop">${shopThumbHtml(m)}<span><b>${esc(m.name)}</b><div class="mut">${(m.items||[]).length} sub-items</div></span></span><td data-l="Type">${esc(m.vertical)}<td data-l="Address">${esc(m.address||'')}<td data-l="Owner login">${m.owner?esc(m.owner.phone):'none'}<td data-l="Zone"><select id="z${m.id}" aria-label="Zone">${(S.zones||[]).map(z=>`<option value="${z.id}" ${z.id==m.zoneId?'selected':''}>${esc(z.name)}</option>`).join('')}</select><td data-l="Commission"><select id="c${m.id}" aria-label="Commission">${[5,6,7,8,9,10].map(p=>`<option value="${p}" ${p==m.commissionPct?'selected':''}>${p}%</option>`).join('')}</select><td data-l="Status"><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span><td class="act"><div class="adm-act"><button class="alt" onclick="viewShopMenu(${m.id})">Menu &amp; Photos (${(m.items||[]).length})</button><button class="alt" onclick="adminUploadPhoto('merchant',${m.id})">${hasCustom?'Change photo':'Upload photo'}</button>${hasCustom?`<button class="alt" onclick="adminRemovePhoto('merchant',${m.id})">Reset photo</button>`:''}${m.approved?`<button class="alt" onclick="saveShopCfg(${m.id})">Save</button><button class="alt" onclick="admActive(${m.id},${m.active?0:1})">${m.active?'Pause':'Resume'}</button><button class="alt" onclick="mApprove(${m.id},0)">Unapprove</button>`:`<button onclick="mApprove(${m.id},1)">Approve</button>`}<button class="alt" onclick="setShopLogin(${m.id})">${m.owner?'Change login':'Set login'}</button></div></tr>`}).join('')||'<tr><td colspan="8">No restaurants yet.</td></tr>'}</table></div>`}
 const saveShopCfg=id=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{zoneId:+$('#z'+id).value,commissionPct:+$('#c'+id).value}}).then(()=>'Restaurant updated'));
 const mApprove=(id,a)=>act(()=>api(`/admin/merchants/${id}/approve`,{m:'POST',b:{approved:!!a,zoneId:+$('#z'+id).value}}));
 const admActive=(id,on)=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{active:!!on}}));
@@ -1570,7 +1583,7 @@ function statsPanel(){const s=S.stats;if(!s)return skHtml('kpis')+skHtml('cards'
  return `<h2 style="margin:6px 0 8px">Overview</h2><div class="kpis">${k('Visitors today',v.todayUnique,v.todayVisits+' visits')}${k('Total visitors',v.totalUnique,v.totalVisits+' total visits')}${k('Orders today',s.today.orders,etb(s.today.sales)+' sales')}${k('Orders all time',s.all.orders,s.all.delivered+' delivered · '+s.all.cancelled+' cancelled')}${k('Sales (delivered)',etb(s.all.sales))}${k('Platform commission',etb(s.all.commission),etb(s.today.commission)+' today')}${k('Paid to drivers',etb(s.all.driverPay))}</div>
  <h3 style="margin:14px 0 8px">Drivers</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Today<th>Total earned</tr>${s.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Today">${etb(d.today)}<td data-l="Total earned">${etb(d.amount)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>
  <h3 style="margin:14px 0 8px">Restaurants</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission</tr>${s.shops.map(x=>`<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml({name:x.name})}<b>${esc(x.name)}</b></span><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>`}
-function menuApprovalsPanel(){const a=S.appr||[];return `<h2 style="margin:6px 0 8px">Menu approvals ${a.length?'<span class="pill w">'+a.length+'</span>':''}</h2><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Item<th>Request<th></tr>${a.map(i=>{const iImg=safeImgUrl(i.imageUrl);return `<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml(i.merchant)}<b>${esc(i.merchant.name)}</b></span><td data-l="Item"><span class="adm-shop"><span class="adm-th" style="width:40px;height:40px;background:var(--surf)"><span>${emo(i.name,i.merchant.vertical||'Food')}</span>${iImg?`<img src="${esc(iImg)}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span><span>${esc(i.name)} · ${etb(i.priceEtb)}</span></span><td data-l="Request">${i.approved?'Change to: '+esc(i.pendingName||i.name)+' · '+etb(i.pendingPrice||i.priceEtb):'New item'}<td class="act"><button onclick="decide(${i.id},1)">Approve</button> <button class="alt" onclick="decide(${i.id},0)">Reject</button></tr>`}).join('')||'<tr><td colspan="4">Nothing waiting.</td></tr>'}</table></div>`}
+function menuApprovalsPanel(){const a=S.appr||[];return `<h2 style="margin:6px 0 8px">Menu approvals ${a.length?'<span class="pill w">'+a.length+'</span>':''}</h2><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Item<th>Request<th>Actions</tr>${a.map(i=>{const iImg=itemImg(i.name,i.merchant.vertical||'Food',i.imageUrl);return `<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml(i.merchant)}<b>${esc(i.merchant.name)}</b></span><td data-l="Item"><span class="adm-shop"><span class="adm-th" style="width:40px;height:40px;background:var(--surf)"><span>${emo(i.name,i.merchant.vertical||'Food')}</span>${iImg?`<img src="${esc(iImg)}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span><span>${esc(i.name)} · ${etb(i.priceEtb)}</span></span><td data-l="Request">${i.approved?'Change to: '+esc(i.pendingName||i.name)+' · '+etb(i.pendingPrice||i.priceEtb):'New item'}<td class="act"><div class="adm-act"><button onclick="decide(${i.id},1)">Approve</button><button class="alt" onclick="decide(${i.id},0)">Reject</button></div></tr>`}).join('')||'<tr><td colspan="4">Nothing waiting.</td></tr>'}</table></div>`}
 const decide=(id,ok)=>act(()=>api(`/admin/items/${id}/decision`,{m:'POST',b:{approve:!!ok}}));
 function inboxPanel(){
  const data=S.inq||{items:[],openCount:0,notifyEmail:'godelivery251@gmail.com',smtpConfigured:false,adminTelegramLinked:false};
@@ -1710,12 +1723,42 @@ function emoKey(name,v){const n=String(name).toLowerCase();const k=[[/burger/,'b
  return k?k[1]:({Food:'utensils',Grocery:'cart','Construction Material':'wrench','Local Retail':'gift'})[v]||'utensils'}
 function emo(name,v){return ico(emoKey(name,v),24)}
 function shopEmoji(m){if(m.vertical!='Food')return emo('',m.vertical);const a=emoKey(m.name,'Food');return a!='utensils'?ico(a,24):emo((m.items||[]).map(i=>i.name).join(' '),'Food')}
-const IMG={};
+const IMG_BASE='/assets/images/';
+const SHOP_IMG=[
+ [/pastry|bakery/,'dish_bakery_bread_cake_1796689891608.jpg'],
+ [/success restaurant|fison/,'durame_burger_cover_1795984282196.jpg'],
+ [/wow/,'durame_pizza_cover_1795987416907.jpg'],
+ [/best juice/,'dish_layered_spris_1796689891643.jpg'],
+ [/fresh juice/,'dish_mango_juice_1795987419330.jpg'],
+ [/road house|buna/,'buna_cafe_cover_1795987416023.jpg'],
+ [/alem/,'kambata_kitchen_cover_1795984281292.jpg']
+];
+const VERT_SHOP_IMG={Food:'durame_burger_cover_1795984282196.jpg',Grocery:'green_grocer_cover_1795984282188.jpg','Local Retail':'retail_gift_cover_1795987418727.jpg','Construction Material':'construction_hardware_cover_1796000105425.jpg'};
+const ITEM_IMG_RULES=[
+ [/spris/,'dish_layered_spris_1796689891643.jpg'],
+ [/mango|papaya|avocado|juice|vimto/,'dish_mango_juice_1795987419330.jpg'],
+ [/burger/,'dish_beef_burger_1795984282971.jpg'],
+ [/pizza/,'dish_pizza_slice_1795987417310.jpg'],
+ [/chips|fries/,'dish_crispy_chips_1796689890517.jpg'],
+ [/sandwich/,'dish_club_sandwich_1796689891312.jpg'],
+ [/pasta|maccaroni|macaroni/,'dish_ethiopian_pasta_1796689891109.jpg'],
+ [/bread|cookie|cake|forest|pastry/,'dish_bakery_bread_cake_1796689891608.jpg'],
+ [/burrito|ertb/,'dish_burrito_ertb_1796689892955.jpg'],
+ [/tefersho|kitfo/,'dish_kitfo_platter_1795984282880.jpg'],
+ [/firfir|chechebsa|beyaynetu|injera|enjera|combo/,'dish_shiro_platter_1795987435026.jpg'],
+ [/macchiato|coffee|tea|latte/,'dish_coffee_pastry_1795987417974.jpg'],
+ [/ketchup|mayonnaise|mix/,'dish_crispy_chips_1796689890517.jpg'],
+ [/hammer|wrench|bolt|pipe|wire|bulb|screw|plier|hardware|tool/,'item_construction_tools_1796000105783.jpg'],
+ [/phone|earbud|charger|gift|scarf|bag|therm/,'item_electronics_gift_1795987436683.jpg'],
+ [/tomato|onion|fruit|veg|avocado/,'item_fresh_produce_1795987435449.jpg'],
+ [/teff|oil|honey|sugar|flour|rice/,'item_pantry_staples_1795987435414.jpg']
+];
+const VERT_ITEM_IMG={Food:'dish_beef_burger_1795984282971.jpg',Grocery:'item_fresh_produce_1795987435449.jpg','Local Retail':'item_electronics_gift_1795987436683.jpg','Construction Material':'item_construction_tools_1796000105783.jpg'};
 function safeImgUrl(u){const s=String(u||'').trim();if(!s)return '';if(/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]{16,450000}$/i.test(s))return s;if(s.startsWith('/')&&!s.startsWith('//'))return s;try{const p=new URL(s);if(p.protocol==='https:'||p.protocol==='http:')return p.href}catch{}return ''}
-function shopImg(m){if(!m)return '';return m.imageUrl?safeImgUrl(m.imageUrl):''}
-function itemImg(){return ''}
+function shopImg(m){if(!m)return '';const custom=safeImgUrl(m.imageUrl);if(custom)return custom;const nm=String(m.name||'').toLowerCase();const hit=SHOP_IMG.find(x=>x[0].test(nm));const f=hit?hit[1]:(VERT_SHOP_IMG[m.vertical]||'');return f?IMG_BASE+f:''}
+function itemImg(name,v,customUrl){const custom=safeImgUrl(customUrl);if(custom)return custom;const nm=String(name||'').toLowerCase();const hit=ITEM_IMG_RULES.find(x=>x[0].test(nm));const f=hit?hit[1]:(VERT_ITEM_IMG[v]||'dish_beef_burger_1795984282971.jpg');return IMG_BASE+f}
 function shopThumbHtml(m){const img=shopImg(m),em=m&&m.vertical?emo('',m.vertical):ico('utensils',18);return `<span class="adm-th" style="background:${grad(m&&m.name||'shop')}"><span>${em}</span>${img?`<img src="${esc(img)}" alt="${esc(m&&m.name||'')}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span>`}
-function tileHtml(name,v,img){const s=safeImgUrl(img);return `<div class="tile" style="${s?'':`background:${grad(name||v)}`}"><span>${emo(name,v)}</span>${s?`<img src="${esc(s)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`}
+function tileHtml(name,v,img){const s=itemImg(name,v,img);return `<div class="tile" style="${s?'':`background:${grad(name||v)}`}"><span>${emo(name,v)}</span>${s?`<img src="${esc(s)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`}
 const greet=()=>{const h=new Date(Date.now()+3*3600000).getUTCHours();return L(h<12?'Good morning':h<18?'Good afternoon':'Good evening')};
 const CATS=[['All','utensils'],['Food','burger'],['Grocery','cart'],['Local Retail','gift'],['Construction Material','wrench']];
 const TABS=[['home','home','Home'],['search','search','Search'],['orders','receipt','Orders'],['me','user','Profile']];
@@ -2243,4 +2286,4 @@ try{applyTheme(localStorage.getItem('dmTheme')==='light'?'light':'dark')}catch{a
 document.documentElement.lang=S.lang=='am'?'am':'en';
 Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያ አውርድ','Get App':'መተግበሪያ','Install':'አውርድ','Download Android App':'የአንድሮይድ መተግበሪያ ያውርዱ','Download App':'መተግበሪያውን ያውርዱ','App for iOS soon':'የiOS መተግበሪያ በቅርቡ','iPhone & iOS':'iPhone እና iOS','iPhone / iOS ordering':'በiPhone / iOS ማዘዝ','The GO DELIVERY iOS app for iPhone is coming soon. You can place your order right now by calling us or using our Telegram Bot, or continue browsing on this website.':'የGO DELIVERY የiPhone (iOS) መተግበሪያ በቅርቡ ይለቀቃል። ለጊዜው በስልክ በመደወል ወይም በቴሌግራም ቦታችን አሁኑኑ ማዘዝ ይችላሉ።','Order via Telegram Bot':'በቴሌግራም ቦት ይዘዙ','Call 0983058537 to Order':'ለማዘዝ 0983058537 ይደውሉ','Call 0986635784 to Order':'ለማዘዝ 0986635784 ይደውሉ','Continue on Website':'በድረ-ገጹ ይቀጥሉ','Checking Android app package…':'የአንድሮይድ መተግበሪያ በመፈተሽ ላይ…','Downloading Android app…':'መተግበሪያው እየወረደ ነው…','Android app is being prepared':'የአንድሮይድ መተግበሪያ እየተዘጋጀ ነው','The latest GO DELIVERY Android app is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android app is updated.':'የአንድሮይድ መተግበሪያው ገና አልተጫነም። እስከዚያው በድረ-ገጹ ወይም በቴሌግራም ቦታችን ማዘዝ ይችላሉ።','Official GO DELIVERY Android app for fast ordering and live tracking.':'ኦፊሴላዊ የGO DELIVERY አንድሮይድ መተግበሪያ።','How to install on Android':'በአንድሮይድ ስልክ ላይ እንዴት ይጫናል','Tap "Download App" above to save the Android installer file.':'ከላይ «መተግበሪያውን ያውርዱ» የሚለውን ይንኩ።','Open the downloaded file from your notification bar or Downloads folder.':'የወረደውን ፋይል ከማሳወቂያ ወይም Downloads ይክፈቱ።','If Android prompts once, allow installs from your browser, then tap Install.':'ስልክዎ ከጠየቀ ፈቃድ ሰጥተው Install የሚለውን ይንኩ።','Local notification preview shown (device push pending).':'ማሳወቂያ በስክሪኑ ላይ ታይቷል።','Close':'ዝጋ','Refresh app':'መተግበሪያውን አድስ','Open Telegram App':'ቴሌግራም ክፈት','Open in Browser (t.me)':'በብራውዘር ክፈት (t.me)','Clear':'ባዶ አድርግ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ አሳይ','is coming soon.':'በቅርቡ ይጀምራል።','We launch in Durame first.':'መጀመሪያ በዱራሜ ጀምረናል።','Asking rider':'አድራሽ እየተጠየቀ ነው','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'መመልከቻ ብቻ','View only':'ለማየት ብቻ','Observe Durame':'የዱራሜ ሱቆችን ይዩ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ትዕዛዝ የሚቀበለው ከዱራሜ በ10 ኪ.ሜ ክልል ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያሉ ሁሉ መመልከት ይችላሉ፤ ለማዘዝ ግን ከዱራሜ 10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ሱቆችን ለማየት፣ ቦታዎን ለመላክ እና በቀጥታ ለማዘዝ የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin - Telegram Bot.':'TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN በሰርቨሩ ላይ ያስገቡ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይንኩ','Open Telegram':'ቴሌግራም ክፈት','Choose how to open':'እንዴት መክፈት ይፈልጋሉ',' — tap Start (/start) in Telegram to browse & order.':' — ለማዘዝ በቴሌግራም Start (/start) ይንኩ።','Choose':'ይምረጡ','Flavor':'ጣዕም','Included':'ተካቷል','Free':'ነፃ','Optional add-ons':'ተጨማሪ አማራጮች','Set Admin Password':'የአስተዳዳሪ ይለፍ ቃል ያዘጋጁ','First-time setup for admin login':'የመጀመሪያ ጊዜ የአስተዳዳሪ ይለፍ ቃል ማዘጋጃ','Save password & log in':'አስቀምጠህ ግባ','Confirm password':'የይለፍ ቃል አረጋግጥ','Passwords do not match.':'የይለፍ ቃሎች አይመሳሰሉም።'});
 (async function boot(){try{if(!sessionStorage.getItem('gd_v_sent')){sessionStorage.setItem('gd_v_sent','1');fetch(API+'/visit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({mode:standalone()?'app':'web'})}).catch(()=>{})}}catch{}loadCfg();api('/telegram/bot').then(r=>{S.tgBot=r;deferDraw()}).catch(()=>{});try{const d=JSON.parse(localStorage.getItem('dm1')||'null');if(d){if(d.city)S.city=d.city;if(d.pos)S.pos=d.pos;if(d.tok)localStorage.setItem('dm1',JSON.stringify({city:d.city,pos:d.pos}))}}catch{}const go=new URLSearchParams(location.search).get('go');if(go==='support'){setTimeout(()=>{const el=document.getElementById('dm-contact');if(el)el.scrollIntoView({behavior:'smooth'})},350)}try{const sess=await api('/auth/session');if(sess&&sess.authenticated&&sess.user){Object.assign(S,{tok:true,user:sess.user,city:S.city||sess.city||{id:1,name:'Durame',brand:'DURAMEGO'},gate:'ok'});if(go==='orders')S.tab='orders';save();live();load()}}catch{}draw();wake()})();
-</script><script src="guest.js"></script><script src="phase1.js"></script><script src="phase2.js"></script><script src="phase3.js"></script><script src="glass.js"></script><script src="phase4.js"></script><script src="landing.js"></script></body></html>
+</script><script src="guest.js"></script><script src="phase1.js"></script><script src="phase2.js"></script><script src="phase3.js"></script><script src="glass.js"></script><script src="phase4.js"></script><script src="landing.js"></script><script>(function(){const stop=e=>e.preventDefault();['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,stop,{passive:false}));document.addEventListener('touchstart',e=>{if(e.touches&&e.touches.length>1&&!(e.target&&e.target.closest&&e.target.closest('.leaflet-container')))e.preventDefault()},{passive:false});document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})})();</script></body></html>

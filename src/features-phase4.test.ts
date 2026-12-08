@@ -288,7 +288,7 @@ test('Phase 4 features end-to-end: Prepaid accounts & verify/reject, Surge, Send
     const lbRes = await reqJson(baseUrl, 'GET', '/driver/leaderboard', drvTok)
     assert.equal(lbRes.status, 200)
     assert.equal(lbRes.json.leaders[0].isMe, true)
-    assert.equal(lbRes.json.leaders[0].deliveries, 7)
+    assert.equal(lbRes.json.leaders[0].deliveries, 6)
 
     const statsRes = await reqJson(baseUrl, 'GET', '/admin/stats', adminTok)
     assert.equal(statsRes.status, 200)

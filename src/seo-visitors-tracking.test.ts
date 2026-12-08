@@ -79,18 +79,22 @@ test('SEO endpoints, visitor analytics, active order tracking map payload, and f
     assert.equal(stats.visitors.totalVisits >= 2, true)
     assert.equal(stats.visitors.webVisits >= 1, true)
     assert.equal(stats.visitors.appVisits >= 1, true)
+    assert.ok(typeof stats.visitors.lastVisitAt === 'string' && stats.visitors.lastVisitAt.length > 10)
+    assert.ok(Array.isArray(stats.visitors.recent) && stats.visitors.recent.length >= 2)
+    assert.equal('ip' in stats.visitors.recent[0], false)
 
     const backupRes = await fetch(baseUrl + '/admin/backup', {
       headers: { Authorization: 'Bearer ' + adminTok },
     })
     assert.equal(backupRes.status, 200)
+    assert.match(backupRes.headers.get('cache-control') || '', /no-store/)
     const rawBackup = await backupRes.text()
     assert.equal(rawBackup.includes('\n  "summary":'), true)
     const parsedBackup = JSON.parse(rawBackup)
     assert.ok(parsedBackup.summary)
     assert.ok(parsedBackup.summary.visitors)
     assert.ok(Array.isArray(parsedBackup.orders))
-    assert.ok(parsedBackup.orders[0].merchantName)
+    assert.equal(parsedBackup.orders.length, 0)
 
     // 4. Customer active order tracking before rider is assigned (CONFIRMED/PREPARING)
     const signupRes = await fetch(baseUrl + '/auth/signup', {
@@ -102,6 +106,7 @@ test('SEO endpoints, visitor analytics, active order tracking map payload, and f
     const custTok = signup.token as string
     const mersRes = await fetch(baseUrl + '/merchants?cityId=1')
     const mers = await mersRes.json()
+    assert.equal('ownerId' in mers[0], false)
     const ordRes = await fetch(baseUrl + '/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + custTok },
@@ -115,6 +120,62 @@ test('SEO endpoints, visitor analytics, active order tracking map payload, and f
     })
     assert.equal(ordRes.status, 201)
     const createdOrd = await ordRes.json()
+
+    // Merchant view of order must omit customer coordinates and receiver phone
+    const merLogin = await fetch(baseUrl + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '0911000003', password: 'demo' }),
+    })
+    if (merLogin.ok) {
+      const { token: merTok } = await merLogin.json()
+      const merOrdersRes = await fetch(baseUrl + '/merchant/orders', {
+        headers: { Authorization: 'Bearer ' + merTok },
+      })
+      assert.equal(merOrdersRes.status, 200)
+      const merOrders = await merOrdersRes.json()
+      if (merOrders.length) {
+        assert.equal(typeof merOrders[0].custLat, 'number')
+        assert.equal(typeof merOrders[0].custLon, 'number')
+        assert.ok(merOrders[0].user?.phone)
+        assert.equal('receiverPhone' in merOrders[0], false)
+        assert.equal('paymentRef' in merOrders[0], false)
+        assert.equal('deliveryPin' in merOrders[0], false)
+      }
+    }
+
+    // Admin Excel (.xlsx) & PDF (.pdf) exports after a real order exists
+    const xlsxRes = await fetch(baseUrl + '/admin/export.xlsx', {
+      headers: { Authorization: 'Bearer ' + adminTok },
+    })
+    assert.equal(xlsxRes.status, 200)
+    assert.match(xlsxRes.headers.get('cache-control') || '', /no-store/)
+    assert.equal(xlsxRes.headers.get('x-content-type-options'), 'nosniff')
+    const xlsxBuf = Buffer.from(await xlsxRes.arrayBuffer())
+    assert.equal(xlsxBuf[0], 0x50) // 'P'
+    assert.equal(xlsxBuf[1], 0x4b) // 'K'
+
+    const pdfRes = await fetch(baseUrl + '/admin/export.pdf', {
+      headers: { Authorization: 'Bearer ' + adminTok },
+    })
+    assert.equal(pdfRes.status, 200)
+    assert.match(pdfRes.headers.get('cache-control') || '', /no-store/)
+    const pdfBuf = Buffer.from(await pdfRes.arrayBuffer())
+    assert.match(pdfBuf.subarray(0, 8).toString('latin1'), /^%PDF-1\.4/)
+
+    const stXlsx = await fetch(baseUrl + '/admin/statement.xlsx', {
+      headers: { Authorization: 'Bearer ' + adminTok },
+    })
+    assert.equal(stXlsx.status, 200)
+    const stXlsxBuf = Buffer.from(await stXlsx.arrayBuffer())
+    assert.equal(stXlsxBuf[0], 0x50)
+
+    const stPdf = await fetch(baseUrl + '/admin/statement.pdf', {
+      headers: { Authorization: 'Bearer ' + adminTok },
+    })
+    assert.equal(stPdf.status, 200)
+    const stPdfBuf = Buffer.from(await stPdf.arrayBuffer())
+    assert.match(stPdfBuf.subarray(0, 8).toString('latin1'), /^%PDF-1\.4/)
 
     const trackRes = await fetch(baseUrl + `/orders/${createdOrd.id}/track`, {
       headers: { Authorization: 'Bearer ' + custTok },

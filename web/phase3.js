@@ -181,29 +181,25 @@ moneyPanel=function(){
  const h=_p3mp(),m=S.money;if(!m)return h;
  const rf=(m.refunds||[]).map(x=>`<tr><td data-l="When">${x.at?new Date(x.at).toLocaleString():'-'}<td data-l="Order">#${x.id}<td data-l="Restaurant">${esc(x.shop)}<td data-l="Amount"><b>${etb(x.total)}</b><td data-l="Reason">${esc(x.reason||'')}</tr>`).join('')||'<tr><td colspan="5">No refunds recorded.</td></tr>';
  return h+`<h3 style="margin:14px 0 8px">Refunds</h3><p class="mut" style="margin:0 0 8px">Refunded orders are removed from the numbers above. If you already paid the restaurant or collected the cash for a refunded order, settle it by hand and write that in a note.</p><div class="card tw"><table><tr class="hd"><th>When<th>Order<th>Restaurant<th>Amount<th>Reason</tr>${rf}</table></div>
-<h3 style="margin:14px 0 8px">Statement</h3><div class="card"><p class="mut" style="margin:0 0 8px">Download the money numbers and every record as a spreadsheet file (CSV). It opens in Excel or Google Sheets.</p><button style="width:100%" onclick="downloadStatement()">Download money statement</button></div>`;
+<h3 style="margin:14px 0 8px">Statement</h3><div class="card"><p class="mut" style="margin:0 0 10px">Download your financial statement, driver hand-ins, restaurant balances, and refund records as Excel (.xlsx) or PDF (.pdf).</p><div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button onclick="downloadStatementFile('xlsx')">Download Statement (Excel .xlsx)</button><button class="alt" onclick="downloadStatementFile('pdf')">Download Statement (PDF .pdf)</button></div></div>`;
 };
-async function downloadStatement(){
+async function downloadStatementFile(fmt){
+ const ext=fmt==='pdf'?'pdf':'xlsx';
+ const dt=new Date().toISOString().slice(0,10);
  try{
-  const s=await api('/admin/statement');
-  const q=v=>{v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const row=a=>a.map(q).join(','),o=[],t=s.totals;
-  o.push(row(['GO DELIVERY money statement',s.at]),'',row(['SUMMARY','Birr']),
-   row(['You keep (commission + delivery share)',t.ownerKeeps]),row(['Commission',t.commission]),row(['Delivery share',t.platformCut]),
-   row(['Cash drivers still hold for you',t.cashWithDrivers]),row(['You still owe restaurants',t.owedToShops]),'',
-   row(['DRIVERS','Deliveries','Cash collected','Driver keeps','Must hand in','Handed in','Still to hand in']));
-  s.drivers.forEach(d=>o.push(row([d.name,d.deliveries,d.collected,d.driverKeeps,d.mustHandIn,d.handedIn,d.toHandIn])));
-  o.push('',row(['RESTAURANTS','Orders','Sales','Our commission','Should get','Paid','Still owed']));
-  s.shops.forEach(x=>o.push(row([x.name,x.orders,x.sales,x.commission,x.owed,x.paidOut,x.stillOwed])));
-  o.push('',row(['RECORDS','Date','Type','Who','Amount','Note']));
-  s.records.forEach(p=>o.push(row([p.id,new Date(p.at).toISOString().slice(0,16).replace('T',' '),p.kind=='HANDIN'?'Hand-in':'Paid restaurant',p.who,p.amount,p.note||''])));
-  o.push('',row(['REFUNDS','Date','Order','Restaurant','Amount','Reason']));
-  s.refunds.forEach(x=>o.push(row(['',x.at?new Date(x.at).toISOString().slice(0,16).replace('T',' '):'','#'+x.id,x.shop,x.total,x.reason||''])));
-  const b=new Blob(['\ufeff'+o.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(b);a.download='go-delivery-statement-'+new Date().toISOString().slice(0,10)+'.csv';
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Statement downloaded');
- }catch(e){toast('Statement failed. Try again.')}
+  if(typeof downloadAdminBinary==='function'){
+   await downloadAdminBinary('/admin/statement.'+ext,'go-delivery-statement-'+dt+'.'+ext,ext==='pdf'?'Statement PDF downloaded':'Statement Excel (.xlsx) downloaded');
+   return;
+  }
+  const r=await fetch(API+'/admin/statement.'+ext,{credentials:'same-origin',headers:{'X-Requested-With':'fetch',...(typeof S.tok==='string'?{Authorization:'Bearer '+S.tok}:{})}});
+  if(!r.ok)throw new Error('ERROR');
+  const b=await r.blob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='go-delivery-statement-'+dt+'.'+ext;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast(ext==='pdf'?'Statement PDF downloaded':'Statement Excel (.xlsx) downloaded');
+ }catch(e){toast('Statement download failed. Try again.')}
 }
+function downloadStatement(){return downloadStatementFile('xlsx')}
 
 /* The very first load after the app opens runs before this file is loaded, so fetch these once now. */
 if(S.tok&&S.user)api('/notifications').then(n=>{S.nlist=n.items;S.nunread=n.unread;if(!editing())draw()}).catch(()=>{});
