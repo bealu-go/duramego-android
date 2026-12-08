@@ -17,13 +17,13 @@ load=async function(){
 function moneyPanel(){
  const m=S.money;
  if(!m)return `<h2 style="margin:6px 0 8px">Money</h2>${typeof skHtml==='function'?skHtml('kpis')+skHtml('list'):'<p class="mut">Loading\u2026</p>'}`;
- const t=m.totals,k=(l,v,sub)=>`<div class="adm-stat"><div class="adm-stat-k">${l}</div><div class="adm-stat-v">${v}</div>${sub?`<div class="adm-stat-s">${sub}</div>`:''}</div>`;
+ const t=m.totals,k=(l,v,sub,acc='')=>`<div class="adm-stat ${acc}"><div class="adm-stat-k">${l}</div><div class="adm-stat-v">${v}</div>${sub?`<div class="adm-stat-s">${sub}</div>`:''}</div>`;
  const dr=m.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Cash collected">${etb(d.collected)}<td data-l="Driver keeps">${etb(d.driverKeeps)}<td data-l="Must hand in">${etb(d.mustHandIn)}<td data-l="Handed in">${etb(d.handedIn)}<td data-l="Still to hand in"><b>${etb(d.toHandIn)}</b><td class="act"><button ${d.toHandIn>0?'':'disabled'} onclick="payRec('HANDIN',${d.id})">Record hand-in</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const sh=m.shops.map(x=>`<tr><td data-l="Restaurant"><b>${esc(x.name)}</b><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}<td data-l="Should get">${etb(x.owed)}<td data-l="Paid">${etb(x.paidOut)}<td data-l="Still owed"><b>${etb(x.stillOwed)}</b><td class="act"><button ${x.stillOwed>0?'':'disabled'} onclick="payRec('SHOP_PAYOUT',${x.id})">Record payment</button></tr>`).join('')||'<tr><td colspan="8">No deliveries yet.</td></tr>';
  const kinds={HANDIN:'Hand-in',SHOP_PAYOUT:'Paid restaurant'};
  const rc=m.recent.map(p=>`<tr><td data-l="When">${new Date(p.at).toLocaleString()}<td data-l="Type">${kinds[p.kind]||esc(p.kind)}<td data-l="Who">${esc(p.who)}<td data-l="Amount"><b>${etb(p.amount)}</b><td data-l="Note">${esc(p.note||'')}</tr>`).join('')||'<tr><td colspan="5">Nothing recorded yet.</td></tr>';
  const rngBar=typeof gdRangeBarHtml=='function'?gdRangeBarHtml('admMoney'):'';
- return `<h2 style="margin:6px 0 8px">Money</h2>${rngBar}<div class="adm-stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers))}${k('You still owe restaurants',etb(t.owedToShops))}</div>
+ return `<div class="adm-sec-hd"><h2 style="margin:0">Money &amp; Settlements</h2></div>${rngBar}<div class="adm-stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${k('You keep',etb(t.ownerKeeps),etb(t.commission)+' commission + '+etb(t.platformCut)+' from delivery fees','is-ok')}${k('Cash drivers still hold for you',etb(t.cashWithDrivers),'','is-ora')}${k('You still owe restaurants',etb(t.owedToShops),'','is-pri')}</div>
 <p class="mut" style="margin:0 0 10px">Only delivered orders count. Tips belong to the drivers and are never counted as yours.</p>
 <h3 style="margin:14px 0 8px">Drivers: cash to hand in</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Cash collected<th>Driver keeps<th>Must hand in<th>Handed in<th>Still to hand in<th></tr>${dr}</table></div>
 <h3 style="margin:14px 0 8px">Restaurants: money you owe</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission<th>Should get<th>Paid<th>Still owed<th></tr>${sh}</table></div>
@@ -50,11 +50,14 @@ async function payRec(kind,id){
 /* ---- add the Money tab ---- */
 const _adm2=admin;
 admin=function(){
- const h=_adm2(),i=h.indexOf('</div>');
+ const h=_adm2(),mark='</div><!--/atabs-->';
+ let i=h.indexOf(mark),cut=6;
+ if(i<0)i=h.indexOf('</div>');
  if(i<0)return h;
  const t=S.atab||'over';
- const btn=`<button class="${t=='money'?'':'alt'}" onclick="S.atab='money';S.msg='';draw();scrollTo(0,0)">Money</button>`;
- const bar=h.slice(0,i)+btn+'</div>',rest=h.slice(i+6);
+ const btn=`<button role="tab" aria-selected="${t=='money'}" class="${t=='money'?'':'alt'}" onclick="S.atab='money';S.msg='';draw();scrollTo(0,0)">Money</button>`;
+ const endTag=h.slice(i,i+mark.length)===mark?mark:'</div>';
+ const bar=h.slice(0,i)+btn+endTag,rest=h.slice(i+endTag.length);
  if(t!='money')return bar+rest;
  let k=rest.indexOf('<h2 id="adm-backup"');
  if(k<0)k=rest.indexOf('<h2 style="margin:18px 0 8px">Backup');

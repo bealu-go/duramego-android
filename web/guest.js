@@ -1,7 +1,7 @@
 /* guest.js v2.0 - first-open permission screen (notifications), quiet auto push subscribe after login,
    distinct standalone app welcome screen vs web, guest mode (shops only, no prices), city names, natural Amharic, offline banner. */
 const CITIES=[
- {k:'durame',name:'Durame',am:'ዱራሜ',brand:'DURAMEGO',live:1,lat:7.236,lon:37.902},
+ {k:'durame',name:'Durame',am:'ዱራሜ',brand:'GO DELIVERY',live:1,lat:7.236,lon:37.902},
  {k:'hawassa',name:'Hawassa',am:'ሀዋሳ',brand:'Hawassago'},
  {k:'sodo',name:'Wolaita Sodo',am:'ወላይታ ሶዶ',brand:'Sodogo'},
  {k:'hosaena',name:'Hosaena',am:'ሆሳዕና',brand:'Hosaenago'},

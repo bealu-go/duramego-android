@@ -113,6 +113,91 @@ html[data-theme="light"] .pill2:not(.on){
   font-variant-numeric:tabular-nums;
 }
 
+/* Admin Executive Operations Console Header & Section Headers */
+.adm-console-hd{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  padding:14px 16px;
+  margin-bottom:12px;
+  border-radius:20px;
+  background:linear-gradient(135deg, rgba(37,137,255,.15) 0%, var(--glass-bg) 52%, rgba(245,130,32,.11) 100%);
+  border:1px solid var(--glass-bdr);
+  box-shadow:var(--glass-sh);
+}
+html[data-theme="light"] .adm-console-hd{
+  background:linear-gradient(135deg, rgba(25,113,229,.09) 0%, #FFFFFF 55%, rgba(232,113,18,.08) 100%);
+  border-color:rgba(191,219,254,.92);
+}
+.adm-console-l{min-width:0;flex:1 1 220px}
+.adm-console-ey{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-family:var(--font-disp);
+  font-weight:800;
+  font-size:clamp(15px,3vw,18px);
+  color:var(--r);
+  letter-spacing:-.02em;
+}
+.adm-live-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:var(--ok);
+  box-shadow:0 0 0 4px rgba(34,197,94,.22);
+  flex:none;
+}
+.adm-console-sub{
+  font-size:12.5px;
+  color:var(--mut);
+  margin-top:2px;
+  font-variant-numeric:tabular-nums;
+}
+.adm-console-acts{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  align-items:center;
+}
+.adm-console-acts button{
+  min-height:36px;
+  padding:7px 13px;
+  font-size:12.5px;
+  border-radius:11px;
+}
+.adm-sec-hd{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:10px 0 12px;
+}
+.adm-sec-hd h2,.adm-sec-hd h3{
+  margin:0;
+}
+.adm-pills-bar{
+  flex-wrap:nowrap;
+  overflow-x:auto;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:2px;
+}
+.adm-pills-bar button{flex:0 0 auto;white-space:nowrap}
+.adm-split-2{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:12px;
+  margin-bottom:12px;
+}
+.adm-split-2>.card{margin-bottom:0;height:100%}
+@media(min-width:780px){
+  .adm-split-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 /* Admin segmented glass dock */
 .atabs{
   position:static;
@@ -122,12 +207,12 @@ html[data-theme="light"] .pill2:not(.on){
   border:1px solid var(--glass-bdr);
   border-radius:18px;
   padding:6px;
-  gap:4px;
+  gap:5px;
   box-shadow:var(--glass-sh);
   transform:translateZ(0);
 }
 .atabs button{
-  border-radius:99px;
+  border-radius:13px;
   padding:8px 15px;
   font-size:13px;
   white-space:nowrap;
@@ -171,15 +256,18 @@ html[data-theme="light"] .adm-glass-hero{
   background:var(--glass-seg);
   border:1px solid var(--glass-bdr);
   margin-bottom:14px;
+  overflow-x:auto;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
 }
 .adm-seg button{
-  flex:1;
+  flex:1 0 auto;
   background:transparent;
   color:var(--mut);
   border:0;
   border-radius:99px;
-  padding:8px 10px;
-  font-size:13px;
+  padding:8px 12px;
+  font-size:12.5px;
   font-weight:700;
   white-space:nowrap;
 }
@@ -234,9 +322,9 @@ html[data-theme="light"] .adm-seg button.on{
 }
 .adm-bars{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(44px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(40px,1fr));
   align-items:end;
-  gap:8px;
+  gap:6px;
   height:148px;
   padding-top:18px;
 }
@@ -250,9 +338,12 @@ html[data-theme="light"] .adm-seg button.on{
   min-width:0;
 }
 .adm-bar-val{
-  font-size:11px;
+  font-size:clamp(9.5px,2.2vw,11px);
   font-weight:700;
   color:var(--ink);
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
   white-space:nowrap;
 }
 .adm-bar-fill{
@@ -269,7 +360,7 @@ html[data-theme="light"] .adm-seg button.on{
   border-top-color:var(--ora,#F58220);
 }
 .adm-bar-lbl{
-  font-size:11px;
+  font-size:clamp(9.5px,2.2vw,11px);
   color:var(--mut);
   max-width:100%;
   overflow:hidden;
@@ -310,34 +401,42 @@ html[data-theme="light"] .adm-seg button.on{
 }
 .adm-stat-grid{
   display:grid;
-  grid-template-columns:repeat(2,1fr);
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:10px;
   margin-bottom:12px;
 }
 @media(min-width:720px){
-  .adm-stat-grid{grid-template-columns:repeat(4,1fr)}
+  .adm-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .adm-stat{
   background:var(--glass-bg);
   border:1px solid var(--glass-bdr);
+  border-top:2px solid var(--glass-bdr);
   border-radius:18px;
   padding:14px;
   box-shadow:var(--glass-sh);
+  min-width:0;
 }
+.adm-stat.is-pri{border-top-color:#2589FF}
+.adm-stat.is-ok{border-top-color:#22C55E}
+.adm-stat.is-ora{border-top-color:#F58220}
+.adm-stat.is-purp{border-top-color:#8B5CF6}
 .adm-stat-k{
   font-size:12px;
   color:var(--mut);
   font-weight:600;
 }
 .adm-stat-v{
-  font-size:21px;
+  font-size:clamp(18px,3.2vw,22px);
   font-weight:800;
   margin:4px 0 2px;
   color:var(--r);
+  line-height:1.15;
 }
 .adm-stat-s{
   font-size:12px;
   color:var(--mut);
+  line-height:1.35;
 }
 .adm-vis-log{
   margin-top:12px;
@@ -391,6 +490,14 @@ html[data-theme="light"] .adm-seg button.on{
     return days;
   }
 
+  function fmtCompact(v) {
+    const n = Math.round(Number(v) || 0);
+    if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 10000) return Math.round(n / 1000) + 'k';
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+    return String(n);
+  }
+
   function splineSvg(series) {
     const W = 520, H = 136, px = 14, py = 16;
     const vals = series.map((d) => d.sales);
@@ -407,9 +514,11 @@ html[data-theme="light"] .adm-seg button.on{
       line += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
     }
     const area = `${line} L ${pts[pts.length - 1].x} ${H - 6} L ${pts[0].x} ${H - 6} Z`;
-    const grid = [0.25, 0.55, 0.85].map((f) => {
+    const grid = [0.22, 0.54, 0.86].map((f, idx) => {
       const y = Math.round(py + f * (H - py * 2));
-      return `<line x1="${px}" y1="${y}" x2="${W - px}" y2="${y}" stroke="currentColor" stroke-opacity=".1" stroke-dasharray="3 5"/>`;
+      const tickV = Math.round(maxV * (1 - f));
+      const tickLbl = idx < 2 ? `<text x="${W - px}" y="${y - 4}" text-anchor="end" fill="currentColor" fill-opacity=".42" font-size="9.5" font-weight="600">${fmtCompact(tickV)} ETB</text>` : '';
+      return `<line x1="${px}" y1="${y}" x2="${W - px}" y2="${y}" stroke="currentColor" stroke-opacity=".11" stroke-dasharray="3 5"/>${tickLbl}`;
     }).join('');
     const dots = pts.map((p, idx) => {
       const last = idx === pts.length - 1;
@@ -444,7 +553,7 @@ html[data-theme="light"] .adm-seg button.on{
     return `<div class="adm-bars">${shops.map((x) => {
       const h = Math.max(12, Math.round((x.sales / maxS) * 96));
       const short = x.name.split(' ')[0];
-      return `<div class="adm-bar-col" title="${esc(x.name)}: ${etb(x.sales)}"><span class="adm-bar-val">${Math.round(x.sales)}</span><div class="adm-bar-fill${x.sales === maxS ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(short)}</span></div>`;
+      return `<div class="adm-bar-col" title="${esc(x.name)}: ${etb(x.sales)}"><span class="adm-bar-val">${fmtCompact(x.sales)}</span><div class="adm-bar-fill${x.sales === maxS ? ' peak' : ''}" style="height:${h}px"></div><span class="adm-bar-lbl">${esc(short)}</span></div>`;
     }).join('')}</div>`;
   }
 
@@ -570,9 +679,9 @@ html[data-theme="light"] .adm-seg button.on{
           <span class="adm-delta">${heroSub}</span>
         </div>
         ${mode === 'break' ? breakdownBars(s) : mode === 'ops' ? opsBreakdown(s) : mode === 'vis' ? visitorBars(v) : splineSvg(series)}
-      </div>`;
+      </div><!--/adm-hero-->`;
 
-      const visBanner = `<div class="card" style="margin-bottom:12px">
+      const visBanner = `<div class="card">
         <div class="row" style="margin-bottom:8px">
           <div>
             <b>Website &amp; App Visitors</b>
@@ -581,19 +690,19 @@ html[data-theme="light"] .adm-seg button.on{
           <button type="button" class="alt" style="min-height:30px;padding:3px 10px;font-size:12px" onclick="setAdmChart('vis')">View visitor chart</button>
         </div>
         <div class="adm-stat-grid" style="margin-bottom:0">
-          <div class="adm-stat"><div class="adm-stat-k">Visitors today</div><div class="adm-stat-v">${v.todayUnique}</div><div class="adm-stat-s">${v.todayVisits} visits today</div></div>
-          <div class="adm-stat"><div class="adm-stat-k">Total unique visitors</div><div class="adm-stat-v">${v.totalUnique}</div><div class="adm-stat-s">${v.totalVisits} all-time visits</div></div>
-          <div class="adm-stat"><div class="adm-stat-k">Website visits</div><div class="adm-stat-v">${v.webVisits || 0}</div><div class="adm-stat-s">Desktop &amp; mobile web</div></div>
-          <div class="adm-stat"><div class="adm-stat-k">Installed app visits</div><div class="adm-stat-v">${v.appVisits || 0}</div><div class="adm-stat-s">PWA &amp; Android</div></div>
+          <div class="adm-stat is-pri"><div class="adm-stat-k">Visitors today</div><div class="adm-stat-v">${v.todayUnique}</div><div class="adm-stat-s">${v.todayVisits} visits today</div></div>
+          <div class="adm-stat is-ok"><div class="adm-stat-k">Total unique</div><div class="adm-stat-v">${v.totalUnique}</div><div class="adm-stat-s">${v.totalVisits} all-time</div></div>
+          <div class="adm-stat is-ora"><div class="adm-stat-k">Website</div><div class="adm-stat-v">${v.webVisits || 0}</div><div class="adm-stat-s">Desktop &amp; mobile web</div></div>
+          <div class="adm-stat is-purp"><div class="adm-stat-k">Installed app</div><div class="adm-stat-v">${v.appVisits || 0}</div><div class="adm-stat-s">PWA &amp; Android</div></div>
         </div>
         ${recentVisitsHtml(v, 5)}
       </div>`;
 
       const grid = `<div class="adm-stat-grid">
-        <div class="adm-stat"><div class="adm-stat-k">Orders today</div><div class="adm-stat-v">${s.today.orders}</div><div class="adm-stat-s">${etb(s.today.sales)} sales</div></div>
-        <div class="adm-stat"><div class="adm-stat-k">Orders (selected range)</div><div class="adm-stat-v">${rngStats.orders}</div><div class="adm-stat-s">${rngStats.delivered} delivered · ${etb(rngStats.sales)}</div></div>
-        <div class="adm-stat"><div class="adm-stat-k">Commission</div><div class="adm-stat-v">${etb(rngStats.commission)}</div><div class="adm-stat-s">${etb(s.today.commission)} today</div></div>
-        <div class="adm-stat"><div class="adm-stat-k">Driver earnings</div><div class="adm-stat-v">${etb(rngStats.driverPay)}</div><div class="adm-stat-s">${liveShops}/${(S.mers || []).length} live · ${freeDrv} free riders</div></div>
+        <div class="adm-stat is-pri"><div class="adm-stat-k">Orders today</div><div class="adm-stat-v">${s.today.orders}</div><div class="adm-stat-s">${etb(s.today.sales)} sales</div></div>
+        <div class="adm-stat is-ok"><div class="adm-stat-k">Orders (selected range)</div><div class="adm-stat-v">${rngStats.orders}</div><div class="adm-stat-s">${rngStats.delivered} delivered · ${etb(rngStats.sales)}</div></div>
+        <div class="adm-stat is-ora"><div class="adm-stat-k">Commission</div><div class="adm-stat-v">${etb(rngStats.commission)}</div><div class="adm-stat-s">${etb(s.today.commission)} today</div></div>
+        <div class="adm-stat is-purp"><div class="adm-stat-k">Driver earnings</div><div class="adm-stat-v">${etb(rngStats.driverPay)}</div><div class="adm-stat-s">${liveShops}/${(S.mers || []).length} live · ${freeDrv} free riders</div></div>
       </div>`;
 
       const allOrd = S.adm || [];
@@ -625,7 +734,7 @@ html[data-theme="light"] .adm-seg button.on{
       const orig = _origStats();
       const drvIdx = orig.indexOf('<h3');
       const rest = drvIdx >= 0 ? orig.slice(drvIdx) : orig;
-      return `<h2 style="margin:6px 0 8px">Analytics</h2>` + rngBar + hero + visBanner + grid + channels + rest;
+      return `<div class="adm-sec-hd"><div><h2 style="margin:0">Executive Analytics</h2><div class="mut">Revenue velocity, live fleet health &amp; visitor insights</div></div></div>` + rngBar + hero + grid + `<div class="adm-split-2">` + visBanner + channels + `</div>` + rest;
     };
   }
   draw();

@@ -1120,7 +1120,7 @@ app.get('/auth/session', wrap(async (req, res) => {
   }
   const refCode = u.referralCode || await ensureUserReferralCode(u.id, u.name)
   const city = await db.city.findFirst({ where: { name: 'Durame' }, select: { id: true, name: true, brand: true } })
-  res.json({ authenticated: true, user: { id: u.id, name: u.name, role: u.role, points: u.points ?? 0, referralCode: refCode }, city: city || { id: 1, name: 'Durame', brand: 'DURAMEGO' } })
+  res.json({ authenticated: true, user: { id: u.id, name: u.name, role: u.role, points: u.points ?? 0, referralCode: refCode }, city: city || { id: 1, name: 'Durame', brand: 'GO DELIVERY' } })
 }))
 app.post('/auth/logout', wrap(async (req, res) => {
   const all = req.body && (req.body as any).all === true
@@ -5009,8 +5009,8 @@ async function ensureDurameDatabase() {
 
     const city = await db.city.upsert({
       where: { name: 'Durame' },
-      update: { brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
-      create: { name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
+      update: { brand: 'GO DELIVERY', live: true, lat: 7.236, lon: 37.902 },
+      create: { name: 'Durame', brand: 'GO DELIVERY', live: true, lat: 7.236, lon: 37.902 },
     })
 
     const ensureZone = async (name: string, minFee: number) => {

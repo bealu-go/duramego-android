@@ -160,15 +160,15 @@ if(!document.getElementById('dm-phase4-css')){
 .reord-card{min-width:210px;max-width:240px;flex:0 0 auto;background:var(--glass-bg,var(--card));border:1px solid var(--glass-bdr,var(--line));border-radius:16px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow-wrap:break-word}
 @media(max-width:520px){.er-recv-row{flex-direction:column;align-items:stretch}.er-recv-row input{width:100%}}
 .pay-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap}
-.pay-paid{background:rgba(34,197,94,.16);color:#22C55E}
-.pay-pend{background:rgba(245,158,11,.18);color:#F59E0B}
-.pay-rej{background:rgba(239,68,68,.18);color:#EF4444}
+.pay-paid{background:rgba(34,197,94,.16);color:#16A34A}
+.pay-pend{background:rgba(245,158,11,.18);color:#D97706}
+.pay-rej{background:rgba(239,68,68,.18);color:#DC2626}
 .pause-ban{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.42);color:var(--ink)}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
 .switch-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--g)}
-.hr-bars{display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:4px;height:110px;padding-top:12px}
-.hr-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
-.hr-fill{width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(140,200,255,.7),rgba(37,137,255,.2));min-height:4px}
+.hr-bars{display:grid;grid-template-columns:repeat(8,minmax(26px,1fr));align-items:end;gap:5px;height:112px;padding-top:12px;overflow-x:auto;scrollbar-width:none}
+.hr-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;min-width:0}
+.hr-fill{width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(140,200,255,.7),rgba(37,137,255,.2));min-height:4px}
 .hr-fill.peak{background:linear-gradient(180deg,#FB923C,rgba(245,130,32,.25))}
 @media(max-width:380px){.dstep{grid-template-columns:1fr}}
  `;
@@ -591,7 +591,6 @@ itemRow=function(m,i,cart,obs){
  const paused=!!m.isPaused;
  if(!opts.length&&!paused)return _p4ItemRow(m,i,cart,obs);
  const qtySum=cart.filter(x=>x.id==i.id).reduce((s,x)=>s+x.n,0);
- const optHint=opts.length?`<div class="mut" style="font-size:11.5px">+ ${opts.slice(0,3).map(o=>esc(o.name)).join(', ')}${opts.length>3?'…':''}</div>`:'';
  let ctrl='';
  if(paused)ctrl=`<span class="pill w" style="font-size:11px">${L('Kitchen Paused')}</span>`;
  else if(obs)ctrl=`<button type="button" class="alt" style="padding:5px 10px;min-height:32px;font-size:12px" onclick="promptOrderAuth()">${L(!authed?'Log in':'View only')}</button>`;
@@ -600,7 +599,8 @@ itemRow=function(m,i,cart,obs){
   const c=cart.find(x=>x.id==i.id);
   ctrl=c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" onclick="addI(${m.id},${i.id},1)">+</button>`;
  }
- return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}${optHint}</div>${ctrl}</div>`;
+ const pickAttr=(!obs&&!paused&&opts.length)?` style="cursor:pointer" onclick="openAddOnsDlg(${m.id},${i.id})"`:'';
+ return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"${pickAttr}><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}</div>${ctrl}</div>`;
 };
 
 const _p4ShopPage=shopPage;
@@ -997,12 +997,15 @@ function paymentsAdminPanel(){
 /* Hook Admin tab bar to include Payments tab + keep backup */
 const _p4Admin=admin;
 admin=function(){
- const h=_p4Admin();
- const i=h.indexOf('</div>');if(i<0)return h;
+ const h=_p4Admin(),mark='</div><!--/atabs-->';
+ let i=h.indexOf(mark);
+ if(i<0)i=h.indexOf('</div>');
+ if(i<0)return h;
  const t=S.atab||'over';
  const pendPay=(S.adm||[]).filter(o=>o.paymentMethod&&o.paymentMethod!=='CASH'&&o.paymentStatus==='PENDING_VERIFY'&&o.status!=='CANCELLED'&&!o.refunded).length;
- const btn=`<button class="${t==='payments'?'':'alt'}" onclick="S.atab='payments';S.msg='';draw();scrollTo(0,0)">Payments${pendPay?`<span class="bd">${pendPay}</span>`:''}</button>`;
- const bar=h.slice(0,i)+btn+'</div>',rest=h.slice(i+6);
+ const btn=`<button role="tab" aria-selected="${t==='payments'}" class="${t==='payments'?'':'alt'}" onclick="S.atab='payments';S.msg='';draw();scrollTo(0,0)">Payments${pendPay?`<span class="bd">${pendPay}</span>`:''}</button>`;
+ const endTag=h.slice(i,i+mark.length)===mark?mark:'</div>';
+ const bar=h.slice(0,i)+btn+endTag,rest=h.slice(i+endTag.length);
  if(t!=='payments')return bar+rest;
  const k=rest.indexOf('<h2 id="adm-backup"');
  return bar+paymentsAdminPanel()+(k>=0?rest.slice(k):'');
@@ -1032,8 +1035,8 @@ admOrdersRows=function(list){
  const rows=admFilterOrders(list);
  rows.forEach(o=>{
   const extras=[];
-  if(o.orderType==='ERRAND')extras.push(`<span class="pill" style="background:rgba(245,130,32,.18);color:#F58220;font-size:11px">${ico('briefcase',11,'si m0')} Errand</span>`);
-  if(o.scheduledFor)extras.push(`<span class="pill" style="background:rgba(124,58,237,.18);color:#A78BFA;font-size:11px">${ico('clock',11,'si m0')} ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
+  if(o.orderType==='ERRAND')extras.push(`<span class="pill pill-ora" style="font-size:11px">${ico('briefcase',11,'si m0')} Errand</span>`);
+  if(o.scheduledFor)extras.push(`<span class="pill pill-purp" style="font-size:11px">${ico('clock',11,'si m0')} ${esc(fmtSchedDisp(o.scheduledFor))}</span>`);
   if(o.paymentMethod&&o.paymentMethod!=='CASH')extras.push(payStatusPill(o));
   if(extras.length){
    const rx=new RegExp(`(onclick="viewOrderDlg\\(${o.id}\\)"[\\s\\S]*?)(<td data-l="Customer">)`);
@@ -1142,22 +1145,23 @@ statsPanel=function(){
  h=h.replace('<button type="button" class="'+(mode==='vis'?'on':'')+`" onclick="setAdmChart('vis')">Visitors</button>`,`<button type="button" class="${mode==='vis'?'on':''}" onclick="setAdmChart('vis')">Visitors</button><button type="button" class="${mode==='profit'?'on':''}" onclick="setAdmChart('profit')">Profit &amp; Peaks</button>`);
  if(mode==='profit'){
   const heroStart=h.indexOf('<div class="adm-hero-top">');
-  const heroEnd=h.indexOf('<div class="card" style="margin-bottom:12px">');
-  const customHero=`<div class="adm-hero-top"><div><div class="mut">Net Platform Profit (selected range)</div><div class="adm-hero-val">${etb(pf.netProfit||0)}</div></div><span class="adm-delta">${etb(pf.commission||0)} comm + ${etb(pf.platformCut||0)} cut − ${etb(pf.pointsSubsidy||0)} pts</span></div>${renderHourlyBars(an.hourly)}</div>`;
+  let heroEnd=h.indexOf('</div><!--/adm-hero-->');
+  if(heroEnd<0)heroEnd=h.indexOf('<div class="card" style="margin-bottom:12px">');
+  const customHero=`<div class="adm-hero-top"><div><div class="mut">Net Platform Profit (selected range)</div><div class="adm-hero-val">${etb(pf.netProfit||0)}</div></div><span class="adm-delta">${etb(pf.commission||0)} comm + ${etb(pf.platformCut||0)} cut − ${etb(pf.pointsSubsidy||0)} pts</span></div>${renderHourlyBars(an.hourly)}`;
   if(heroStart>=0&&heroEnd>heroStart)h=h.slice(0,heroStart)+customHero+h.slice(heroEnd);
  }
- const topItemsCard=(an.topItems&&an.topItems.length)?`<div class="card" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><b>Top Selling Items</b><span class="mut">${an.topItems.length}</span></div><div class="adm-ops-list">${an.topItems.map(it=>`<div class="adm-ops-head"><span><b>${esc(it.name)}</b> <span class="mut">(${it.qty} sold)</span></span><b class="mono">${etb(it.revenue)}</b></div>`).join('')}</div></div>`:'';
- const profitCard=`<div class="card" style="margin-bottom:12px">
+ const topItemsCard=(an.topItems&&an.topItems.length)?`<div class="card"><div class="row" style="margin-bottom:8px"><b>Top Selling Items</b><span class="pill">${an.topItems.length}</span></div><div class="adm-ops-list">${an.topItems.map(it=>`<div class="adm-ops-head"><span><b>${esc(it.name)}</b> <span class="mut">(${it.qty} sold)</span></span><b class="mono">${etb(it.revenue)}</b></div>`).join('')}</div></div>`:'';
+ const profitCard=`<div class="card">
   <div class="row" style="margin-bottom:8px"><b>Smart Profit &amp; Daily Telegram Report</b><button type="button" onclick="sendDailyTgReport()">${ico('send',14,'si')} Send Daily Report</button></div>
   <div class="adm-stat-grid" style="margin-bottom:0">
-   <div class="adm-stat"><div class="adm-stat-k">Net profit</div><div class="adm-stat-v">${etb(pf.netProfit||0)}</div><div class="adm-stat-s">After ${etb(pf.pointsSubsidy||0)} GO Points</div></div>
-   <div class="adm-stat"><div class="adm-stat-k">Prepaid volume</div><div class="adm-stat-v">${etb(pf.prepaidTotal||0)}</div><div class="adm-stat-s">${pf.prepaidCount||0} verified orders</div></div>
+   <div class="adm-stat is-ok"><div class="adm-stat-k">Net profit</div><div class="adm-stat-v">${etb(pf.netProfit||0)}</div><div class="adm-stat-s">After ${etb(pf.pointsSubsidy||0)} GO Points</div></div>
+   <div class="adm-stat is-pri"><div class="adm-stat-k">Prepaid volume</div><div class="adm-stat-v">${etb(pf.prepaidTotal||0)}</div><div class="adm-stat-s">${pf.prepaidCount||0} verified orders</div></div>
   </div>
-  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:#F59E0B">${ico('clock',13,'si')}<b>${pf.unverifiedPrepaidCount}</b> prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments</a></div>`:''}
+  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:var(--warn);font-weight:700">${ico('clock',13,'si')}${pf.unverifiedPrepaidCount} prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments</a></div>`:''}
   <div class="mut" style="margin-top:6px;font-size:12px">Automatic daily closing summary sends to Admin Telegram every evening at 9:00 PM EAT (or via <code>/report</code>).</div>
  </div>`;
  const drvIdx=h.indexOf('<h3 style="margin:14px 0 8px">Drivers</h3>');
- const ins=profitCard+topItemsCard+adminLeaderboardCard();
+ const ins=`<div class="adm-split-2">`+profitCard+(topItemsCard||`<div class="card"><div class="row" style="margin-bottom:8px"><b>Top Selling Items</b></div><div class="mut">No delivered item sales in this range yet.</div></div>`)+`</div>`+adminLeaderboardCard();
  return drvIdx>=0?(h.slice(0,drvIdx)+ins+h.slice(drvIdx)):(h+ins);
 };
 

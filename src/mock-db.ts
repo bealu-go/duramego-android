@@ -117,7 +117,7 @@ export function createMockPrisma() {
 
   const store = {
     city: [
-      { id: 1, name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
+      { id: 1, name: 'Durame', brand: 'GO DELIVERY', live: true, lat: 7.236, lon: 37.902 },
     ] as Row[],
     zone: [
       { id: 1, cityId: 1, name: 'Durame Central', maxRadiusKm: 10, baseFee: 30 },
