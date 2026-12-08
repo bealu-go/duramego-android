@@ -299,6 +299,106 @@ test('Phase 4 features end-to-end: Prepaid accounts & verify/reject, Surge, Send
     const rep = await buildDailyClosingReport()
     assert.ok(rep.delivered >= 6)
     assert.ok(rep.text.includes('Daily Closing Report'))
+
+    // 6. Durame Catalog: Exact 8 Food spots, empty non-Food categories, ETB 30 pricing & Best Juice flavor choices
+    const allDurame = (await reqJson(baseUrl, 'GET', '/merchants?cityId=1', refTok)).json
+    const foodNames = allDurame.map((m: any) => m.name)
+    assert.deepEqual(foodNames, [
+      'Success Restaurant',
+      'Success Pastry and Bakery',
+      'Wow Restaurant',
+      'Fison',
+      'Best Juice',
+      'Road House',
+      'Alem Restaurant',
+      'Fresh Juice and Food',
+    ])
+    for (const emptyCat of ['Grocery', 'Local Retail', 'Construction Material']) {
+      const catRes = await reqJson(baseUrl, 'GET', `/merchants?cityId=1&vertical=${encodeURIComponent(emptyCat)}`, refTok)
+      assert.equal(catRes.status, 200)
+      assert.equal(catRes.json.length, 0)
+    }
+
+    // Best Juice Normal Juice has Flavor choice (Mango/Papaya/Avocado) + Bread (+20) + Extra Vimto (+20)
+    const bestJuice = allDurame.find((m: any) => m.name === 'Best Juice')
+    const normalJuice = bestJuice.items.find((it: any) => it.name === 'Normal Juice')
+    assert.equal(normalJuice.priceEtb, 120)
+    assert.ok(normalJuice.options.some((o: any) => o.name === 'Papaya' && o.kind === 'choice' && o.group === 'Flavor'))
+    // Order with customer token (create fresh customer with no open orders)
+    const bjCust = await reqJson(baseUrl, 'POST', '/auth/signup', undefined, {
+      name: 'Juice Lover',
+      phone: '0955000099',
+      password: 'custpass123',
+    })
+    assert.equal(bjCust.status, 201)
+    const bjOrd = await reqJson(baseUrl, 'POST', '/orders', bjCust.json.token, {
+      merchantId: bestJuice.id,
+      items: [{ menuItemId: normalJuice.id, qty: 1, options: ['Papaya', 'Extra Vimto'] }],
+      lat: bestJuice.lat + 0.001,
+      lon: bestJuice.lon,
+    })
+    assert.equal(bjOrd.status, 201)
+    assert.equal(bjOrd.json.subtotal, 140)
+    const bjMine = (await reqJson(baseUrl, 'GET', '/orders/mine', bjCust.json.token)).json
+    const bjRow = bjMine.find((o: any) => o.id === bjOrd.json.id)
+    assert.match(bjRow.items[0].name, /Papaya/)
+    assert.match(bjRow.items[0].name, /Extra Vimto/)
+
+    // Quote min fee check (>= 30 ETB before surge)
+    await reqJson(baseUrl, 'PATCH', '/admin/settings', adminTok, { surgeActive: 0 })
+    const baseQuote = await reqJson(baseUrl, 'GET', `/quote?merchantId=${bestJuice.id}&lat=${bestJuice.lat}&lon=${bestJuice.lon}`, refTok)
+    assert.equal(baseQuote.status, 200)
+    assert.ok(baseQuote.json.fee >= 30)
+
+    // 7. Admin-Only Real Photo Management (RBAC + MIME validation)
+    const custImgTry = await reqJson(baseUrl, 'PATCH', `/admin/merchants/${bestJuice.id}/image`, refTok, { imageUrl: PNG_PROOF })
+    assert.equal(custImgTry.status, 403)
+    const shopImgTry = await reqJson(baseUrl, 'PATCH', `/admin/merchants/${bestJuice.id}/image`, shopTok, { imageUrl: PNG_PROOF })
+    assert.equal(shopImgTry.status, 403)
+
+    const badSvgTry = await reqJson(baseUrl, 'PATCH', `/admin/merchants/${bestJuice.id}/image`, adminTok, {
+      imageUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    })
+    assert.equal(badSvgTry.status, 400)
+    assert.equal(badSvgTry.json.error, 'INVALID_IMAGE')
+
+    const okMerImg = await reqJson(baseUrl, 'PATCH', `/admin/merchants/${bestJuice.id}/image`, adminTok, { imageUrl: PNG_PROOF })
+    assert.equal(okMerImg.status, 200)
+    assert.equal(okMerImg.json.imageUrl, PNG_PROOF)
+
+    const okItemImg = await reqJson(baseUrl, 'PATCH', `/admin/items/${normalJuice.id}/image`, adminTok, { imageUrl: PNG_PROOF })
+    assert.equal(okItemImg.status, 200)
+    assert.equal(okItemImg.json.imageUrl, PNG_PROOF)
+
+    const refreshed = (await reqJson(baseUrl, 'GET', '/merchants?cityId=1', refTok)).json
+    const refreshedBJ = refreshed.find((m: any) => m.id === bestJuice.id)
+    assert.equal(refreshedBJ.imageUrl, PNG_PROOF)
+    assert.equal(refreshedBJ.items.find((it: any) => it.id === normalJuice.id).imageUrl, PNG_PROOF)
+
+    // Remove photo cleanly
+    const clrMerImg = await reqJson(baseUrl, 'PATCH', `/admin/merchants/${bestJuice.id}/image`, adminTok, { imageUrl: null })
+    assert.equal(clrMerImg.status, 200)
+    assert.equal(clrMerImg.json.imageUrl, null)
+
+    // 8. Driver offer receiverPhone redaction check
+    const errandForOffer = await reqJson(baseUrl, 'POST', '/errands', refTok, {
+      errandTitle: 'Parcel Envelope',
+      pickupAddress: 'Circle',
+      pickupLat: shop.lat,
+      pickupLon: shop.lon,
+      dropLat: shop.lat + 0.002,
+      dropLon: shop.lon,
+      receiverName: 'Secret Recipient',
+      receiverPhone: '0977998811',
+    })
+    assert.equal(errandForOffer.status, 201)
+    const offersRes = await reqJson(baseUrl, 'GET', '/driver/offers', drvTok)
+    assert.equal(offersRes.status, 200)
+    const offerHit = offersRes.json.find((o: any) => o.orderId === errandForOffer.json.id)
+    if (offerHit) {
+      assert.equal(offerHit.order.receiverName, 'Secret Recipient')
+      assert.equal(offerHit.order.receiverPhone, undefined)
+    }
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }

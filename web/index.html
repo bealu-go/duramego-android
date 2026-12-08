@@ -263,7 +263,7 @@ html[data-theme="light"] .conn-bar.bad{background:#FEE2E2;border-color:#EF4444;c
 .drawer-wrap{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .22s var(--ease)}
 .drawer-wrap.open{pointer-events:auto;opacity:1}
 .drawer-bg{position:absolute;inset:0;background:var(--dlg-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.drawer{position:relative;width:min(320px,86vw);height:100%;background:var(--card);border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.35);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;transform:translate3d(-100%,0,0);transition:transform .24s var(--ease)}
+.drawer{position:relative;width:min(320px,86vw);height:100%;background:var(--card);border-right:1px solid var(--line);box-shadow:12px 0 40px rgba(0,0,0,.35);display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translate3d(-100%,0,0);transition:transform .24s var(--ease)}
 .drawer-wrap.open .drawer{transform:translate3d(0,0,0)}
 .dr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .dr-user{display:flex;align-items:center;gap:10px;min-width:0}
@@ -668,14 +668,43 @@ function draw(){
  if(S.menuOpen)renderDrawer();
  if(S.msg){const m=S.msg;S.msg='';setTimeout(()=>pop(m),0)}
 }
+let _bgScrollY=0,_bgLocked=false;
+function _lockBgScroll(on){
+ if(on){
+  if(_bgLocked)return;
+  _bgScrollY=window.scrollY||document.documentElement.scrollTop||0;
+  _bgLocked=true;
+  document.documentElement.style.overflow='hidden';
+  document.body.style.position='fixed';
+  document.body.style.top=-_bgScrollY+'px';
+  document.body.style.left='0';
+  document.body.style.right='0';
+  document.body.style.width='100%';
+  document.body.style.overflow='hidden';
+ }else{
+  if(!_bgLocked)return;
+  const y=_bgScrollY;
+  _bgLocked=false;
+  document.documentElement.style.overflow='';
+  document.body.style.position='';
+  document.body.style.top='';
+  document.body.style.left='';
+  document.body.style.right='';
+  document.body.style.width='';
+  document.body.style.overflow='';
+  window.scrollTo(0,y);
+ }
+}
+window._lockBgScroll=_lockBgScroll;
 function toggleMenu(force){
  S.menuOpen=typeof force=='boolean'?force:!S.menuOpen;
  const btn=document.getElementById('menubtn');if(btn)btn.setAttribute('aria-expanded',String(!!S.menuOpen));
- if(S.menuOpen)renderDrawer(true);
+ if(S.menuOpen){_lockBgScroll(true);renderDrawer(true)}
  else closeDrawerAnim();
 }
 function closeDrawerAnim(){
  S.menuOpen=false;
+ _lockBgScroll(false);
  const btn=document.getElementById('menubtn');if(btn)btn.setAttribute('aria-expanded','false');
  const w=document.getElementById('drawerWrap');
  if(w){w.classList.remove('open');setTimeout(()=>{if(!S.menuOpen&&w.parentNode)w.remove()},230)}
@@ -773,7 +802,7 @@ function gate(){
  if(g=='reset'){const bReq=S.busy&&S.busyKind==='resetReq';return w(`<h3 style="margin-top:0">${L('Forgot password?')}</h3><input id="rp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${esc(gdVal('rp',S.prefill||''))}" oninput="saveGateInput('rp',this.value)"><button ${bReq?'disabled':''} onclick="resetReq()">${bReq?L('Sending code…'):L('Continue')}</button>${bk("S.gate='auth';S.auth='login';draw()")}`)}
  if(g=='admsetup'){const sh=`<label class="mut"><input type="checkbox" onchange="var a=$('#adm_pw1'),b=$('#adm_pw2'),t=this.checked?'text':'password';if(a)a.type=t;if(b)b.type=t"> ${L('Show password')}</label>`,bAdm=S.busy&&S.busyKind==='admsetup';
   return w(`<h3 style="margin-top:0">${L('Set Admin Password')}</h3><p class="mut">${L('First-time setup for admin login')} <b class="mono">${esc((S.adminStatus&&S.adminStatus.phone)||'0974550540')}</b></p><input id="adm_pw1" type="password" autocomplete="new-password" aria-label="${L('New password (6+ characters)')}" placeholder="${L('New password (6+ characters)')}"><input id="adm_pw2" type="password" autocomplete="new-password" aria-label="${L('Confirm password')}" placeholder="${L('Confirm password')}">${sh}<button onclick="adminSetupGo()" ${S.busy?'disabled':''}>${bAdm?L('Saving…'):L('Save password & log in')}</button>${bk("S.gate='auth';S.auth='login';S.msg='';draw()")}${themeToggleRow()}`)}
- if(g=='mreg'){const mv=gdVal('mv','Food'),bReg=S.busy&&S.busyKind==='mreg';return w(`<h3>${L('Register your restaurant')}</h3><p class="mut">${L('We check every new restaurant before it goes live.')}</p><input id="mo" type="text" aria-label="${L('Your name')}" placeholder="${L('Your name')}" value="${esc(gdVal('mo'))}" oninput="saveGateInput('mo',this.value)"><input id="mp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Your phone (this is your login)')}" value="${esc(gdVal('mp'))}" oninput="saveGateInput('mp',this.value)"><input id="mw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}"><input id="ms" type="text" aria-label="${L('Shop name')}" placeholder="${L('Restaurant or shop name')}" value="${esc(gdVal('ms'))}" oninput="saveGateInput('ms',this.value)"><select id="mv" aria-label="${L('Type')}" style="width:100%;margin:4px 0" onchange="saveGateInput('mv',this.value)"><option value="Food"${mv==='Food'?' selected':''}>${L('Food')}</option><option value="Grocery"${mv==='Grocery'?' selected':''}>${L('Grocery')}</option><option value="Local Retail"${mv==='Local Retail'?' selected':''}>${L('Local Retail')}</option><option value="Construction Material"${mv==='Construction Material'?' selected':''}>${L('Construction Material')}</option></select><input id="ma" type="text" aria-label="${L('Address')}" placeholder="${L('Address or landmark')}" value="${esc(gdVal('ma'))}" oninput="saveGateInput('ma',this.value)"><button class="alt" type="button" onclick="getLoc()">${L('Use my current location (stand at the shop)')}</button><input id="ml" type="text" aria-label="${L('Latitude')}" placeholder="${L('Latitude')}" value="${esc(gdVal('ml'))}" oninput="saveGateInput('ml',this.value)"><input id="mn" type="text" aria-label="${L('Longitude')}" placeholder="${L('Longitude')}" value="${esc(gdVal('mn'))}" oninput="saveGateInput('mn',this.value)"><button ${bReg?'disabled':''} onclick="regShop()">${bReg?L('Registering…'):L('Register')}</button>${bk("S.gate='auth';draw()")}`)}
+ if(g=='mreg'){const mv=gdVal('mv','Food'),bReg=S.busy&&S.busyKind==='mreg',spots=DURAME_LANDMARKS.filter(x=>x.web),sh=`<label class="mut" style="display:flex;align-items:center;gap:6px;margin:4px 0 8px"><input type="checkbox" style="width:auto;min-height:auto;margin:0" onchange="var el=$('#mw');if(el)el.type=this.checked?'text':'password'"> ${L('Show password')}</label>`;return w(`<h3 style="margin-top:0">${L('Register your restaurant')}</h3><p class="mut">${L('We check every new restaurant before it goes live.')}</p><input id="mo" type="text" aria-label="${L('Your name')}" placeholder="${L('Your name')}" value="${esc(gdVal('mo'))}" oninput="saveGateInput('mo',this.value)"><input id="mp" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Your phone (this is your login)')}" value="${esc(gdVal('mp'))}" oninput="saveGateInput('mp',this.value)"><input id="mw" type="password" aria-label="${L('Password')}" placeholder="${L('Password (6+ characters)')}">${sh}<input id="ms" type="text" aria-label="${L('Shop name')}" placeholder="${L('Restaurant or shop name')}" value="${esc(gdVal('ms'))}" oninput="saveGateInput('ms',this.value)"><select id="mv" aria-label="${L('Type')}" style="width:100%;margin:4px 0" onchange="saveGateInput('mv',this.value)"><option value="Food"${mv==='Food'?' selected':''}>${L('Food')}</option><option value="Grocery"${mv==='Grocery'?' selected':''}>${L('Grocery')}</option><option value="Local Retail"${mv==='Local Retail'?' selected':''}>${L('Local Retail')}</option><option value="Construction Material"${mv==='Construction Material'?' selected':''}>${L('Construction Material')}</option></select><input id="ma" type="text" aria-label="${L('Address')}" placeholder="${L('Address or landmark')}" value="${esc(gdVal('ma'))}" oninput="saveGateInput('ma',this.value)"><div class="pills" style="margin:6px 0">${spots.map(lm=>`<button type="button" class="pill2" style="width:auto;margin:0;min-height:34px;padding:4px 10px;font-size:12px" onclick="pickMregSpot('${lm.id}')">${esc(landmarkName(lm))}</button>`).join('')}</div><button class="alt" type="button" onclick="getLoc()">${L('Use my current location (stand at the shop)')}</button><input id="ml" type="text" aria-label="${L('Latitude')}" placeholder="${L('Latitude')}" value="${esc(gdVal('ml'))}" oninput="saveGateInput('ml',this.value)"><input id="mn" type="text" aria-label="${L('Longitude')}" placeholder="${L('Longitude')}" value="${esc(gdVal('mn'))}" oninput="saveGateInput('mn',this.value)"><button ${bReg?'disabled':''} onclick="regShop()">${bReg?L('Registering…'):L('Register')}</button>${bk("S.gate='auth';draw()")}${themeToggleRow()}`)}
  if(g=='auth'){const lg=S.auth!='signup',pf=esc(gdVal('ap',S.prefill||'')),brnd=esc(brandNow()),admNeed=!!(S.adminStatus&&S.adminStatus.needsSetup),admPh=esc((S.adminStatus&&S.adminStatus.phone)||'0974550540'),sh=`<label class="mut"><input type="checkbox" onchange="$('#aw').type=this.checked?'text':'password'"> ${L('Show password')}</label>`,bLg=S.busy&&S.busyKind==='login',bSu=S.busy&&(S.busyKind==='signup'||S.busyKind==='otp');
   return w(`<h3 style="margin-top:0">${lg?L('Welcome back'):L('Join')+' '+brnd}</h3><div class="seg"><button type="button" class="${lg?'on':''}" onclick="setAuth('login')">${L('Log in')}</button><button type="button" class="${lg?'':'on'}" onclick="setAuth('signup')">${L('Sign up')}</button></div>`
   +(lg?`<input id="ap" type="tel" aria-label="${L('Phone number')}" placeholder="${L('Phone number')}" autocomplete="tel" value="${pf}" oninput="saveGateInput('ap',this.value)"><input id="aw" type="password" aria-label="${L('Password')}" placeholder="${L('Password')}">${sh}<button ${bLg?'disabled':''} onclick="auth('login')">${bLg?L('Logging in…'):L('Log in')}</button><button type="button" class="alt" onclick="startReset()">${L('Forgot password?')}</button>${admNeed?`<button type="button" class="alt" onclick="S.gate='admsetup';S.msg='';draw()">${L('Admin')} (${admPh}) · ${L('Set admin password')}</button>`:''}`
@@ -916,7 +945,7 @@ async function gdReloadSection(k){
 function gdRangeBarHtml(k){
  const r=gdGetRange(k),isCustom=!!(r.from||r.to),d=isCustom?0:(r.days||180);
  const presets=[[7,'7d'],[30,'30d'],[180,'6m']];
- return `<div class="gd-rng" role="group" aria-label="${esc(L('Date range'))}"><div class="gd-rng-pills">${presets.map(([n,lbl])=>`<button type="button" class="pill2 ${d===n?'on':''}" onclick="gdSetRange('${k}',${n},'','')">${esc(L(lbl))}</button>`).join('')}</div><div class="gd-rng-dates"><input id="gdrf_${k}" type="date" aria-label="${esc(L('From date'))}" value="${esc(r.from||'')}" onchange="gdApplyCustomRange('${k}')"><span class="mut">→</span><input id="gdrt_${k}" type="date" aria-label="${esc(L('To date'))}" value="${esc(r.to||'')}" onchange="gdApplyCustomRange('${k}')"></div></div>`;
+ return `<div class="gd-rng" role="group" aria-label="${esc(L('Date range'))}"><div class="gd-rng-pills">${presets.map(([n,lbl])=>`<button type="button" class="pill2 ${d===n?'on':''}" onclick="gdSetRange('${k}',${n},'','')">${esc(L(lbl))}</button>`).join('')}</div><div class="gd-rng-dates"><input id="gdrf_${k}" type="date" aria-label="${esc(L('From date'))}" value="${esc(r.from||'')}" onchange="gdApplyCustomRange('${k}')"><span class="mut">–</span><input id="gdrt_${k}" type="date" aria-label="${esc(L('To date'))}" value="${esc(r.to||'')}" onchange="gdApplyCustomRange('${k}')"></div></div>`;
 }
 async function load(){if(S.user&&S.user.role=='DRIVER')return loadDriver();if(S.user&&S.user.role=='MERCHANT')return loadMerchant();S.loading=true;try{S.merchants=await api('/merchants?cityId='+S.city.id);S.orders=await api('/orders/mine'+gdRangeQs('custOrd'));S.sum=await api('/orders/summary');S.tgBot=await api('/telegram/bot').catch(()=>null);S.tgMe=await api('/telegram/me').catch(()=>null);await loadAddrs();await loadQuotes();
  if(S.user.role=='ADMIN'){const sq=gdRangeQs('admOver');S.adm=await api('/admin/orders'+gdRangeQs('admOrd'));S.drv=await api('/admin/drivers');S.mers=await api('/admin/merchants');S.zones=await api('/admin/zones');S.stats=await api('/admin/stats'+(sq?sq+'&vdays='+(S.admVisDays||14):'?vdays='+(S.admVisDays||14)));S.appr=await api('/admin/menu-approvals');S.set=await api('/admin/settings');S.tgAdm=await api('/admin/telegram').catch(()=>null);S.inq=await api('/admin/inquiries').catch(()=>null);S.apkInfo=await api('/app/download-info').catch(()=>null)}S.loading=false;if(!editing())deferDraw()}catch(e){S.loading=false;fail(e)}}
@@ -972,19 +1001,19 @@ function poRecalc(){
  const items=(m.items||[]).filter(i=>i.available&&i.approved);
  let sub=0;for(const it of items)sub+=(PO.qty[it.id]||0)*it.priceEtb;
  const lat=parseFloat(document.getElementById('polat').value),lon=parseFloat(document.getElementById('polon').value),tip=+document.getElementById('potip').value||0;
- const z=(S.zones||[]).find(x=>x.id==m.zoneId)||{baseFee:25,maxRadiusKm:10},st=S.set||{};
- const bFee=Math.max(25,st.feeBase||25,z.baseFee||25),bKm=st.feeBaseKm??1,perKm=st.feePerKm??10,maxKm=Math.max(10,z.maxRadiusKm||10);
+ const z=(S.zones||[]).find(x=>x.id==m.zoneId)||{baseFee:30,maxRadiusKm:10},st=S.set||{};
+ const bFee=Math.max(30,st.feeBase||30,z.baseFee||30),bKm=st.feeBaseKm??1,perKm=st.feePerKm??10,maxKm=Math.max(10,z.maxRadiusKm||10);
  const validCoords=!isNaN(lat)&&!isNaN(lon);
  const dKm=validCoords?poHavKm(m.lat,m.lon,lat,lon):0,cityKm=validCoords?poHavKm(7.2333,37.9000,lat,lon):0;
  const fee=bFee+Math.ceil(Math.max(0,dKm-bKm))*perKm,inZone=validCoords&&dKm<=maxKm&&cityKm<=maxKm;
- sumEl.innerHTML=`<div class="row"><span>Items subtotal</span><b>${etb(sub)}</b></div><div class="row"><span>Delivery fee (${dKm.toFixed(1)} km · min 25 ETB)</span><b>${etb(fee)}</b></div><div class="row"><span>Driver tip</span><b>${etb(tip)}</b></div><hr><div class="row"><b>Total (Cash on Delivery)</b><b>${etb(sub+fee+tip)}</b></div>`+(validCoords&&!inZone?`<p class="err" style="margin:6px 0 0">Outside Durame ${maxKm} km zone (${cityKm.toFixed(1)} km away).</p>`:'');
+ sumEl.innerHTML=`<div class="row"><span>Items subtotal</span><b>${etb(sub)}</b></div><div class="row"><span>Delivery fee (${dKm.toFixed(1)} km · min 30 ETB)</span><b>${etb(fee)}</b></div><div class="row"><span>Driver tip</span><b>${etb(tip)}</b></div><hr><div class="row"><b>Total (Cash on Delivery)</b><b>${etb(sub+fee+tip)}</b></div>`+(validCoords&&!inZone?`<p class="err" style="margin:6px 0 0">Outside Durame ${maxKm} km zone (${cityKm.toFixed(1)} km away).</p>`:'');
 }
 function phoneOrderDlg(){
  const shops=(S.mers||[]).filter(m=>m.active&&m.approved);
  if(!shops.length)return toast('No active approved shops available.');
  PO={qty:{}};closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" aria-labelledby="pot" style="max-width:520px;max-height:90vh;overflow:auto">
-  <div class="row"><h3 id="pot">📞 Record Phone Call Order</h3><button type="button" class="alt" style="padding:4px 10px" onclick="closeDlg()">✕</button></div>
+  <div class="row"><h3 id="pot">${ico('headphones',18,'si')} Record Phone Call Order</h3><button type="button" class="alt" style="padding:4px 10px" onclick="closeDlg()">✕</button></div>
   <div class="mut">Log an incoming customer call straight into GO DELIVERY orders &amp; rider dispatch.</div>
   <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
    <label>Customer name<input id="pon" type="text" placeholder="Full name"></label>
@@ -1145,7 +1174,7 @@ function offerCardHtml(f){
  return `<div class="card offer-card"><div class="row"><b>${ico('bike',16,'si')}${L('New delivery request')} #${o.id}</b><span class="pill mono" data-exp="${esc(f.expiresAt)}">${gdFmtSec(sec)}</span></div><div class="offer-bar"><i data-bar-exp="${esc(f.expiresAt)}" style="width:${pct}%"></i></div><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:6px">${waveBadge}${prepBadge}</div><div><b>${esc(o.merchant.name)}</b>${o.merchant.address?' · <span class="mut">'+esc(o.merchant.address)+'</span>':''}</div><div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')} · ${f.distanceKm.toFixed(1)} ${L('km')}</div><div style="margin-top:6px"><b style="color:var(--ok)">${L('You earn')} ${etb(f.youKeep)}</b> <span class="mut">(${L('Collect')} ${etb(o.total)})</span></div>${o.deliveryNote?`<div class="card" style="background:var(--note-bg);margin:8px 0">${ico('note',15,'si')}${esc(o.deliveryNote)}</div>`:''}
  <div class="gd-slide" data-slide-offer="${f.id}">
   <div class="gd-slide-fill"></div>
-  <div class="gd-slide-bg"><span class="gd-slide-no">← ${L('Decline')}</span><span class="gd-slide-ok">${L('Slide to accept')} →</span></div>
+  <div class="gd-slide-bg"><span class="gd-slide-no">${L('Decline')}</span><span class="gd-slide-ok">${L('Slide to accept')}</span></div>
   <div class="gd-slide-thumb" role="slider" aria-label="${esc(L('Slide right to accept, left to decline'))}" tabindex="0" onpointerdown="gdSlideStart(event,${f.id})">⇄</div>
  </div>
  <div class="row" style="margin-top:10px;gap:8px"><button type="button" class="alt" style="flex:1" onclick="dOffer(${f.id},'decline')">${L('Decline')}</button><button type="button" style="flex:2" onclick="dOffer(${f.id},'accept')">${L('Accept delivery')}</button></div></div>`;
@@ -1312,11 +1341,11 @@ function mMenuListHtml(m){
   return true;
  });
  return list.map(i=>{
-  const img=itemImg(i.name,m.vertical);
+  const img=safeImgUrl(i.imageUrl);
   const stPill=!i.approved?`<span class="st-pill st-PREPARING">${L('Pending approval')}</span>`:!i.available?`<span class="st-pill st-CANCELLED">${L('Sold out')}</span>`:`<span class="st-pill st-DELIVERED">${L('Live')}</span>`;
   return `<div class="mitem">
    <div class="mitem-top">
-    <div class="mitem-id"><div class="mitem-tile"><img src="${img}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()"><span>${emo(i.name,m.vertical)}</span></div><div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.name)}</b><span class="mut">${br(i.priceEtb)}</span></div></div>
+    <div class="mitem-id"><div class="mitem-tile">${img?`<img src="${esc(img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()">`:''}<span>${emo(i.name,m.vertical)}</span></div><div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.name)}</b><span class="mut">${br(i.priceEtb)}</span></div></div>
     ${stPill}
    </div>
    ${i.pendingPrice||i.pendingName?`<div class="mut" style="margin-bottom:8px;color:var(--warn)">${L('Change waiting for approval')}: ${esc(i.pendingName||i.name)} · ${etb(i.pendingPrice||i.priceEtb)}</div>`:''}
@@ -1430,26 +1459,103 @@ const mAvail=(id,on)=>act(()=>api(`/merchant/items/${id}`,{m:'PATCH',b:{availabl
 const mDel=async id=>{if(await ask('Delete this item?','This cannot be undone.','Delete','Keep it',true))act(()=>api(`/merchant/items/${id}`,{m:'DELETE'}))};
 const rejectOrder=async id=>{if(await ask('Reject this order?','The order will be cancelled.','Yes, reject','Keep order',true))mOrder(id,'CANCELLED')};
 const mAdd=()=>act(async()=>{const n=$('#nn').value.trim(),p=Math.round(+$('#np').value);if(!n||!(p>0))throw new Error('INVALID');await api('/merchant/items',{m:'POST',b:{name:n,priceEtb:p}});return 'Item added. It will show to customers after the admin approves it.'});
-function getLoc(){if(!navigator.geolocation)return note('This phone cannot share location. Type the numbers instead.');navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(6),lo=p.coords.longitude.toFixed(6);$('#ml').value=la;$('#mn').value=lo;saveGateInput('ml',la);saveGateInput('mn',lo);note('Location added.')},()=>note('Location was blocked. Type the numbers from Google Maps instead.'),{enableHighAccuracy:true,timeout:15000})}
+function pickMregSpot(id){
+ const lm=DURAME_LANDMARKS.find(x=>x.id===id);if(!lm)return;
+ const la=lm.lat.toFixed(6),lo=lm.lon.toFixed(6),nm=landmarkName(lm);
+ if($('#ml'))$('#ml').value=la;if($('#mn'))$('#mn').value=lo;
+ if($('#ma')&&!$('#ma').value.trim())$('#ma').value=nm;
+ saveGateInput('ml',la);saveGateInput('mn',lo);if($('#ma'))saveGateInput('ma',$('#ma').value);
+ toast(nm+' location selected');
+}
+function getLoc(){if(!navigator.geolocation)return note('This phone cannot share location. Pick a Durame area or type coordinates.');toast(L('Checking your location…'));navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(6),lo=p.coords.longitude.toFixed(6);if($('#ml'))$('#ml').value=la;if($('#mn'))$('#mn').value=lo;saveGateInput('ml',la);saveGateInput('mn',lo);note('Location added.')},()=>note('Location was blocked. Pick a Durame area or type coordinates from Google Maps.'),{enableHighAccuracy:true,timeout:15000})}
 async function regShop(){if(S.busy)return;const v=id=>($(id)&&$(id).value||'').trim(),lat=Number(v('#ml').replace(',','.')),lon=Number(v('#mn').replace(',','.'));
  const ownerName=v('#mo'),phoneVal=ph(v('#mp')),password=($('#mw')&&$('#mw').value)||'',shopName=v('#ms'),vertical=v('#mv'),address=v('#ma');
- if(!v('#ml')||!v('#mn')||isNaN(lat)||isNaN(lon))return note('Please add the shop location with the button, or type latitude and longitude.');
+ if(ownerName.length<2)return note('Enter your full name (2+ characters).');
+ if(!/^\d{9,15}$/.test(phoneVal))return note('Enter a valid Ethiopian phone number (e.g. 09XXXXXXXX).');
+ if(password.length<6)return note('Password must be at least 6 characters.');
+ if(shopName.length<2)return note('Enter your restaurant or shop name (2+ characters).');
+ if(!v('#ml')||!v('#mn')||isNaN(lat)||isNaN(lon))return note('Pick a Durame area, press location button, or enter latitude and longitude.');
  if(!S.city)S.city={id:1,name:'Durame',brand:'GO DELIVERY'};
  S.busy=true;S.busyKind='mreg';draw();
  try{const r=await api('/merchant/register',{m:'POST',b:{cityId:S.city.id,ownerName,phone:phoneVal,password,shopName,vertical,address,lat,lon}});
   S.tok=(location.protocol==='file:'?r.token:true);S.user=r.user;S.gate='ok';S.msg='';clearGateDraft();save();live();await load()}catch(e){note(errTxt(e))}finally{S.busy=false;S.busyKind='';draw()}}
+function compressPhotoToDataUrl(file,maxDim){
+ return new Promise((res,rej)=>{
+  if(!file||!/^image\/(png|jpeg|jpg|webp)$/i.test(file.type||''))return rej(new Error('INVALID_IMAGE'));
+  if(file.size>12*1024*1024)return rej(new Error('IMAGE_TOO_LARGE'));
+  const objUrl=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+   try{
+    const scale=Math.min(1,(maxDim||720)/Math.max(im.width||1,im.height||1));
+    const w=Math.max(1,Math.round(im.width*scale)),h=Math.max(1,Math.round(im.height*scale));
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.getContext('2d').drawImage(im,0,0,w,h);
+    let dataUrl=c.toDataURL('image/webp',0.82);
+    if(!dataUrl.startsWith('data:image/webp')||dataUrl.length>420000)dataUrl=c.toDataURL('image/jpeg',0.82);
+    if(dataUrl.length>420000)dataUrl=c.toDataURL('image/jpeg',0.66);
+    if(dataUrl.length>440000)return rej(new Error('IMAGE_TOO_LARGE'));
+    res(dataUrl);
+   }catch(err){rej(err)}finally{URL.revokeObjectURL(objUrl)}
+  };
+  im.onerror=()=>{URL.revokeObjectURL(objUrl);rej(new Error('INVALID_IMAGE'))};
+  im.src=objUrl;
+ });
+}
+function adminSyncLocalImage(kind,id,url,reopenShopId){
+ if(kind==='merchant'){
+  (S.mers||[]).forEach(x=>{if(x.id==id)x.imageUrl=url});
+  (S.merchants||[]).forEach(x=>{if(x.id==id)x.imageUrl=url});
+ }else{
+  (S.mers||[]).forEach(m=>(m.items||[]).forEach(it=>{if(it.id==id)it.imageUrl=url}));
+  (S.merchants||[]).forEach(m=>(m.items||[]).forEach(it=>{if(it.id==id)it.imageUrl=url}));
+ }
+ draw();
+ if(reopenShopId&&document.getElementById('dlg'))viewShopMenu(reopenShopId);
+}
+function adminUploadPhoto(kind,id,reopenShopId){
+ if(!S.user||S.user.role!=='ADMIN')return;
+ const inp=document.createElement('input');
+ inp.type='file';inp.accept='image/png,image/jpeg,image/webp';
+ inp.onchange=async()=>{
+  const file=inp.files&&inp.files[0];if(!file)return;
+  try{
+   toast('Compressing & uploading photo…');
+   const dataUrl=await compressPhotoToDataUrl(file,kind==='merchant'?800:480);
+   const path=kind==='merchant'?`/admin/merchants/${id}/image`:`/admin/items/${id}/image`;
+   const r=await api(path,{m:'PATCH',b:{imageUrl:dataUrl}});
+   adminSyncLocalImage(kind,id,r.imageUrl||dataUrl,reopenShopId);
+   toast('Photo updated');
+  }catch(e){
+   if(e&&e.message==='IMAGE_TOO_LARGE')toast('Photo is too large. Choose a smaller image.');
+   else if(e&&e.message==='INVALID_IMAGE')toast('Please choose a PNG, JPG, or WebP photo.');
+   else toast(errTxt(e));
+  }
+ };
+ inp.click();
+}
+async function adminRemovePhoto(kind,id,reopenShopId){
+ if(!S.user||S.user.role!=='ADMIN')return;
+ if(!await ask('Remove photo?','The clean category icon tile will be shown instead.','Remove','Cancel',true))return;
+ try{
+  const path=kind==='merchant'?`/admin/merchants/${id}/image`:`/admin/items/${id}/image`;
+  await api(path,{m:'PATCH',b:{imageUrl:null}});
+  adminSyncLocalImage(kind,id,null,reopenShopId);
+  toast('Photo removed');
+ }catch(e){toast(errTxt(e))}
+}
 function viewShopMenu(id){
  const m=(S.mers||[]).find(x=>x.id==id);if(!m)return;
  closeDlg();const d=document.createElement('div');d.id='dlg';d.className='dlg';
  const img=shopImg(m),items=m.items||[];
- d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:540px"><div class="row" style="margin-bottom:4px"><div><h3 style="margin:0">${esc(m.name)}</h3><div class="mut">${esc(m.vertical)} · ${esc(m.address||(m.zone?m.zone.name:''))}</div></div><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span></div>
+ d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:560px"><div class="row" style="margin-bottom:4px"><div><h3 style="margin:0">${esc(m.name)}</h3><div class="mut">${esc(m.vertical)} · ${esc(m.address||(m.zone?m.zone.name:''))}</div></div><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span></div>
  <div class="adm-mhead" style="background:${grad(m.name)}"><span class="big">${emo('',m.vertical)}</span>${img?`<img src="${esc(img)}" alt="${esc(m.name)}" decoding="async" onerror="this.remove()">`:''}</div>
- <div class="mut">Sub-items (${items.length})</div>
- <div class="adm-mlist">${items.map(i=>`<div class="item">${tileHtml(i.name,m.vertical)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${etb(i.priceEtb)}</div></div><span class="pill ${i.approved&&i.available?'':'w'}">${!i.approved?'Pending':i.available?'Live':'Sold out'}</span></div>`).join('')||'<p class="mut">No items yet.</p>'}</div>
+ <div class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px"><button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminUploadPhoto('merchant',${m.id},${m.id})">${img?'Change cover photo':'Upload cover photo'}</button>${img?`<button type="button" class="alt" style="min-height:34px;padding:5px 12px;font-size:12px" onclick="adminRemovePhoto('merchant',${m.id},${m.id})">Remove cover</button>`:''}</div>
+ <div class="mut">Sub-items (${items.length}) · Admin-only photo control</div>
+ <div class="adm-mlist">${items.map(i=>{const iImg=safeImgUrl(i.imageUrl);return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b><div class="pr">${etb(i.priceEtb)}</div><div class="row" style="justify-content:flex-start;gap:6px;margin-top:4px"><button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminUploadPhoto('item',${i.id},${m.id})">${iImg?'Change photo':'Upload photo'}</button>${iImg?`<button type="button" class="alt" style="min-height:28px;padding:2px 8px;font-size:11px" onclick="adminRemovePhoto('item',${i.id},${m.id})">Remove</button>`:''}</div></div><span class="pill ${i.approved&&i.available?'':'w'}">${!i.approved?'Pending':i.available?'Live':'Sold out'}</span></div>`}).join('')||'<p class="mut">No items yet.</p>'}</div>
  <div class="btns"><button type="button" onclick="closeDlg()">Close</button></div></div>`;
  d.addEventListener('click',e=>{if(e.target===d)closeDlg()});document.body.append(d);
 }
-function restaurantsPanel(){return menuApprovalsPanel()+`<h2 style="margin:18px 0 8px">Restaurants & Shops (${(S.mers||[]).length})</h2><div class="card tw"><table><tr class="hd"><th>Name<th>Type<th>Address<th>Owner login<th>Zone<th>Fee %<th>Status<th></tr>${(S.mers||[]).map(m=>`<tr><td data-l="Name"><span class="adm-shop">${shopThumbHtml(m)}<span><b>${esc(m.name)}</b><div class="mut">${(m.items||[]).length} sub-items</div></span></span><td data-l="Type">${esc(m.vertical)}<td data-l="Address">${esc(m.address||'')}<td data-l="Owner login">${m.owner?esc(m.owner.phone):'none'}<td data-l="Zone"><select id="z${m.id}" aria-label="Zone">${(S.zones||[]).map(z=>`<option value="${z.id}" ${z.id==m.zoneId?'selected':''}>${esc(z.name)}</option>`).join('')}</select><td data-l="Commission"><select id="c${m.id}" aria-label="Commission">${[5,6,7,8,9,10].map(p=>`<option value="${p}" ${p==m.commissionPct?'selected':''}>${p}%</option>`).join('')}</select><td data-l="Status"><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span><td class="act"><button class="alt" onclick="viewShopMenu(${m.id})">Menu (${(m.items||[]).length})</button> ${m.approved?`<button class="alt" onclick="saveShopCfg(${m.id})">Save</button> <button class="alt" onclick="admActive(${m.id},${m.active?0:1})">${m.active?'Pause':'Resume'}</button> <button class="alt" onclick="mApprove(${m.id},0)">Unapprove</button>`:`<button onclick="mApprove(${m.id},1)">Approve</button>`} <button class="alt" onclick="setShopLogin(${m.id})">${m.owner?'Change login':'Set login'}</button></tr>`).join('')||'<tr><td colspan="8">No restaurants yet.</td></tr>'}</table></div>`}
+function restaurantsPanel(){return menuApprovalsPanel()+`<h2 style="margin:18px 0 8px">Restaurants &amp; Shops (${(S.mers||[]).length})</h2><div class="card tw"><table><tr class="hd"><th>Name<th>Type<th>Address<th>Owner login<th>Zone<th>Fee %<th>Status<th></tr>${(S.mers||[]).map(m=>{const mImg=shopImg(m);return `<tr><td data-l="Name"><span class="adm-shop">${shopThumbHtml(m)}<span><b>${esc(m.name)}</b><div class="mut">${(m.items||[]).length} sub-items</div></span></span><td data-l="Type">${esc(m.vertical)}<td data-l="Address">${esc(m.address||'')}<td data-l="Owner login">${m.owner?esc(m.owner.phone):'none'}<td data-l="Zone"><select id="z${m.id}" aria-label="Zone">${(S.zones||[]).map(z=>`<option value="${z.id}" ${z.id==m.zoneId?'selected':''}>${esc(z.name)}</option>`).join('')}</select><td data-l="Commission"><select id="c${m.id}" aria-label="Commission">${[5,6,7,8,9,10].map(p=>`<option value="${p}" ${p==m.commissionPct?'selected':''}>${p}%</option>`).join('')}</select><td data-l="Status"><span class="pill ${m.approved?'':'w'}">${m.approved?(m.active?'Live':'Paused'):'Pending'}</span><td class="act"><button class="alt" onclick="viewShopMenu(${m.id})">Menu &amp; Photos (${(m.items||[]).length})</button> <button class="alt" onclick="adminUploadPhoto('merchant',${m.id})">${mImg?'Change photo':'Upload photo'}</button>${mImg?` <button class="alt" onclick="adminRemovePhoto('merchant',${m.id})">Remove photo</button>`:''} ${m.approved?`<button class="alt" onclick="saveShopCfg(${m.id})">Save</button> <button class="alt" onclick="admActive(${m.id},${m.active?0:1})">${m.active?'Pause':'Resume'}</button> <button class="alt" onclick="mApprove(${m.id},0)">Unapprove</button>`:`<button onclick="mApprove(${m.id},1)">Approve</button>`} <button class="alt" onclick="setShopLogin(${m.id})">${m.owner?'Change login':'Set login'}</button></tr>`}).join('')||'<tr><td colspan="8">No restaurants yet.</td></tr>'}</table></div>`}
 const saveShopCfg=id=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{zoneId:+$('#z'+id).value,commissionPct:+$('#c'+id).value}}).then(()=>'Restaurant updated'));
 const mApprove=(id,a)=>act(()=>api(`/admin/merchants/${id}/approve`,{m:'POST',b:{approved:!!a,zoneId:+$('#z'+id).value}}));
 const admActive=(id,on)=>act(()=>api(`/admin/merchants/${id}`,{m:'PATCH',b:{active:!!on}}));
@@ -1464,7 +1570,7 @@ function statsPanel(){const s=S.stats;if(!s)return skHtml('kpis')+skHtml('cards'
  return `<h2 style="margin:6px 0 8px">Overview</h2><div class="kpis">${k('Visitors today',v.todayUnique,v.todayVisits+' visits')}${k('Total visitors',v.totalUnique,v.totalVisits+' total visits')}${k('Orders today',s.today.orders,etb(s.today.sales)+' sales')}${k('Orders all time',s.all.orders,s.all.delivered+' delivered · '+s.all.cancelled+' cancelled')}${k('Sales (delivered)',etb(s.all.sales))}${k('Platform commission',etb(s.all.commission),etb(s.today.commission)+' today')}${k('Paid to drivers',etb(s.all.driverPay))}</div>
  <h3 style="margin:14px 0 8px">Drivers</h3><div class="card tw"><table><tr class="hd"><th>Driver<th>Deliveries<th>Today<th>Total earned</tr>${s.drivers.map(d=>`<tr><td data-l="Driver"><b>${esc(d.name)}</b><td data-l="Deliveries">${d.deliveries}<td data-l="Today">${etb(d.today)}<td data-l="Total earned">${etb(d.amount)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>
  <h3 style="margin:14px 0 8px">Restaurants</h3><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Orders<th>Sales<th>Our commission</tr>${s.shops.map(x=>`<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml({name:x.name})}<b>${esc(x.name)}</b></span><td data-l="Orders">${x.orders}<td data-l="Sales">${etb(x.sales)}<td data-l="Our commission">${etb(x.commission)}</tr>`).join('')||'<tr><td colspan="4">No deliveries yet.</td></tr>'}</table></div>`}
-function menuApprovalsPanel(){const a=S.appr||[];return `<h2 style="margin:6px 0 8px">Menu approvals ${a.length?'<span class="pill w">'+a.length+'</span>':''}</h2><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Item<th>Request<th></tr>${a.map(i=>`<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml(i.merchant)}<b>${esc(i.merchant.name)}</b></span><td data-l="Item"><span class="adm-shop"><span class="adm-th" style="width:40px;height:40px;background:var(--surf)"><span>${emo(i.name,i.merchant.vertical||'Food')}</span><img src="${itemImg(i.name,i.merchant.vertical||'Food')}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()"></span><span>${esc(i.name)} · ${etb(i.priceEtb)}</span></span><td data-l="Request">${i.approved?'Change to: '+esc(i.pendingName||i.name)+' · '+etb(i.pendingPrice||i.priceEtb):'New item'}<td class="act"><button onclick="decide(${i.id},1)">Approve</button> <button class="alt" onclick="decide(${i.id},0)">Reject</button></tr>`).join('')||'<tr><td colspan="4">Nothing waiting.</td></tr>'}</table></div>`}
+function menuApprovalsPanel(){const a=S.appr||[];return `<h2 style="margin:6px 0 8px">Menu approvals ${a.length?'<span class="pill w">'+a.length+'</span>':''}</h2><div class="card tw"><table><tr class="hd"><th>Restaurant<th>Item<th>Request<th></tr>${a.map(i=>{const iImg=safeImgUrl(i.imageUrl);return `<tr><td data-l="Restaurant"><span class="adm-shop">${shopThumbHtml(i.merchant)}<b>${esc(i.merchant.name)}</b></span><td data-l="Item"><span class="adm-shop"><span class="adm-th" style="width:40px;height:40px;background:var(--surf)"><span>${emo(i.name,i.merchant.vertical||'Food')}</span>${iImg?`<img src="${esc(iImg)}" alt="${esc(i.name)}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span><span>${esc(i.name)} · ${etb(i.priceEtb)}</span></span><td data-l="Request">${i.approved?'Change to: '+esc(i.pendingName||i.name)+' · '+etb(i.pendingPrice||i.priceEtb):'New item'}<td class="act"><button onclick="decide(${i.id},1)">Approve</button> <button class="alt" onclick="decide(${i.id},0)">Reject</button></tr>`}).join('')||'<tr><td colspan="4">Nothing waiting.</td></tr>'}</table></div>`}
 const decide=(id,ok)=>act(()=>api(`/admin/items/${id}/decision`,{m:'POST',b:{approve:!!ok}}));
 function inboxPanel(){
  const data=S.inq||{items:[],openCount:0,notifyEmail:'godelivery251@gmail.com',smtpConfigured:false,adminTelegramLinked:false};
@@ -1536,14 +1642,14 @@ async function uploadApkFile(){
 }
 const saveApkUrl=()=>act(async()=>{const u=($('#apku')&&$('#apku').value||'').trim();if(u&&!u.startsWith('https://'))throw new Error('APK URL must start with https://');S.apkInfo=await api('/admin/apk',{m:'PATCH',b:{apkUrl:u}});return u?'APK URL saved':'External APK URL cleared'});
 const removeApkRelease=async()=>{if(await ask('Remove Android APK?','The Install App button will pause downloads until you upload a new .apk or URL.','Remove','Cancel',true))act(async()=>{S.apkInfo=await api('/admin/apk',{m:'DELETE'});return 'APK removed'})};
-function settingsPanel(){const t=S.set||{},b=Math.max(25,t.feeBase??25),k=t.feeBaseKm??1,p=t.feePerKm??10,aa=t.autoAccept!==0,ad=t.askDriverFirst!==0,fee=km=>Math.max(25,b)+Math.ceil(Math.max(0,km-k))*p,inp=(id,v,min=0)=>`<input id="${id}" type="number" min="${min}" step="1" inputmode="numeric" value="${v}" style="width:100%">`;
+function settingsPanel(){const t=S.set||{},b=Math.max(30,t.feeBase??30),k=t.feeBaseKm??1,p=t.feePerKm??10,aa=t.autoAccept!==0,ad=t.askDriverFirst!==0,fee=km=>Math.max(30,b)+Math.ceil(Math.max(0,km-k))*p,inp=(id,v,min=0)=>`<input id="${id}" type="number" min="${min}" step="1" inputmode="numeric" value="${v}" style="width:100%">`;
  return `<h2 style="margin:6px 0 8px">Appearance</h2>${themeCardHtml()}`
  +`<h2 style="margin:18px 0 8px">Push notifications</h2>${pushCardHtml()}`
  +apkAdminCardHtml()
  +`<h2 style="margin:18px 0 8px">Admin account (0974550540)</h2><div class="card"><div class="mut" style="margin-bottom:8px">Change the password for admin login <b class="mono">0974550540</b>. You can also set <code class="mono">ADMIN_INIT_PASSWORD</code> in server environment secrets so it persists across restarts.</div><div class="grid"><label>Current password<br><input id="cp_cur" type="password" autocomplete="current-password" style="width:100%"></label><label>New password (6+ chars)<br><input id="cp_new" type="password" autocomplete="new-password" style="width:100%"></label><label>Confirm new password<br><input id="cp_new2" type="password" autocomplete="new-password" style="width:100%"></label></div><button style="width:100%;margin-top:12px" onclick="changeAdminPw()">Update admin password</button></div>`
  +`<h2 style="margin:18px 0 8px">Automation</h2><div class="card"><label class="chkrow"><input id="aa1" type="checkbox" ${aa?'checked':''}><div><b>Auto-accept orders</b><div class="mut">Automatically accept orders when the shop is open and all items are listed available.</div></div></label><label class="chkrow"><input id="aa2" type="checkbox" ${ad?'checked':''}><div><b>Auto-dispatch drivers (4-min wave race)</b><div class="mut">Automatically send a 4-minute delivery race to the 5 closest available drivers first (first to accept wins), then the next 5 riders, then all available riders.</div></div></label><button style="width:100%;margin-top:10px" onclick="saveAuto()">Save automation</button></div>`
- +`<h2 style="margin:18px 0 8px">Delivery fee (Durame)</h2><div class="card"><div class="grid"><label>Starting fee (birr · min 25)<br>${inp('fb',b,25)}</label><label>Covers first (km)<br>${inp('fk',k,0)}</label><label>Each extra km (birr)<br>${inp('fp',p,0)}</label></div><button style="width:100%;margin-top:12px" onclick="saveSet()">Save</button><p class="mut">Durame local pricing: starting fee is minimum 25 birr (whole numbers only). Fee = max(25, starting fee, zone base fee) + each extra km (rounded up) × the per-km price.</p></div><div class="card"><b>Examples with the saved prices</b>${[1,2,3,5].map(km=>`<div class="row" style="margin-top:6px"><span>${km} km</span><b>${etb(fee(km))}</b></div>`).join('')}</div>`
- +`<h2 style="margin:18px 0 8px">Delivery zones (min 10 km in Durame)</h2><div class="card tw"><table><tr class="hd"><th>Zone<th>Max radius (km · min 10)<th>Base fee (birr · min 25)<th></tr>${(S.zones||[]).map(z=>`<tr><td data-l="Zone"><b>${esc(z.name)}</b><td data-l="Max km"><input id="zr${z.id}" type="number" min="10" max="25" step="0.5" value="${Math.max(10,z.maxRadiusKm)}" style="width:90px"><td data-l="Base fee"><input id="zf${z.id}" type="number" min="25" max="500" step="1" value="${Math.max(25,z.baseFee)}" style="width:90px"><td class="act"><button class="alt" onclick="saveZone(${z.id})">Save</button></tr>`).join('')||'<tr><td colspan="4">No zones.</td></tr>'}</table></div>`}
+ +`<h2 style="margin:18px 0 8px">Delivery fee (Durame)</h2><div class="card"><div class="grid"><label>Starting fee (birr · min 30)<br>${inp('fb',b,30)}</label><label>Covers first (km)<br>${inp('fk',k,0)}</label><label>Each extra km (birr)<br>${inp('fp',p,0)}</label></div><button style="width:100%;margin-top:12px" onclick="saveSet()">Save</button><p class="mut">Durame (~55k–65k population, ~10 km² core): delivery starts at 30 birr for the first ${k} km, then ${p} birr per extra km (Fee = max(30, starting fee, zone base fee) + extra km rounded up).</p></div><div class="card"><b>Examples with the saved prices</b>${[1,2,3,5].map(km=>`<div class="row" style="margin-top:6px"><span>${km} km</span><b>${etb(fee(km))}</b></div>`).join('')}</div>`
+ +`<h2 style="margin:18px 0 8px">Delivery zones (min 10 km in Durame)</h2><div class="card tw"><table><tr class="hd"><th>Zone<th>Max radius (km · min 10)<th>Base fee (birr · min 30)<th></tr>${(S.zones||[]).map(z=>`<tr><td data-l="Zone"><b>${esc(z.name)}</b><td data-l="Max km"><input id="zr${z.id}" type="number" min="10" max="25" step="0.5" value="${Math.max(10,z.maxRadiusKm)}" style="width:90px"><td data-l="Base fee"><input id="zf${z.id}" type="number" min="30" max="500" step="1" value="${Math.max(30,z.baseFee)}" style="width:90px"><td class="act"><button class="alt" onclick="saveZone(${z.id})">Save</button></tr>`).join('')||'<tr><td colspan="4">No zones.</td></tr>'}</table></div>`}
 async function adminSetupGo(){
  if(S.busy)return;
  const p1=($('#adm_pw1')&&$('#adm_pw1').value)||'',p2=($('#adm_pw2')&&$('#adm_pw2').value)||'';
@@ -1571,11 +1677,11 @@ async function changeAdminPw(){
 const saveAuto=()=>act(async()=>{const autoAccept=$('#aa1').checked?1:0,askDriverFirst=$('#aa2').checked?1:0;await api('/admin/settings',{m:'PATCH',b:{autoAccept,askDriverFirst}});return 'Automation updated'});
 const saveZone=id=>act(async()=>{const maxRadiusKm=Number($('#zr'+id).value),baseFee=Number($('#zf'+id).value);
  if(isNaN(maxRadiusKm)||maxRadiusKm<10||maxRadiusKm>25)throw new Error('Max radius must be between 10 and 25 km.');
- if(!Number.isInteger(baseFee)||baseFee<25||baseFee>500)throw new Error('Base fee must be a whole number 25–500.');
+ if(!Number.isInteger(baseFee)||baseFee<30||baseFee>500)throw new Error('Base fee must be a whole number 30–500.');
  await api(`/admin/zones/${id}`,{m:'PATCH',b:{maxRadiusKm,baseFee}});return 'Zone updated'});
 const saveSet=()=>act(async()=>{const b={feeBase:Number($('#fb').value),feeBaseKm:Number($('#fk').value),feePerKm:Number($('#fp').value)};
  if(Object.values(b).some(n=>!Number.isInteger(n)||n<0))throw new Error('Please use whole numbers only (for example 1, not 0.5).');
- if(b.feeBase<25)throw new Error('Starting delivery fee in Durame must be at least 25 birr.');
+ if(b.feeBase<30)throw new Error('Starting delivery fee in Durame must be at least 30 birr.');
  const r=await api('/admin/settings',{m:'PATCH',b});return `Saved: ${r.feeBase} birr base, first ${r.feeBaseKm} km, then ${r.feePerKm} birr per extra km`});
 function tgPanel(){const a=S.tgAdm||{configured:false,botUsername:null,botTokenSet:false,webhookSecretSet:false,transportMode:'off',webhookUrl:null,lastError:null,linkedCount:0,links:[],commands:[]};const botHref=a.botUsername?`https://t.me/${a.botUsername}?start=order`:'';const modeLbl=a.transportMode=='polling'?'Live Polling (Auto)':a.transportMode=='webhook'?'Webhook':'Offline';
  return `<div class="row" style="margin:6px 0 10px"><div><h2 style="margin:0">Telegram Bot &amp; OTP</h2><div class="mut">Telegram handles phone OTP codes for signup &amp; password resets, plus direct ordering into GO DELIVERY.</div></div>${botHref?`<button type="button" style="background:var(--g);color:#fff;border:0" data-href="${esc(botHref)}" onclick="openTgSheet(this.dataset.href)">${ico('send',15,'si')}Open @${esc(a.botUsername)}</button>`:''}</div>`
@@ -1604,51 +1710,12 @@ function emoKey(name,v){const n=String(name).toLowerCase();const k=[[/burger/,'b
  return k?k[1]:({Food:'utensils',Grocery:'cart','Construction Material':'wrench','Local Retail':'gift'})[v]||'utensils'}
 function emo(name,v){return ico(emoKey(name,v),24)}
 function shopEmoji(m){if(m.vertical!='Food')return emo('',m.vertical);const a=emoKey(m.name,'Food');return a!='utensils'?ico(a,24):emo((m.items||[]).map(i=>i.name).join(' '),'Food')}
-const IMG={
- k:'/assets/images/kambata_kitchen_cover_1795984281292.jpg',
- b:'/assets/images/durame_burger_cover_1795984282196.jpg',
- g:'/assets/images/green_grocer_cover_1795984282188.jpg',
- p:'/assets/images/construction_hardware_cover_1796000105425.jpg',
- cafe:'/assets/images/buna_cafe_cover_1795987416023.jpg',
- pizza:'/assets/images/durame_pizza_cover_1795987416907.jpg',
- retail:'/assets/images/retail_gift_cover_1795987418727.jpg',
- kitfo:'/assets/images/dish_kitfo_platter_1795984282880.jpg',
- burger:'/assets/images/dish_beef_burger_1795984282971.jpg',
- pizzaDish:'/assets/images/dish_pizza_slice_1795987417310.jpg',
- coffee:'/assets/images/dish_coffee_pastry_1795987417974.jpg',
- mango:'/assets/images/dish_mango_juice_1795987419330.jpg',
- shiro:'/assets/images/dish_shiro_platter_1795987435026.jpg',
- produce:'/assets/images/item_fresh_produce_1795987435449.jpg',
- pantry:'/assets/images/item_pantry_staples_1795987435414.jpg',
- pharma:'/assets/images/item_construction_tools_1796000105783.jpg',
- gift:'/assets/images/item_electronics_gift_1795987436683.jpg'
-};
-function safeImgUrl(u){const s=String(u||'').trim();if(!s)return '';if(s.startsWith('/')&&!s.startsWith('//'))return s;try{const p=new URL(s);if(p.protocol==='https:'||p.protocol==='http:')return p.href}catch{}return ''}
-function shopImg(m){if(!m)return '';if(m.imageUrl){const su=safeImgUrl(m.imageUrl);if(su)return su}const n=String(m.name||'').toLowerCase();
- if(/cafe|buna|bake|coffee/.test(n))return IMG.cafe;
- if(/pizza/.test(n))return IMG.pizza;
- if(/burger|grill|fast/.test(n))return IMG.b;
- if(/kambata.*kitchen|ethiop|kitchen|habesha/.test(n))return IMG.k;
- if(/grocer|valley|mart|market|abay|super|fruit|veg/.test(n))return IMG.g;
- if(/hardware|building|construct|tool|hambericho/.test(n))return IMG.p;
- if(/retail|electron|gift|zema|fashion|home|book/.test(n))return IMG.retail;
- return ({Food:IMG.k,Grocery:IMG.g,'Construction Material':IMG.p,'Local Retail':IMG.retail})[m.vertical]||IMG.k;
-}
-function itemImg(name,v){const n=String(name||'').toLowerCase();
- if(/pizza|margherita|spaghetti|pasta/.test(n))return IMG.pizzaDish;
- if(/macchiato|buna|coffee|croissant|cake|latte|tea/.test(n))return IMG.coffee;
- if(/mango|juice|smoothie|drink|soda/.test(n))return IMG.mango;
- if(/shiro|beyaynet|injera|misir|fasting/.test(n))return IMG.shiro;
- if(/kitfo|doro|tibs|firfir|dulet|wot|meat/.test(n))return IMG.kitfo;
- if(/burger|shawarma|wrap|fries|sandw|combo/.test(n))return IMG.burger;
- if(/tomato|onion|avocado|banana|apple|fruit|veg|produce/.test(n))return IMG.produce;
- if(/oil|egg|milk|teff|flour|bread|honey|water|rice|sugar|wheat/.test(n))return IMG.pantry;
- if(/hammer|screwdriver|wrench|plier|tape|sealant|glue|padlock|lock|brush|roller|glove|safety|bolt|screw|nail|bulb|wire|switch|sandpaper|pipe|fitting|hardware/.test(n))return IMG.pharma;
- if(/charger|earbud|power bank|gift|bouquet|scarf|netela|thermos|candle|backpack|phone/.test(n))return IMG.gift;
- return ({Food:IMG.kitfo,Grocery:IMG.produce,'Construction Material':IMG.pharma,'Local Retail':IMG.gift})[v]||IMG.kitfo;
-}
+const IMG={};
+function safeImgUrl(u){const s=String(u||'').trim();if(!s)return '';if(/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]{16,450000}$/i.test(s))return s;if(s.startsWith('/')&&!s.startsWith('//'))return s;try{const p=new URL(s);if(p.protocol==='https:'||p.protocol==='http:')return p.href}catch{}return ''}
+function shopImg(m){if(!m)return '';return m.imageUrl?safeImgUrl(m.imageUrl):''}
+function itemImg(){return ''}
 function shopThumbHtml(m){const img=shopImg(m),em=m&&m.vertical?emo('',m.vertical):ico('utensils',18);return `<span class="adm-th" style="background:${grad(m&&m.name||'shop')}"><span>${em}</span>${img?`<img src="${esc(img)}" alt="${esc(m&&m.name||'')}" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span>`}
-function tileHtml(name,v,img){const s=img!==undefined?safeImgUrl(img):itemImg(name,v);return `<div class="tile"><span>${emo(name,v)}</span>${s?`<img src="${esc(s)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`}
+function tileHtml(name,v,img){const s=safeImgUrl(img);return `<div class="tile" style="${s?'':`background:${grad(name||v)}`}"><span>${emo(name,v)}</span>${s?`<img src="${esc(s)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`}
 const greet=()=>{const h=new Date(Date.now()+3*3600000).getUTCHours();return L(h<12?'Good morning':h<18?'Good afternoon':'Good evening')};
 const CATS=[['All','utensils'],['Food','burger'],['Grocery','cart'],['Local Retail','gift'],['Construction Material','wrench']];
 const TABS=[['home','home','Home'],['search','search','Search'],['orders','receipt','Orders'],['me','user','Profile']];
@@ -1938,9 +2005,9 @@ function observeMain(){if(!['home','search'].includes(S.tab))S.tab='home';
  const page=S.mer!=null?shopPage():S.tab=='search'?searchPage():homePage();
  const tabs=[['home','home','Home'],['search','search','Search']];
  const nav=`<nav class="nav" aria-label="Main">${tabs.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}</button>`).join('')}<button onclick="S.observe=false;S.gate='gpick';draw()"><span class="i">${ico('pin',21)}</span>${L('Change city')}</button></nav>`;
- return (S.mer==null?observeBanner():'')+page+nav+'<div style="height:16px"></div>'}
+ return (S.mer==null&&S.tab!=='search'?observeBanner():'')+page+nav+'<div style="height:16px"></div>'}
 function navBar(){const live=S.orders.some(o=>OPEN.includes(o.status));return `<nav class="nav" aria-label="Main">${TABS.map(t=>`<button class="${S.tab==t[0]?'on':''}" onclick="goTab('${t[0]}')"><span class="i">${ico(t[1],21)}</span>${L(t[2])}${t[0]=='orders'&&live?'<span class="dot"></span>':''}</button>`).join('')}</nav>`}
-function rcard(m,h){const authed=!!S.tok,obs=S.gate=='observe'||!authed,q=obs?null:(S.qs||{})[m.id],img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);return `<div class="rc ${h?'h':''}" tabindex="0" onclick="openShop(${m.id})" onkeydown="if(event.key=='Enter')openShop(${m.id})"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${esc(img)}" alt="${esc(m.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span class="tag">${L('Open now')}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${q?' · '+q.distanceKm.toFixed(1)+' '+L('km'):m.address?' · '+esc(m.address):''}</div><div class="rc-meta">${q?`<span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span>`:authed?`<span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span>`:`<span>${ico('pin',14)} ${maxKm} ${L('km')}</span><span aria-hidden="true">·</span><span>${L('Log in for prices')}</span>`}${q&&!q.inZone?`<span aria-hidden="true">·</span><span style="color:var(--bad)">${L('Too far')}</span>`:''}</div></div></div>`}
+function rcard(m,h){const authed=!!S.tok,obs=S.gate=='observe'||!authed,q=obs?null:(S.qs||{})[m.id],img=shopImg(m),baseFee=Math.max(30,(m.zone&&m.zone.baseFee)||30),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);return `<div class="rc ${h?'h':''}" tabindex="0" onclick="openShop(${m.id})" onkeydown="if(event.key=='Enter')openShop(${m.id})"><div class="cover${img?' has-img':''}" style="background:${grad(m.name)}"><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${esc(img)}" alt="${esc(m.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span class="tag">${L('Open now')}</span></div><div class="rb"><b>${esc(m.name)}</b><div class="mut">${L(m.vertical)}${q?' · '+q.distanceKm.toFixed(1)+' '+L('km'):m.address?' · '+esc(m.address):''}</div><div class="rc-meta">${q?`<span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span>`:authed?`<span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span>`:`<span>${ico('pin',14)} ${maxKm} ${L('km')}</span><span aria-hidden="true">·</span><span>${L('Log in for prices')}</span>`}${q&&!q.inZone?`<span aria-hidden="true">·</span><span style="color:var(--bad)">${L('Too far')}</span>`:''}</div></div></div>`}
 function homePage(){const authed=!!S.tok,obs=S.gate=='observe'||!authed,nm=S.user&&S.user.name?S.user.name.split(' ')[0]:'',qs=S.qs||{},ms=S.merchants.filter(m=>!S.cat||S.cat=='All'||m.vertical==S.cat),
  near=[...ms].sort((a,b)=>((qs[a.id]||{}).distanceKm??99)-((qs[b.id]||{}).distanceKm??99)),fees=Object.values(qs).map(q=>q.fee),minFee=(authed&&fees.length)?Math.min(...fees):null,n=S.merchants.length,
  bn=[{t:L('Go local. We deliver.'),p:L('Meals, groceries, tools & retail to your door'),e:ico('bike',68),g:'#174EA6,#2589FF'},{t:minFee!=null?L('Delivery from')+' '+br(minFee):L('Fair delivery fees'),p:authed?L('Simple pricing by distance, no surprises'):L('Log in to see delivery fees and prices'),e:ico('wallet',68),g:'#174EA6 45%,#DE6D0B'},{t:n+' '+L(n==1?'verified shop':'verified shops'),p:L('Every order supports a neighbour'),e:ico('heart',68),g:'#101B30,#174EA6'}];
@@ -1958,15 +2025,15 @@ function searchResultsHtml(){const authed=!!S.tok,q=(S.q||'').trim().toLowerCase
  const key={near:m=>(qs[m.id]||{}).distanceKm??99,fast:m=>(qs[m.id]||{}).etaMin??99,cheap:m=>(qs[m.id]||{}).fee??999}[srt];ms=[...ms].sort((a,b)=>key(a)-key(b));
  const dishes=q?S.merchants.flatMap(m=>m.items.filter(i=>i.name.toLowerCase().includes(q)).map(i=>({m,i}))):[],rec=getRecent();
  return `${!q&&rec.length?`<div class="mut">${L('Recent searches')}</div><div class="pills" style="margin:6px 0 10px">${rec.map(r=>`<button class="pill2" onclick="S.q=this.dataset.q;draw()" data-q="${esc(r)}">${esc(r)}</button>`).join('')}</div>`:''}
- ${dishes.length?`<div class="sec"><h3>${L('Items & dishes')}</h3></div>`+dishes.map(d=>`<div class="item" role="button" tabindex="0" onclick="openShop(${d.m.id})">${tileHtml(d.i.name,d.m.vertical)}<div class="tx"><b>${esc(d.i.name)}</b><div class="mut">${esc(d.m.name)}</div></div>${authed&&d.i.priceEtb!=null?`<span class="pr">${br(d.i.priceEtb)}</span>`:`<span class="mut" style="font-size:12px">${L('Log in for price')}</span>`}</div>`).join(''):''}
+ ${dishes.length?`<div class="sec"><h3>${L('Items & dishes')}</h3></div>`+dishes.map(d=>`<div class="item" role="button" tabindex="0" onclick="openShop(${d.m.id})">${tileHtml(d.i.name,d.m.vertical,d.i.imageUrl)}<div class="tx"><b>${esc(d.i.name)}</b><div class="mut">${esc(d.m.name)}</div></div>${authed&&d.i.priceEtb!=null?`<span class="pr">${br(d.i.priceEtb)}</span>`:`<span class="mut" style="font-size:12px">${L('Log in for price')}</span>`}</div>`).join(''):''}
  <div class="sec"><h3>${L('Shops & restaurants')}</h3></div>${ms.length?`<div class="lst">${ms.map(m=>rcard(m)).join('')}</div>`:`<div class="card">${L('No match. Try another word.')}</div>`}`}
 function searchUpdate(v){S.q=v;const el=document.getElementById('sres');if(el)el.innerHTML=searchResultsHtml()}
 function searchPage(){const srt=S.sort||'near';
  return `<div class="view"><input id="q" type="search" style="width:100%;border-radius:99px;padding:13px 18px" aria-label="${L('Search')}" placeholder="${L('Type a shop or item name')}" value="${esc(S.q||'')}" oninput="searchUpdate(this.value)" onkeydown="if(event.key=='Enter'){saveRecent(this.value);this.blur()}">
  <div class="pills" style="margin:12px 0">${[['near','Nearest'],['fast','Fastest'],['cheap','Cheapest delivery']].map(x=>`<button class="pill2 ${srt==x[0]?'on':''}" onclick="S.sort='${x[0]}';draw()">${L(x[1])}</button>`).join('')}</div>
  <div id="sres">${searchResultsHtml()}</div></div>`}
-function itemRow(m,i,cart,obs){const authed=!!S.tok,showPrice=authed&&i.priceEtb!=null,c=cart.find(x=>x.id==i.id);return `<div class="item">${tileHtml(i.name,m.vertical)}<div class="tx"><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}</div>${obs?`<button type="button" class="alt" style="padding:5px 10px;min-height:32px;font-size:12px" onclick="promptOrderAuth()">${L(!authed?'Log in':'View only')}</button>`:c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" aria-label="${L('Add')} ${esc(i.name)}" onclick="addI(${m.id},${i.id},1)">+</button>`}</div>`}
-function shopPage(){const m=S.merchants.find(x=>x.id==S.mer);if(!m)return '';const authed=!!S.tok,obs=S.gate=='observe'||!authed,q=obs?null:(S.qs||{})[m.id],tooFar=!!(q&&!q.inZone),cart=(obs||tooFar)?[]:(S.cartM==m.id?S.cart:[]),img=shopImg(m),baseFee=Math.max(25,(m.zone&&m.zone.baseFee)||25),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);
+function itemRow(m,i,cart,obs){const authed=!!S.tok,showPrice=authed&&i.priceEtb!=null,c=cart.find(x=>x.id==i.id);return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}</div>${obs?`<button type="button" class="alt" style="padding:5px 10px;min-height:32px;font-size:12px" onclick="promptOrderAuth()">${L(!authed?'Log in':'View only')}</button>`:c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" aria-label="${L('Add')} ${esc(i.name)}" onclick="addI(${m.id},${i.id},1)">+</button>`}</div>`}
+function shopPage(){const m=S.merchants.find(x=>x.id==S.mer);if(!m)return '';const authed=!!S.tok,obs=S.gate=='observe'||!authed,q=obs?null:(S.qs||{})[m.id],tooFar=!!(q&&!q.inZone),cart=(obs||tooFar)?[]:(S.cartM==m.id?S.cart:[]),img=shopImg(m),baseFee=Math.max(30,(m.zone&&m.zone.baseFee)||30),maxKm=Math.max(10,(m.zone&&m.zone.maxRadiusKm)||10);
  return `<div class="view"><div class="shophead${img?' has-img':''}" style="background:${grad(m.name)}"><button class="back" aria-label="${L('Back')}" onclick="S.mer=null;draw()">${ico('arrowLeft',18)}</button><span class="big">${shopEmoji(m)}</span>${img?`<img class="ph" src="${esc(img)}" alt="${esc(m.name)}" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>
  <div class="card shop-sheet"><h2 style="margin:0;font-size:26px">${esc(m.name)}</h2><div class="mut" style="margin-top:4px">${L(m.vertical)} · ${esc(m.address||m.zone.name)}</div>${m.vertical=='Construction Material'?`<div class="mut" style="margin-top:6px">${ico('bike',14,'si')} ${L('Motorbike delivery only — compact tools & supplies')}</div>`:''}${q?`<div class="mini"><span>${ico('clock',14)} ${q.etaMin}–${q.etaMax} ${L('min')}</span><span aria-hidden="true">·</span><span>${ico('bike',14)} ${br(q.fee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${q.distanceKm.toFixed(1)} ${L('km')}</span></div>`:authed?`<div class="mini"><span>${ico('bike',14)} ${L('From')} ${br(baseFee)}</span><span aria-hidden="true">·</span><span>${ico('pin',14)} ${maxKm} ${L('km')}</span></div>`:`<div class="mini"><span>${ico('pin',14)} ${maxKm} ${L('km')}</span><span aria-hidden="true">·</span><span>${L('Log in to view item & delivery prices')}</span></div>`}${obs?`<p class="mut" style="margin:8px 0 0"><b>${L('Observe only')}</b> · ${L('Log in to view item & delivery prices')} · <a href="#login" onclick="S.observe=false;goLogin();return false">${L('Log in')}</a></p>`:tooFar?`<p class="err">${L('This shop is too far from you.')} ${L('We deliver up to')} ${q.maxKm} ${L('km')}</p>`:''}</div>
  <h3 class="sec" style="margin:14px 2px 10px">${L('Menu')}</h3>${m.items.map(i=>itemRow(m,i,cart,obs||tooFar)).join('')||`<div class="card">${L('No items available right now.')}</div>`}</div>`}
@@ -1996,7 +2063,7 @@ function trackCard(o){const i=ST.indexOf(o.status),pct=Math.round(i/4*100),prev=
  return `<div class="card ocard ocard-${esc(o.status)}${chg?' ocard-bump':''}" data-oid="${o.id}"><div class="row"><b>${esc(o.merchant.name)} <span class="mut mono">#${o.id}</span></b>${statusPillHtml(o.status)}</div><div class="track st-${esc(o.status)}"><div class="fill" style="width:${spct}%"${chg?` data-tw="${pct}%"`:''}></div><span class="rider live" style="left:${Math.max(4,spct)}%;border-color:${scol};background:${scol}"${chg?` data-tl="${Math.max(4,pct)}%"`:''}>${ico('bike',15)}</span></div><div class="steps5 st-${esc(o.status)}">${Ls.map((x,k)=>`<div class="${k<=i?'d':''}${k===i?' cur':''}${chg&&k>pi&&k<=i?' step-pop':''}"><span class="e">${x[0]}</span>${L(x[1])}</div>`).join('')}</div>
  <p class="ostatus${chg?' ostatus-in':''}" style="color:${scol}"><b>${L(LBL[o.status])}</b>${left!=null?` <span class="mut">· ${L('arriving in about')} ${left} ${L('min')}</span>`:''}</p><div class="mut">${o.items.map(x=>x.qty+'× '+esc(x.name)).join(', ')}</div><div class="mut">${drLine} · ${br(o.total)}</div>${o.deliveryNote?`<div class="mut">${ico('note',14,'si')}${esc(o.deliveryNote)}</div>`:''}${o.status=='CONFIRMED'||(o.status=='PREPARING'&&!o.driver)?`<p><button class="alt" onclick="cancel(${o.id})">${L('Cancel order')}</button></p>`:''}</div>`}
 function pastCard(o){const x=o.status=='CANCELLED',m=S.merchants.find(z=>z.id==o.merchantId),d=new Date(o.createdAt).toLocaleDateString(undefined,{day:'numeric',month:'short'}),justDone=_ordSt[o.id]&&_ordSt[o.id]!==o.status&&o.status=='DELIVERED';
- return `<div class="item${justDone?' item-delivered':''}">${tileHtml(o.merchant.name,m?m.vertical:'Food',m?shopImg(m):IMG.k)}<div class="tx"><div class="row" style="gap:6px;align-items:center"><b>${esc(o.merchant.name)}</b>${statusPillHtml(o.status)}</div><div class="mut">${d} · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="pr">${br(o.total)}${o.refunded?' · '+L('Refunded'):''}</div></div><button class="alt" onclick="reorder(${o.id})">${L('Order again')}</button></div>`}
+ return `<div class="item${justDone?' item-delivered':''}">${tileHtml(o.merchant.name,m?m.vertical:'Food',m?shopImg(m):'')}<div class="tx"><div class="row" style="gap:6px;align-items:center"><b>${esc(o.merchant.name)}</b>${statusPillHtml(o.status)}</div><div class="mut">${d} · ${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div><div class="pr">${br(o.total)}${o.refunded?' · '+L('Refunded'):''}</div></div><button class="alt" onclick="reorder(${o.id})">${L('Order again')}</button></div>`}
 async function reorder(id){if(!locNow()&&!(await ensureOrderLocation()))return;const o=S.orders.find(x=>x.id==id);if(!o)return;const m=S.merchants.find(x=>x.id==o.merchantId);if(!m)return toast(L('This shop is not available right now.'));
  const cart=[];o.items.forEach(it=>{const mi=m.items.find(x=>x.name==it.name);if(mi)cart.push({id:mi.id,p:mi.priceEtb,name:mi.name,n:it.qty})});
  if(!cart.length)return toast(L('Those items are not available anymore.'));S.cart=cart;S.cartM=m.id;S.mer=m.id;S.cartOpen=true;S.checkoutKey=null;saveDraft();draw();scrollTo(0,0)}
@@ -2014,7 +2081,7 @@ function tgNativeHref(url){
   return 'tg://resolve?domain='+encodeURIComponent(user)+(st?'&start='+encodeURIComponent(st):'');
  }catch{return ''}
 }
-function tgMissing(){pop(L('Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.'),L('Telegram Bot'))}
+function tgMissing(){pop(L('Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin - Telegram Bot.'),L('Telegram Bot'))}
 function openTgSheet(url){
  if(!url)return tgMissing();
  const appUrl=tgNativeHref(url);
@@ -2174,6 +2241,6 @@ try{S.auth=localStorage.getItem('dmKnown')?'login':'signup'}catch{S.auth='signup
 try{S.lang=localStorage.getItem('dmLang')||((navigator.language||'').startsWith('am')?'am':'en')}catch{S.lang='en'}
 try{applyTheme(localStorage.getItem('dmTheme')==='light'?'light':'dark')}catch{applyTheme('dark')}
 document.documentElement.lang=S.lang=='am'?'am':'en';
-Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያ አውርድ','Get App':'መተግበሪያ','Install':'አውርድ','Download Android App':'የአንድሮይድ መተግበሪያ ያውርዱ','Download App':'መተግበሪያውን ያውርዱ','App for iOS soon':'የiOS መተግበሪያ በቅርቡ','iPhone & iOS':'iPhone እና iOS','iPhone / iOS ordering':'በiPhone / iOS ማዘዝ','The GO DELIVERY iOS app for iPhone is coming soon. You can place your order right now by calling us or using our Telegram Bot, or continue browsing on this website.':'የGO DELIVERY የiPhone (iOS) መተግበሪያ በቅርቡ ይለቀቃል። ለጊዜው በስልክ በመደወል ወይም በቴሌግራም ቦታችን አሁኑኑ ማዘዝ ይችላሉ።','Order via Telegram Bot':'በቴሌግራም ቦት ይዘዙ','Call 0983058537 to Order':'ለማዘዝ 0983058537 ይደውሉ','Call 0986635784 to Order':'ለማዘዝ 0986635784 ይደውሉ','Continue on Website':'በድረ-ገጹ ይቀጥሉ','Checking Android app package…':'የአንድሮይድ መተግበሪያ በመፈተሽ ላይ…','Downloading Android app…':'መተግበሪያው እየወረደ ነው…','Android app is being prepared':'የአንድሮይድ መተግበሪያ እየተዘጋጀ ነው','The latest GO DELIVERY Android app is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android app is updated.':'የአንድሮይድ መተግበሪያው ገና አልተጫነም። እስከዚያው በድረ-ገጹ ወይም በቴሌግራም ቦታችን ማዘዝ ይችላሉ።','Official GO DELIVERY Android app for fast ordering and live tracking.':'ኦፊሴላዊ የGO DELIVERY አንድሮይድ መተግበሪያ።','How to install on Android':'በአንድሮይድ ስልክ ላይ እንዴት ይጫናል','Tap "Download App" above to save the Android installer file.':'ከላይ «መተግበሪያውን ያውርዱ» የሚለውን ይንኩ።','Open the downloaded file from your notification bar or Downloads folder.':'የወረደውን ፋይል ከማሳወቂያ ወይም Downloads ይክፈቱ።','If Android prompts once, allow installs from your browser, then tap Install.':'ስልክዎ ከጠየቀ ፈቃድ ሰጥተው Install የሚለውን ይንኩ።','Local notification preview shown (device push pending).':'ማሳወቂያ በስክሪኑ ላይ ታይቷል።','Close':'ዝጋ','Refresh app':'መተግበሪያውን አድስ','Open Telegram App':'ቴሌግራም ክፈት','Open in Browser (t.me)':'በብራውዘር ክፈት (t.me)','Clear':'ባዶ አድርግ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ አሳይ','is coming soon.':'በቅርቡ ይጀምራል።','We launch in Durame first.':'መጀመሪያ በዱራሜ ጀምረናል።','Asking rider':'አድራሽ እየተጠየቀ ነው','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'መመልከቻ ብቻ','View only':'ለማየት ብቻ','Observe Durame':'የዱራሜ ሱቆችን ይዩ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ትዕዛዝ የሚቀበለው ከዱራሜ በ10 ኪ.ሜ ክልል ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያሉ ሁሉ መመልከት ይችላሉ፤ ለማዘዝ ግን ከዱራሜ 10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ሱቆችን ለማየት፣ ቦታዎን ለመላክ እና በቀጥታ ለማዘዝ የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin → Telegram Bot.':'TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN በሰርቨሩ ላይ ያስገቡ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይንኩ','Open Telegram':'ቴሌግራም ክፈት','Choose how to open':'እንዴት መክፈት ይፈልጋሉ',' — tap Start (/start) in Telegram to browse & order.':' — ለማዘዝ በቴሌግራም Start (/start) ይንኩ።'});
+Object.assign(AM,{'Menu':'ማውጫ','Quick actions':'ፈጣን አገልግሎቶች','Call to order':'በስልክ ለማዘዝ ይደውሉ','Install app':'መተግበሪያ አውርድ','Get App':'መተግበሪያ','Install':'አውርድ','Download Android App':'የአንድሮይድ መተግበሪያ ያውርዱ','Download App':'መተግበሪያውን ያውርዱ','App for iOS soon':'የiOS መተግበሪያ በቅርቡ','iPhone & iOS':'iPhone እና iOS','iPhone / iOS ordering':'በiPhone / iOS ማዘዝ','The GO DELIVERY iOS app for iPhone is coming soon. You can place your order right now by calling us or using our Telegram Bot, or continue browsing on this website.':'የGO DELIVERY የiPhone (iOS) መተግበሪያ በቅርቡ ይለቀቃል። ለጊዜው በስልክ በመደወል ወይም በቴሌግራም ቦታችን አሁኑኑ ማዘዝ ይችላሉ።','Order via Telegram Bot':'በቴሌግራም ቦት ይዘዙ','Call 0983058537 to Order':'ለማዘዝ 0983058537 ይደውሉ','Call 0986635784 to Order':'ለማዘዝ 0986635784 ይደውሉ','Continue on Website':'በድረ-ገጹ ይቀጥሉ','Checking Android app package…':'የአንድሮይድ መተግበሪያ በመፈተሽ ላይ…','Downloading Android app…':'መተግበሪያው እየወረደ ነው…','Android app is being prepared':'የአንድሮይድ መተግበሪያ እየተዘጋጀ ነው','The latest GO DELIVERY Android app is not uploaded yet. You can order right here on the website or open our Telegram bot while the Android app is updated.':'የአንድሮይድ መተግበሪያው ገና አልተጫነም። እስከዚያው በድረ-ገጹ ወይም በቴሌግራም ቦታችን ማዘዝ ይችላሉ።','Official GO DELIVERY Android app for fast ordering and live tracking.':'ኦፊሴላዊ የGO DELIVERY አንድሮይድ መተግበሪያ።','How to install on Android':'በአንድሮይድ ስልክ ላይ እንዴት ይጫናል','Tap "Download App" above to save the Android installer file.':'ከላይ «መተግበሪያውን ያውርዱ» የሚለውን ይንኩ።','Open the downloaded file from your notification bar or Downloads folder.':'የወረደውን ፋይል ከማሳወቂያ ወይም Downloads ይክፈቱ።','If Android prompts once, allow installs from your browser, then tap Install.':'ስልክዎ ከጠየቀ ፈቃድ ሰጥተው Install የሚለውን ይንኩ።','Local notification preview shown (device push pending).':'ማሳወቂያ በስክሪኑ ላይ ታይቷል።','Close':'ዝጋ','Refresh app':'መተግበሪያውን አድስ','Open Telegram App':'ቴሌግራም ክፈት','Open in Browser (t.me)':'በብራውዘር ክፈት (t.me)','Clear':'ባዶ አድርግ','Switched cart to':'ጋሪው ተቀይሯል ወደ','Test as if I am in Durame':'በዱራሜ እንዳለሁ አሳይ','is coming soon.':'በቅርቡ ይጀምራል።','We launch in Durame first.':'መጀመሪያ በዱራሜ ጀምረናል።','Asking rider':'አድራሽ እየተጠየቀ ነው','Theme':'ገጽታ','Dark':'ጨለማ','Light':'ብሩህ','Choose light or dark mode for the app.':'ለመተግበሪያው ብሩህ ወይም ጨለማ ገጽታ ይምረጡ።','Settings':'ቅንብሮች','base':'መነሻ','first':'መጀመሪያ','Observe only':'መመልከቻ ብቻ','View only':'ለማየት ብቻ','Observe Durame':'የዱራሜ ሱቆችን ይዩ','From':'ከ','Up to':'እስከ','Ordering is available within 10 km of Durame only.':'ትዕዛዝ የሚቀበለው ከዱራሜ በ10 ኪ.ሜ ክልል ውስጥ ብቻ ነው።','Anyone in Ethiopia can observe the app, or move within 10 km of Durame to order.':'በኢትዮጵያ ውስጥ ያሉ ሁሉ መመልከት ይችላሉ፤ ለማዘዝ ግን ከዱራሜ 10 ኪ.ሜ ውስጥ መሆን አለብዎት።','You are viewing the app from outside Durame’s':'ከዱራሜ','delivery zone. Browsing is open across Ethiopia, and ordering is available within':'የማድረሻ ክልል ውጭ ሆነው እየተመለከቱ ነው። በመላው ኢትዮጵያ ማየት ይቻላል፤ ማዘዝ ግን በ','of Durame only.':'ውስጥ በዱራሜ ብቻ ነው።','Telegram Bot':'ቴሌግራም ቦት','Open Telegram Bot':'ቴሌግራም ቦትን ክፈት','Open Telegram to Link':'ለማገናኘት ቴሌግራምን ክፈት','Linked':'ተገናኝቷል','Not linked':'አልተገናኘም','Link Telegram':'ቴሌግራም አገናኝ','Unlink':'ግንኙነት አቋርጥ','Open our actual Telegram bot to browse, share location, order directly, and get live status updates.':'ሱቆችን ለማየት፣ ቦታዎን ለመላክ እና በቀጥታ ለማዘዝ የቴሌግራም ቦታችንን ይክፈቱ።','Set TELEGRAM_BOT_USERNAME and TELEGRAM_BOT_TOKEN in your server environment variables, then set the webhook in Admin - Telegram Bot.':'TELEGRAM_BOT_USERNAME እና TELEGRAM_BOT_TOKEN በሰርቨሩ ላይ ያስገቡ።','Tap "Open Telegram to Link" to finish linking in Telegram':'ግንኙነቱን ለመጨረስ «ለማገናኘት ቴሌግራምን ክፈት» የሚለውን ይንኩ','Open Telegram':'ቴሌግራም ክፈት','Choose how to open':'እንዴት መክፈት ይፈልጋሉ',' — tap Start (/start) in Telegram to browse & order.':' — ለማዘዝ በቴሌግራም Start (/start) ይንኩ።','Choose':'ይምረጡ','Flavor':'ጣዕም','Included':'ተካቷል','Free':'ነፃ','Optional add-ons':'ተጨማሪ አማራጮች','Set Admin Password':'የአስተዳዳሪ ይለፍ ቃል ያዘጋጁ','First-time setup for admin login':'የመጀመሪያ ጊዜ የአስተዳዳሪ ይለፍ ቃል ማዘጋጃ','Save password & log in':'አስቀምጠህ ግባ','Confirm password':'የይለፍ ቃል አረጋግጥ','Passwords do not match.':'የይለፍ ቃሎች አይመሳሰሉም።'});
 (async function boot(){try{if(!sessionStorage.getItem('gd_v_sent')){sessionStorage.setItem('gd_v_sent','1');fetch(API+'/visit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({mode:standalone()?'app':'web'})}).catch(()=>{})}}catch{}loadCfg();api('/telegram/bot').then(r=>{S.tgBot=r;deferDraw()}).catch(()=>{});try{const d=JSON.parse(localStorage.getItem('dm1')||'null');if(d){if(d.city)S.city=d.city;if(d.pos)S.pos=d.pos;if(d.tok)localStorage.setItem('dm1',JSON.stringify({city:d.city,pos:d.pos}))}}catch{}const go=new URLSearchParams(location.search).get('go');if(go==='support'){setTimeout(()=>{const el=document.getElementById('dm-contact');if(el)el.scrollIntoView({behavior:'smooth'})},350)}try{const sess=await api('/auth/session');if(sess&&sess.authenticated&&sess.user){Object.assign(S,{tok:true,user:sess.user,city:S.city||sess.city||{id:1,name:'Durame',brand:'DURAMEGO'},gate:'ok'});if(go==='orders')S.tab='orders';save();live();load()}}catch{}draw();wake()})();
 </script><script src="guest.js"></script><script src="phase1.js"></script><script src="phase2.js"></script><script src="phase3.js"></script><script src="glass.js"></script><script src="phase4.js"></script><script src="landing.js"></script></body></html>

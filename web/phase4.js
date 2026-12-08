@@ -502,10 +502,22 @@ window.openAddOnsDlg=function(mid,iid){
  closeDlg();
  const d=document.createElement('div');d.id='dlg';d.className='dlg';
  let qty=1;
+ const choices=opts.filter(o=>o.kind==='choice');
+ const addons=opts.filter(o=>o.kind!=='choice');
+ const groups=[];const groupMap=new Map();
+ choices.forEach(o=>{
+  const g=o.group||'Flavor';
+  if(!groupMap.has(g)){const arr=[];groupMap.set(g,arr);groups.push([g,arr])}
+  groupMap.get(g).push(o);
+ });
+ const selectedChoices={};
+ groups.forEach(([g,arr])=>{if(arr.length)selectedChoices[g]=arr[0].name});
  const chosen=new Set();
+ const selectedList=()=>[...Object.values(selectedChoices),...chosen];
  const calc=()=>{
+  const sel=new Set(selectedList());
   let add=0;
-  opts.forEach(o=>{if(chosen.has(o.name))add+=Number(o.priceEtb||0)});
+  opts.forEach(o=>{if(sel.has(o.name))add+=Number(o.priceEtb||0)});
   return (Number(i.priceEtb||0)+add)*qty;
  };
  const syncBtn=()=>{
@@ -513,19 +525,25 @@ window.openAddOnsDlg=function(mid,iid){
   if(qn)qn.textContent=String(qty);
   if(btn)btn.textContent=`${L('Add to cart')} · ${br(calc())}`;
  };
+ const choiceHtml=groups.map(([g,arr],gIdx)=>`<div style="margin:12px 0 6px;font-weight:700">${esc(L('Choose'))} ${esc(L(g))}</div>
+  <div style="display:grid;gap:6px">${arr.map((o,oIdx)=>`<label class="card" style="margin:0;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span style="display:flex;align-items:center;gap:8px"><input type="radio" name="optgrp_${gIdx}" data-choice-grp="${esc(g)}" data-opt="${esc(o.name)}" ${oIdx===0?'checked':''}><span>${esc(o.name)}</span></span><b class="mono">${o.priceEtb>0?'+'+br(o.priceEtb):L('Included')}</b></label>`).join('')}</div>`).join('');
+ const addonHtml=addons.length?`<div style="margin:12px 0 6px;font-weight:700">${L('Optional add-ons')}</div>
+  <div style="display:grid;gap:6px">${addons.map(o=>`<label class="card" style="margin:0;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-opt="${esc(o.name)}"><span>${esc(o.name)}</span></span><b class="mono">${o.priceEtb>0?'+'+br(o.priceEtb):L('Free')}</b></label>`).join('')}</div>`:'';
  d.innerHTML=`<div class="dbox" role="dialog" aria-modal="true" style="max-width:460px;max-height:90vh;overflow:auto">
   <div class="row"><h3 style="margin:0">${esc(i.name)}</h3><button type="button" class="alt" style="min-height:34px;padding:4px 10px" onclick="closeDlg()">✕</button></div>
   <div class="mut" style="margin-top:2px">${br(i.priceEtb)} · ${esc(m.name)}</div>
-  <div style="margin:12px 0 6px;font-weight:700">${L('Optional add-ons')}</div>
-  <div style="display:grid;gap:6px">${opts.map((o,idx)=>`<label class="card" style="margin:0;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-opt="${esc(o.name)}"><span>${esc(o.name)}</span></span><b class="mono">${o.priceEtb>0?'+'+br(o.priceEtb):'Free'}</b></label>`).join('')}</div>
+  ${choiceHtml}${addonHtml}
   <div class="row" style="margin-top:14px">
    <div class="step"><button type="button" id="ao_m">−</button><b id="ao_q">1</b><button type="button" id="ao_p">+</button></div>
-   <button type="button" id="ao_add" style="flex:1;margin-left:10px">${L('Add to cart')} · ${br(i.priceEtb)}</button>
+   <button type="button" id="ao_add" style="flex:1;margin-left:10px">${L('Add to cart')} · ${br(calc())}</button>
   </div>
  </div>`;
  d.addEventListener('click',e=>{if(e.target===d)closeDlg()});
  document.body.append(d);
- d.querySelectorAll('input[data-opt]').forEach(cb=>{
+ d.querySelectorAll('input[type="radio"][data-choice-grp]').forEach(rb=>{
+  rb.onchange=()=>{if(rb.checked){selectedChoices[rb.dataset.choiceGrp]=rb.dataset.opt;syncBtn()}};
+ });
+ d.querySelectorAll('input[type="checkbox"][data-opt]').forEach(cb=>{
   cb.onchange=()=>{cb.checked?chosen.add(cb.dataset.opt):chosen.delete(cb.dataset.opt);syncBtn()};
  });
  d.querySelector('#ao_m').onclick=()=>{qty=Math.max(1,qty-1);syncBtn()};
@@ -536,12 +554,13 @@ window.openAddOnsDlg=function(mid,iid){
   const q=(S.qs||{})[mid];
   if(q&&!q.inZone){toast(L('Ordering is available within 10 km of Durame only.'));return}
   if(S.cartM!==mid){if(S.cartM!=null&&S.cart.length)toast(L('Switched cart to')+' '+m.name);S.cart=[];S.cartM=mid}
-  const sel=[...chosen];
-  const extra=opts.filter(o=>chosen.has(o.name)).reduce((s,o)=>s+Number(o.priceEtb||0),0);
+  const sel=selectedList();
+  const selSet=new Set(sel);
+  const extra=opts.filter(o=>selSet.has(o.name)).reduce((s,o)=>s+Number(o.priceEtb||0),0);
   const key=cartOptKey(i.id,sel);
   let line=S.cart.find(x=>(x.optKey||cartOptKey(x.id,x.options))===key);
   if(!line){
-   line={id:i.id,p:i.priceEtb+extra,basePrice:i.priceEtb,name:sel.length?`${i.name} (+${sel.join(', ')})`:i.name,options:sel,optKey:key,n:0};
+   line={id:i.id,p:i.priceEtb+extra,basePrice:i.priceEtb,name:sel.length?`${i.name} (${sel.join(', ')})`:i.name,options:sel,optKey:key,n:0};
    S.cart.push(line);
   }
   line.n=Math.min(20,line.n+qty);
@@ -578,7 +597,7 @@ itemRow=function(m,i,cart,obs){
   const c=cart.find(x=>x.id==i.id);
   ctrl=c?`<div class="step"><button aria-label="−" onclick="addI(${m.id},${i.id},-1)">−</button><b>${c.n}</b><button aria-label="+" onclick="addI(${m.id},${i.id},1)">+</button></div>`:`<button class="add" onclick="addI(${m.id},${i.id},1)">+</button>`;
  }
- return `<div class="item">${tileHtml(i.name,m.vertical)}<div class="tx"><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}${optHint}</div>${ctrl}</div>`;
+ return `<div class="item">${tileHtml(i.name,m.vertical,i.imageUrl)}<div class="tx"><b>${esc(i.name)}</b>${showPrice?`<div class="pr">${br(i.priceEtb)}</div>`:`<div class="mut" style="font-size:12px">${L('Log in for price')}</div>`}${optHint}</div>${ctrl}</div>`;
 };
 
 const _p4ShopPage=shopPage;
@@ -729,7 +748,7 @@ window.submitErrand=async function(){
  if(!/^\d{9,15}$/.test(rPhone))return toast(L('Enter valid receiver phone number (09XXXXXXXX).'));
  const q=S.errandQuote;
  if(q&&!q.inZone)return toast(L('Pickup and drop-off must both be within Durame delivery zone.'));
- const fee=q?q.fee:35,disc=calcPointsDiscount(0,fee,true),finalTotal=Math.max(0,fee+(er.tip||0)-disc);
+ const fee=q?q.fee:30,disc=calcPointsDiscount(0,fee,true),finalTotal=Math.max(0,fee+(er.tip||0)-disc);
  const method=finalTotal===0?'CASH':(S.payMethod||'CASH');
  if(finalTotal>0&&method!=='CASH'){
   const cleanRef=(S.payRef||'').trim();
@@ -773,7 +792,7 @@ window.submitErrand=async function(){
 };
 
 function errandPage(){
- const er=S.er||{},q=S.errandQuote,fee=q?q.fee:35,tip=er.tip||0,surge=(q&&q.surgeFee)||0;
+ const er=S.er||{},q=S.errandQuote,fee=q?q.fee:30,tip=er.tip||0,surge=(q&&q.surgeFee)||0;
  const disc=calcPointsDiscount(0,fee,true),finalTotal=Math.max(0,fee+tip-disc);
  const spots=(typeof visibleLandmarks==='function'?visibleLandmarks():[]).slice(0,8);
  return `<div class="view">
@@ -820,7 +839,7 @@ homePage=function(){
  const qs=Object.values(S.qs||{});
  const maxSurge=qs.reduce((m,q)=>Math.max(m,q.surgeFee||0),0);
  const surgePill=maxSurge>0?`<div class="card" style="margin:0 0 10px;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);display:flex;align-items:center;justify-content:space-between;gap:8px"><span>⛈️ <b>${L('Rain / Rush Surge')} active</b></span><span class="pill w">+${br(maxSurge)}</span></div>`:'';
- const errandBanner=`<div class="errand-hero" role="button" tabindex="0" onclick="openErrandPage()" onkeydown="if(event.key=='Enter')openErrandPage()"><div><div style="font-weight:800;font-size:16px">📦 ${L('Send Anything')}</div><div class="mut" style="font-size:12.5px;margin-top:2px">${L('Courier pickup & drop-off across Durame')}</div></div><span class="pill" style="background:#F58220;color:#fff">${L('Request Pickup')} →</span></div>`;
+ const errandBanner=`<div class="errand-hero" role="button" tabindex="0" onclick="openErrandPage()" onkeydown="if(event.key=='Enter')openErrandPage()"><div><div style="font-weight:800;font-size:16px">📦 ${L('Send Anything')}</div><div class="mut" style="font-size:12.5px;margin-top:2px">${L('Courier pickup & drop-off across Durame')}</div></div><span class="pill" style="background:#F58220;color:#fff">${L('Request Pickup')}</span></div>`;
  let reordHtml='';
  if(S.tok&&Array.isArray(S.orders)){
   const seen=new Set(),picks=[];
@@ -855,7 +874,7 @@ trackCard=function(o){
  const payHtml=`<div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px;flex-wrap:wrap">${payStatusPill(o)}${o.paymentMethod&&o.paymentMethod!=='CASH'?`<button type="button" class="alt" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="viewMyPaymentProof(${o.id})">${L('View payment proof')}</button>`:''}</div>`;
  const bHtml=badges.length?`<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px;flex-wrap:wrap">${badges.join('')}</div>`:'';
  if(o.orderType==='ERRAND'&&o.pickupAddress){
-  h=h.replace('</p><div class="mut">', '</p><div class="mut">📍 Pickup: '+esc(o.pickupAddress)+(o.receiverName?' → '+esc(o.receiverName):'')+'</div><div class="mut">');
+  h=h.replace('</p><div class="mut">', '</p><div class="mut">📍 Pickup: '+esc(o.pickupAddress)+(o.receiverName?' · To: '+esc(o.receiverName):'')+'</div><div class="mut">');
  }
  return h.replace(/<\/div>\s*$/,bHtml+payHtml+'</div>');
 };
@@ -1106,7 +1125,7 @@ function renderHourlyBars(hourly){
 function adminLeaderboardCard(){
  const lb=S.drvLead;
  if(!lb||!Array.isArray(lb.leaders)||!lb.leaders.length)return '';
- return `<h3 style="margin:14px 0 8px">Weekly Rider Leaderboard (${esc(lb.weekFrom)} → ${esc(lb.weekTo)})</h3>
+ return `<h3 style="margin:14px 0 8px">Weekly Rider Leaderboard (${esc(lb.weekFrom)} – ${esc(lb.weekTo)})</h3>
  <div class="card tw"><table><tr class="hd"><th>Rank<th>Rider<th>Vehicle<th>7d Trips<th>Rating</tr>
  ${lb.leaders.map(d=>`<tr><td data-l="Rank"><b>#${d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b><td data-l="Vehicle">${esc(d.vehicle)}<td data-l="7d Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`★ ${d.rating} (${d.ratingCount})`:'—'}</tr>`).join('')}
  </table></div>`;
@@ -1132,7 +1151,7 @@ statsPanel=function(){
    <div class="adm-stat"><div class="adm-stat-k">Net profit</div><div class="adm-stat-v">${etb(pf.netProfit||0)}</div><div class="adm-stat-s">After ${etb(pf.pointsSubsidy||0)} GO Points</div></div>
    <div class="adm-stat"><div class="adm-stat-k">Prepaid volume</div><div class="adm-stat-v">${etb(pf.prepaidTotal||0)}</div><div class="adm-stat-s">${pf.prepaidCount||0} verified orders</div></div>
   </div>
-  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:#F59E0B">⏳ <b>${pf.unverifiedPrepaidCount}</b> prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments →</a></div>`:''}
+  ${pf.unverifiedPrepaidCount?`<div class="mut" style="margin-top:8px;color:#F59E0B">⏳ <b>${pf.unverifiedPrepaidCount}</b> prepaid order(s) waiting verification · <a href="#" onclick="S.atab='payments';draw();return false">Open Payments</a></div>`:''}
   <div class="mut" style="margin-top:6px;font-size:12px">Automatic daily closing summary sends to Admin Telegram every evening at 9:00 PM EAT (or via <code>/report</code>).</div>
  </div>`;
  const drvIdx=h.indexOf('<h3 style="margin:14px 0 8px">Drivers</h3>');
@@ -1149,7 +1168,7 @@ window.mPause=minutes=>act(async()=>{
 window.editItemOptions=function(id){
  const m=S.ms;if(!m)return;
  const it=(m.items||[]).find(x=>x.id==id);if(!it)return;
- const cur=Array.isArray(it.options)?it.options.map(o=>({name:o.name,priceEtb:o.priceEtb})):[];
+ const cur=Array.isArray(it.options)?it.options.map(o=>({name:o.name,priceEtb:o.priceEtb,...(o.kind?{kind:o.kind}:{}),...(o.group?{group:o.group}:{}) })):[];
  closeDlg();
  const d=document.createElement('div');d.id='dlg';d.className='dlg';
  const renderRows=()=>{
@@ -1222,7 +1241,7 @@ function driverLeadView(){
  const rows=lb.leaders||[];
  const meRow=rows.find(x=>x.isMe);
  return `<h2 style="margin:6px 0 8px">🏆 ${L('Weekly Rankings')}</h2>
-  <div class="mut" style="margin-bottom:10px">${esc(lb.weekFrom)} → ${esc(lb.weekTo)} (7-day EAT deliveries &amp; customer ratings)</div>
+  <div class="mut" style="margin-bottom:10px">${esc(lb.weekFrom)} – ${esc(lb.weekTo)} (7-day EAT deliveries &amp; customer ratings)</div>
   ${meRow?`<div class="adm-glass-hero"><div class="mut">Your weekly rank</div><div class="adm-hero-val">#${meRow.rank}</div><div class="adm-delta" style="margin-top:4px">${meRow.deliveries} ${L('deliveries')}${meRow.rating!=null?' · ★ '+meRow.rating:''}</div></div>`:''}
   <div class="card tw"><table><tr class="hd"><th>#<th>Rider<th>Vehicle<th>Trips<th>Rating</tr>
   ${rows.map(d=>`<tr${d.isMe?' style="background:rgba(37,137,255,.14)"':''}><td data-l="#"><b>${d.rank===1?'🥇':d.rank===2?'🥈':d.rank===3?'🥉':'#'+d.rank}</b><td data-l="Rider"><b>${esc(d.name)}</b>${d.isMe?' <span class="pill">You</span>':''}<td data-l="Vehicle">${esc(d.vehicle)}<td data-l="Trips"><b>${d.deliveries}</b><td data-l="Rating">${d.rating!=null?`★ ${d.rating}`:'—'}</tr>`).join('')||'<tr><td colspan="5">No drivers yet.</td></tr>'}
@@ -1257,7 +1276,7 @@ offerCardHtml=function(f){
  return `<div class="card offer-card"><div class="row"><b>${ico('bike',16,'si')}${L('New delivery request')} #${o.id}</b><span class="pill mono" data-exp="${esc(f.expiresAt)}">${gdFmtSec(sec)}</span></div><div class="offer-bar"><i data-bar-exp="${esc(f.expiresAt)}" style="width:${pct}%"></i></div><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:6px">${waveBadge}${errBadge}${prepBadge}</div>${titleLine}<div class="mut">${o.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')} · ${f.distanceKm.toFixed(1)} ${L('km')}</div><div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:var(--ok)">${L('You earn')} ${etb(f.youKeep)}</b> ${collectHtml}</div>${o.deliveryNote?`<div class="card" style="background:var(--note-bg);margin:8px 0">${ico('note',15,'si')}${esc(o.deliveryNote)}</div>`:''}
  <div class="gd-slide" data-slide-offer="${f.id}">
   <div class="gd-slide-fill"></div>
-  <div class="gd-slide-bg"><span class="gd-slide-no">← ${L('Decline')}</span><span class="gd-slide-ok">${L('Slide to accept')} →</span></div>
+  <div class="gd-slide-bg"><span class="gd-slide-no">${L('Decline')}</span><span class="gd-slide-ok">${L('Slide to accept')}</span></div>
   <div class="gd-slide-thumb" role="slider" aria-label="${esc(L('Slide right to accept, left to decline'))}" tabindex="0" onpointerdown="gdSlideStart(event,${f.id})">⇄</div>
  </div>
  <div class="row" style="margin-top:10px;gap:8px"><button type="button" class="alt" style="flex:1" onclick="dOffer(${f.id},'decline')">${L('Decline')}</button><button type="button" style="flex:2" onclick="dOffer(${f.id},'accept')">${L('Accept delivery')}</button></div></div>`;

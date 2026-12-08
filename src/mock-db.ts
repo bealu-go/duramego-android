@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { PrismaClient } from '@prisma/client'
+import { DURAME_FOOD_CATALOG } from './durame-catalog'
 
 type Row = Record<string, any>
 
@@ -78,79 +79,58 @@ export function createMockPrisma() {
   const adminHash = adminEnvPw ? bcrypt.hashSync(adminEnvPw, 10) : ''
   const now = new Date()
 
+  const merchantRows: Row[] = DURAME_FOOD_CATALOG.map((m, idx) => ({
+    id: idx + 1,
+    cityId: 1,
+    zoneId: m.zoneName === 'Durame North' ? 2 : 1,
+    name: m.name,
+    vertical: m.vertical,
+    lat: m.lat,
+    lon: m.lon,
+    commissionPct: 8,
+    active: true,
+    approved: true,
+    pausedUntil: null,
+    address: m.address,
+    imageUrl: null,
+    ownerId: idx === 0 ? 3 : null,
+  }))
+  const menuItemRows: Row[] = []
+  let nextMenuItemId = 1
+  DURAME_FOOD_CATALOG.forEach((m, mIdx) => {
+    const merchantId = mIdx + 1
+    for (const it of m.items) {
+      menuItemRows.push({
+        id: nextMenuItemId++,
+        merchantId,
+        name: it.name,
+        priceEtb: it.priceEtb,
+        available: true,
+        approved: true,
+        pendingName: null,
+        pendingPrice: null,
+        optionsJson: it.options?.length ? JSON.stringify(it.options) : null,
+        imageUrl: null,
+      })
+    }
+  })
+
   const store = {
     city: [
       { id: 1, name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
     ] as Row[],
     zone: [
-      { id: 1, cityId: 1, name: 'Durame Central', maxRadiusKm: 10, baseFee: 25 },
-      { id: 2, cityId: 1, name: 'Durame North', maxRadiusKm: 10, baseFee: 30 },
+      { id: 1, cityId: 1, name: 'Durame Central', maxRadiusKm: 10, baseFee: 30 },
+      { id: 2, cityId: 1, name: 'Durame North', maxRadiusKm: 10, baseFee: 35 },
     ] as Row[],
     user: [
       { id: 1, name: 'Durame Admin', phone: '0974550540', passwordHash: adminHash, role: 'ADMIN', referralCode: 'GO-ADMIN1', referredById: null, points: 0, createdAt: now },
       { id: 2, name: 'Selamawit K.', phone: '0911000002', passwordHash: demoHash, role: 'CUSTOMER', referralCode: 'GO-SELA2', referredById: null, points: 0, createdAt: now },
-      { id: 3, name: 'Kambata Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', referralCode: 'GO-KAMB3', referredById: null, points: 0, createdAt: now },
+      { id: 3, name: 'Success Owner', phone: '0911000003', passwordHash: demoHash, role: 'MERCHANT', referralCode: 'GO-SUCC3', referredById: null, points: 0, createdAt: now },
       { id: 4, name: 'Abebe T.', phone: '0911000004', passwordHash: demoHash, role: 'DRIVER', referralCode: 'GO-ABEB4', referredById: null, points: 0, createdAt: now },
     ] as Row[],
-    merchant: [
-      { id: 1, cityId: 1, zoneId: 1, name: 'Kambata Kitchen', vertical: 'Food', lat: 7.2355, lon: 37.9015, commissionPct: 8, active: true, approved: true, address: 'Main Square, Durame', ownerId: 3 },
-      { id: 2, cityId: 1, zoneId: 1, name: 'Durame Burger & Grill', vertical: 'Food', lat: 7.237, lon: 37.903, commissionPct: 8, active: true, approved: true, address: 'Stadium Road, Durame', ownerId: null },
-      { id: 3, cityId: 1, zoneId: 1, name: 'Green Valley Grocer', vertical: 'Grocery', lat: 7.2348, lon: 37.9008, commissionPct: 8, active: true, approved: true, address: 'Market Street, Durame', ownerId: null },
-      { id: 4, cityId: 1, zoneId: 2, name: 'Durame Hardware & Building', vertical: 'Construction Material', lat: 7.2382, lon: 37.9045, commissionPct: 8, active: true, approved: true, address: 'Market Road, Durame', ownerId: null },
-      { id: 5, cityId: 1, zoneId: 1, name: 'Buna & Bake Cafe', vertical: 'Food', lat: 7.2363, lon: 37.9024, commissionPct: 8, active: true, approved: true, address: 'Unity Square, Durame', ownerId: null },
-      { id: 6, cityId: 1, zoneId: 1, name: 'Durame Pizza House', vertical: 'Food', lat: 7.2342, lon: 37.9035, commissionPct: 8, active: true, approved: true, address: 'College Road, Durame', ownerId: null },
-      { id: 7, cityId: 1, zoneId: 2, name: 'Kambata Fresh Mart', vertical: 'Grocery', lat: 7.2389, lon: 37.9012, commissionPct: 8, active: true, approved: true, address: 'Bus Station Road, Durame', ownerId: null },
-      { id: 8, cityId: 1, zoneId: 1, name: 'Abay Super Market', vertical: 'Grocery', lat: 7.2351, lon: 37.9041, commissionPct: 8, active: true, approved: true, address: 'Commercial Street, Durame', ownerId: null },
-      { id: 9, cityId: 1, zoneId: 1, name: 'Hambericho Hardware & Tools', vertical: 'Construction Material', lat: 7.2335, lon: 37.9005, commissionPct: 8, active: true, approved: true, address: 'Commercial Street, Durame', ownerId: null },
-      { id: 10, cityId: 1, zoneId: 1, name: 'Durame Electronics & Gifts', vertical: 'Local Retail', lat: 7.2368, lon: 37.9009, commissionPct: 8, active: true, approved: true, address: 'Main Square, Durame', ownerId: null },
-      { id: 11, cityId: 1, zoneId: 2, name: 'Zema Fashion & Home', vertical: 'Local Retail', lat: 7.2377, lon: 37.9039, commissionPct: 8, active: true, approved: true, address: 'Stadium Road, Durame', ownerId: null },
-    ] as Row[],
-    menuItem: [
-      { id: 1, merchantId: 1, name: 'Special Kitfo', priceEtb: 450, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 2, merchantId: 1, name: 'Doro Wot', priceEtb: 420, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 3, merchantId: 1, name: 'Shiro Tegamino', priceEtb: 180, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 4, merchantId: 1, name: 'Beyaynetu', priceEtb: 200, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 5, merchantId: 2, name: 'Classic Beef Burger', priceEtb: 320, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 6, merchantId: 2, name: 'Cheese Burger', priceEtb: 360, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 7, merchantId: 2, name: 'Fresh Mango Juice', priceEtb: 110, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 8, merchantId: 3, name: 'Fresh Tomatoes (1kg)', priceEtb: 90, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 9, merchantId: 3, name: 'Red Onions (1kg)', priceEtb: 110, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 10, merchantId: 3, name: 'Teff Flour (5kg)', priceEtb: 650, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 11, merchantId: 4, name: 'Claw Hammer (16oz)', priceEtb: 480, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 12, merchantId: 4, name: 'Screwdriver Set (6 pcs)', priceEtb: 550, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 13, merchantId: 1, name: 'Tibs Firfir', priceEtb: 380, available: true, approved: false, pendingName: null, pendingPrice: null },
-      { id: 14, merchantId: 2, name: 'Crispy Fries', priceEtb: 140, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 15, merchantId: 3, name: 'Fresh Avocado (1kg)', priceEtb: 120, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 16, merchantId: 4, name: 'Measuring Tape (5m)', priceEtb: 220, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 17, merchantId: 5, name: 'Macchiato', priceEtb: 75, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 18, merchantId: 5, name: 'Ethiopian Buna (Pot)', priceEtb: 120, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 19, merchantId: 5, name: 'Chocolate Croissant', priceEtb: 145, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 20, merchantId: 5, name: 'Fresh Mango Smoothie', priceEtb: 135, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 21, merchantId: 6, name: 'Margherita Pizza', priceEtb: 390, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 22, merchantId: 6, name: 'Beef Special Pizza', priceEtb: 480, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 23, merchantId: 6, name: 'Chicken Shawarma Wrap', priceEtb: 310, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 24, merchantId: 6, name: 'Spaghetti Bolognese', priceEtb: 320, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 25, merchantId: 7, name: 'Sweet Bananas (1kg)', priceEtb: 95, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 26, merchantId: 7, name: 'Sunflower Cooking Oil (1L)', priceEtb: 320, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 27, merchantId: 7, name: 'Farm Fresh Eggs (12 pcs)', priceEtb: 180, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 28, merchantId: 7, name: 'Mineral Water (6 Pack)', priceEtb: 150, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 29, merchantId: 8, name: 'Whole Wheat Bread', priceEtb: 75, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 30, merchantId: 8, name: 'Fresh Milk (1L)', priceEtb: 110, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 31, merchantId: 8, name: 'Organic Honey (500g)', priceEtb: 550, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 32, merchantId: 9, name: 'Heavy-Duty Padlock & Keys', priceEtb: 420, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 33, merchantId: 9, name: 'PVC Pipe Glue (250ml)', priceEtb: 290, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 34, merchantId: 9, name: 'Insulated Electrical Tape (3x)', priceEtb: 165, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 35, merchantId: 10, name: 'USB-C Fast Charger', priceEtb: 450, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 36, merchantId: 10, name: 'Wireless Earbuds', priceEtb: 1200, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 37, merchantId: 10, name: 'Power Bank 10000mAh', priceEtb: 1450, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 38, merchantId: 10, name: 'Gift Box & Card Set', priceEtb: 650, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 39, merchantId: 11, name: 'Handwoven Cotton Scarf (Netela)', priceEtb: 750, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 40, merchantId: 11, name: 'Stainless Thermos Flask', priceEtb: 680, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 41, merchantId: 11, name: 'Scented Soy Candle Gift', priceEtb: 340, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 42, merchantId: 4, name: 'Silicone Sealant Tube (280ml)', priceEtb: 360, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 43, merchantId: 9, name: 'Paint Brush & Roller Set', priceEtb: 380, available: true, approved: true, pendingName: null, pendingPrice: null },
-      { id: 44, merchantId: 9, name: 'Work Gloves & Safety Glasses', priceEtb: 310, available: true, approved: true, pendingName: null, pendingPrice: null },
-    ] as Row[],
+    merchant: merchantRows,
+    menuItem: menuItemRows,
     driver: [
       { id: 1, cityId: 1, zoneId: 1, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: now, userId: 4 },
       { id: 2, cityId: 1, zoneId: 1, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: now, userId: null },
@@ -158,7 +138,7 @@ export function createMockPrisma() {
     order: [
       {
         id: 1, userId: 2, merchantId: 1, zoneId: 1, driverId: 1, orderType: 'SHOP', status: 'DELIVERED',
-        subtotal: 630, deliveryFee: 25, surgeFee: 0, tip: 20, pointsUsed: 0, pointsDiscount: 0, total: 675,
+        subtotal: 700, deliveryFee: 30, surgeFee: 0, tip: 20, pointsUsed: 0, pointsDiscount: 0, total: 750,
         custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
         errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
         paymentMethod: 'CASH', paymentStatus: 'PAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
@@ -172,7 +152,7 @@ export function createMockPrisma() {
       },
       {
         id: 2, userId: 2, merchantId: 1, zoneId: 1, driverId: null, orderType: 'SHOP', status: 'CONFIRMED',
-        subtotal: 420, deliveryFee: 25, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 455,
+        subtotal: 700, deliveryFee: 30, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 740,
         custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
         errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
         paymentMethod: 'CASH', paymentStatus: 'UNPAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
@@ -184,8 +164,8 @@ export function createMockPrisma() {
         createdAt: new Date(now.getTime() - 8 * 60000),
       },
       {
-        id: 3, userId: 2, merchantId: 2, zoneId: 1, driverId: null, orderType: 'SHOP', status: 'PREPARING',
-        subtotal: 430, deliveryFee: 25, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 465,
+        id: 3, userId: 2, merchantId: 3, zoneId: 1, driverId: null, orderType: 'SHOP', status: 'PREPARING',
+        subtotal: 700, deliveryFee: 30, surgeFee: 0, tip: 10, pointsUsed: 0, pointsDiscount: 0, total: 740,
         custLat: 7.236, custLon: 37.902, pickupLat: null, pickupLon: null, pickupAddress: null,
         errandTitle: null, errandDetails: null, receiverName: null, receiverPhone: null, scheduledFor: null,
         paymentMethod: 'CASH', paymentStatus: 'UNPAID', paymentRef: null, paymentProof: null, paymentVerifiedAt: null, paymentVerifiedById: null,
@@ -198,14 +178,14 @@ export function createMockPrisma() {
       },
     ] as Row[],
     orderItem: [
-      { id: 1, orderId: 1, name: 'Special Kitfo', qty: 1, price: 450 },
-      { id: 2, orderId: 1, name: 'Shiro Tegamino', qty: 1, price: 180 },
-      { id: 3, orderId: 2, name: 'Doro Wot', qty: 1, price: 420 },
-      { id: 4, orderId: 3, name: 'Classic Beef Burger', qty: 1, price: 320 },
-      { id: 5, orderId: 3, name: 'Fresh Mango Juice', qty: 1, price: 110 },
+      { id: 1, orderId: 1, name: 'Burger', qty: 1, price: 500 },
+      { id: 2, orderId: 1, name: 'Chips', qty: 1, price: 200 },
+      { id: 3, orderId: 2, name: 'Pizza Special', qty: 1, price: 700 },
+      { id: 4, orderId: 3, name: 'Wow Special Combo', qty: 1, price: 500 },
+      { id: 5, orderId: 3, name: 'Enjera Firfir', qty: 1, price: 200 },
     ] as Row[],
     setting: [
-      { key: 'feeBase', value: 25 },
+      { key: 'feeBase', value: 30 },
       { key: 'feeBaseKm', value: 1 },
       { key: 'feePerKm', value: 10 },
       { key: 'platformCut', value: 5 },
@@ -237,7 +217,7 @@ export function createMockPrisma() {
   }
 
   const nextId: Record<string, number> = {
-    city: 2, zone: 3, user: 5, merchant: 12, menuItem: 45, driver: 3,
+    city: 2, zone: 3, user: 5, merchant: merchantRows.length + 1, menuItem: menuItemRows.length + 1, driver: 3,
     order: 4, orderItem: 6, savedAddress: 2, pushSub: 1, otpRequest: 1,
     payout: 1, review: 2, notice: 3, dispatchOffer: 1, inquiry: 1, orderPinHistory: 1,
     referral: 1, pointTx: 1,
@@ -482,6 +462,7 @@ export function createMockPrisma() {
           d.active = d.active ?? true
           d.approved = d.approved ?? true
           d.pausedUntil = d.pausedUntil ?? null
+          d.imageUrl = d.imageUrl ?? null
         }
         if (model === 'menuItem') {
           d.available = d.available ?? true
@@ -489,6 +470,7 @@ export function createMockPrisma() {
           d.pendingName = d.pendingName ?? null
           d.pendingPrice = d.pendingPrice ?? null
           d.optionsJson = d.optionsJson ?? null
+          d.imageUrl = d.imageUrl ?? null
         }
         if (model === 'otpRequest') d.attempts = d.attempts ?? 0
         if (model === 'notice') d.read = d.read ?? false

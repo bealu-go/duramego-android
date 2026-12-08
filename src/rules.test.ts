@@ -26,20 +26,20 @@ test('admin can move forward or cancel, never backwards or out of a finished ord
   assert.equal(adminCanMove('PREPARING', 'PREPARING'), false)
 })
 
-test('delivery fee: base fee (minimum 25 ETB in Durame) plus each started extra km', () => {
-  assert.equal(MIN_STARTING_FEE, 25)
-  const f = { feeBase: 25, feeBaseKm: 1, feePerKm: 10 }
-  assert.equal(feeFor(0.5, f), 25)
-  assert.equal(feeFor(1, f), 25)
-  assert.equal(feeFor(1.2, f), 35)
-  assert.equal(feeFor(3, f), 45)
-  assert.equal(feeFor(0.5, { feeBase: 10, feeBaseKm: 1, feePerKm: 10 }), 25)
-  assert.equal(feeFor(0.5, { feeBase: 0, feeBaseKm: 1, feePerKm: 10 }), 25)
-  assert.equal(feeFor(0.8, f, 30), 30)
-  assert.equal(feeFor(2.1, f, 30), 50)
-  const bd = feeBreakdown(2.2, f, 25)
-  assert.deepEqual(bd, { baseFee: 25, baseKm: 1, perKm: 10, extraKm: 2, extraFee: 20, fee: 45, tier: 'standard' })
-  assert.equal(feeBreakdown(4.5, f, 25).tier, 'extended')
+test('delivery fee: base fee (minimum 30 ETB in Durame) plus each started extra km', () => {
+  assert.equal(MIN_STARTING_FEE, 30)
+  const f = { feeBase: 30, feeBaseKm: 1, feePerKm: 10 }
+  assert.equal(feeFor(0.5, f), 30)
+  assert.equal(feeFor(1, f), 30)
+  assert.equal(feeFor(1.2, f), 40)
+  assert.equal(feeFor(3, f), 50)
+  assert.equal(feeFor(0.5, { feeBase: 10, feeBaseKm: 1, feePerKm: 10 }), 30)
+  assert.equal(feeFor(0.5, { feeBase: 0, feeBaseKm: 1, feePerKm: 10 }), 30)
+  assert.equal(feeFor(0.8, f, 35), 35)
+  assert.equal(feeFor(2.1, f, 35), 55)
+  const bd = feeBreakdown(2.2, f, 30)
+  assert.deepEqual(bd, { baseFee: 30, baseKm: 1, perKm: 10, extraKm: 2, extraFee: 20, fee: 50, tier: 'standard' })
+  assert.equal(feeBreakdown(4.5, f, 30).tier, 'extended')
 })
 
 test('distance helper is about right', () => {
@@ -140,12 +140,12 @@ test('average stars: one decimal, nothing when nobody rated', () => {
 import { surgeOf, isPrepaidOrder, DEFAULT_PAYMENT_CONFIG, makeReferralCode, parseMenuOptions, sanitizeImageDataUrl } from './rules'
 
 test('surge fee, prepaid payment splits, referral code & add-on helpers', () => {
-  const sf = { feeBase: 25, feeBaseKm: 1, feePerKm: 10, surgeActive: 1, surgeFee: 15 }
+  const sf = { feeBase: 30, feeBaseKm: 1, feePerKm: 10, surgeActive: 1, surgeFee: 15 }
   assert.equal(surgeOf(sf), 15)
   assert.equal(surgeOf({ surgeActive: 0, surgeFee: 15 }), 0)
-  assert.equal(feeFor(1, sf), 40)
+  assert.equal(feeFor(1, sf), 45)
   assert.equal(feeBreakdown(2, sf).surge, 15)
-  assert.equal(feeBreakdown(2, sf).fee, 50)
+  assert.equal(feeBreakdown(2, sf).fee, 55)
 
   // Prepaid order: driver collects 0, handIn = -driverKeeps
   const pre = splitOrder({
@@ -188,6 +188,9 @@ test('surge fee, prepaid payment splits, referral code & add-on helpers', () => 
   assert.equal(makeReferralCode('Abebe Kebede', 7), 'GO-ABEB7')
   assert.deepEqual(parseMenuOptions('[{"name":"Extra Cheese","priceEtb":30},{"name":"","priceEtb":10}]'), [
     { name: 'Extra Cheese', priceEtb: 30 },
+  ])
+  assert.deepEqual(parseMenuOptions('[{"name":"Mango","priceEtb":0,"kind":"choice","group":"Flavor"}]'), [
+    { name: 'Mango', priceEtb: 0, kind: 'choice', group: 'Flavor' },
   ])
   assert.equal(sanitizeImageDataUrl('javascript:alert(1)'), null)
   assert.ok(sanitizeImageDataUrl('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))

@@ -457,7 +457,7 @@ html[data-theme="light"] .adm-seg button.on{
         const last = sl[sl.length - 1].date || '';
         buckets.push({
           lbl: String(first).slice(5),
-          title: first + ' → ' + last,
+          title: first + ' – ' + last,
           visits: sl.reduce((a, x) => a + (x.visits || 0), 0),
           unique: sl.reduce((a, x) => a + (x.unique || 0), 0),
         });
@@ -526,7 +526,7 @@ html[data-theme="light"] .adm-seg button.on{
       const visBanner = `<div class="card" style="margin-bottom:12px">
         <div class="row" style="margin-bottom:8px">
           <b>Website &amp; App Visitors</b>
-          <button type="button" class="alt" style="min-height:30px;padding:3px 10px;font-size:12px" onclick="setAdmChart('vis')">View visitor chart →</button>
+          <button type="button" class="alt" style="min-height:30px;padding:3px 10px;font-size:12px" onclick="setAdmChart('vis')">View visitor chart</button>
         </div>
         <div class="adm-stat-grid" style="margin-bottom:0">
           <div class="adm-stat"><div class="adm-stat-k">Visitors today</div><div class="adm-stat-v">${v.todayUnique}</div><div class="adm-stat-s">${v.todayVisits} visits today</div></div>
@@ -563,8 +563,8 @@ html[data-theme="light"] .adm-seg button.on{
           ${chRow('Phone Call Orders', phOrd, false)}
         </div>
         ${(waitDisp || pendMenu) ? `<div class="row" style="justify-content:flex-start;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-          ${waitDisp ? `<button type="button" class="alt" onclick="S.atab='ord';S.admOrdF='need';draw();scrollTo(0,0)">${waitDisp} waiting dispatch →</button>` : ''}
-          ${pendMenu ? `<button type="button" class="alt" onclick="S.atab='res';draw();scrollTo(0,0)">${pendMenu} menu approvals →</button>` : ''}
+          ${waitDisp ? `<button type="button" class="alt" onclick="S.atab='ord';S.admOrdF='need';draw();scrollTo(0,0)">${waitDisp} waiting dispatch</button>` : ''}
+          ${pendMenu ? `<button type="button" class="alt" onclick="S.atab='res';draw();scrollTo(0,0)">${pendMenu} menu approvals</button>` : ''}
         </div>` : ''}
       </div>`;
 

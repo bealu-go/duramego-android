@@ -44,10 +44,6 @@ function gAppWelcome(){
    <button class="alt" onclick="S.guest=false;goLogin()">${esc(L('Log in'))}</button>
    <button class="alt" onclick="S.guest=false;goSignup()">${esc(L('Create account'))}</button>
    <button class="alt" onclick="gGuest()">${esc(L('View as guest'))}</button>
-   <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
-    <div class="mut" style="margin-bottom:4px">${L('Language')}</div>
-    <div class="seg" style="margin:0"><button type="button" class="${!am?'on':''}" onclick="setLang('en')">English</button><button type="button" class="${am?'on':''}" onclick="setLang('am')">አማርኛ</button></div>
-   </div>
    ${typeof themeToggleRow=='function'?themeToggleRow():''}
   </div>
  </div>`;
@@ -87,16 +83,12 @@ function gMotto(){
  let n;
  while(n=w.nextNode()){const t=n.nodeValue;for(const o of olds){if(t.includes(o)){n.nodeValue=t.split(o).join(nw);break}}}
 }
-/* ---- softer links and the Partner with us button ---- */
+/* ---- clean link hover rule ---- */
 (function(){
  const st=document.createElement('style');
- st.textContent=['a:not(.btn):not(.dm-dev-link){color:var(--rt,#2589FF);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}','a.soft{display:inline-block;padding:6px 14px;border-radius:99px}','.soft{background:transparent!important;color:var(--g,#2589FF)!important;border:1.5px solid var(--s,#174EA6)!important;font-weight:700}'].join('');
+ st.textContent=['a:not(.btn):not(.dm-dev-link){color:var(--rt,#2589FF);text-decoration:none;font-weight:700}','a:not(.btn):hover{text-decoration:underline}'].join('');
  document.head.appendChild(st);
 })();
-function gSoft(){
- const pw=['Partner with us',AM['Partner with us']].filter(Boolean);
- document.querySelectorAll('a,button').forEach(e=>{const t=(e.textContent||'').trim();if(pw.some(p=>t.includes(p)))e.classList.add('soft')});
-}
 /* ---- friendly offline banner (consolidated into #conn-bar) ---- */
 function gOff(){if(typeof updateConnBar==='function')updateConnBar()}
 addEventListener('offline',gOff);addEventListener('online',gOff);
@@ -137,7 +129,7 @@ draw=function(){_gDraw();
  const g=typeof brandNow==='function'?brandNow():'GO DELIVERY';
  const b=$('#brand');if(b)b.innerHTML='<img src="icon-192.png" alt="" width="28" height="28">'+esc(g);
  document.title=g;
- gMotto();gSoft();gOff();
+ gMotto();gOff();
 };
 draw();
 gPerm();

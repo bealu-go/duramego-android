@@ -48,7 +48,7 @@ model Zone {
   city        City       @relation(fields: [cityId], references: [id])
   name        String
   maxRadiusKm Float      @default(10)
-  baseFee     Int        @default(25)
+  baseFee     Int        @default(30)
   merchants   Merchant[]
   drivers     Driver[]
   orders      Order[]
@@ -91,6 +91,7 @@ model Merchant {
   approved      Boolean    @default(true)
   pausedUntil   DateTime?
   address       String?
+  imageUrl      String?
   ownerId       Int?       @unique
   owner         User?      @relation(fields: [ownerId], references: [id])
   items         MenuItem[]
@@ -108,6 +109,7 @@ model MenuItem {
   pendingName  String?
   pendingPrice Int?
   optionsJson  String?
+  imageUrl     String?
 }
 
 model Driver {

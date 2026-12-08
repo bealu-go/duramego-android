@@ -14,7 +14,8 @@ import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { DriverStatus, OrderStatus, Role } from '@prisma/client'
 import { fallbackToMockDatabase, initDatabase, isDbConnectivityError, isMockDatabase } from './mock-db'
-import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DEFAULT_PAYMENT_CONFIG, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, getOrderChannel, gpsFresh, haversineKm, isInEthiopia, isPrepaidOrder, makePin, makeReferralCode, MAX_PIN_ATTEMPTS, MIN_STARTING_FEE, ORDER_LOYALTY_POINTS, parseMenuOptions, PaymentConfig, PaymentMethodCode, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, rankDrivers, REFEREE_BATCH_POINTS, REFERRAL_BATCH_SIZE, REFERRER_BATCH_POINTS, sanitizeImageDataUrl, splitOrder, surgeOf, OPEN_STATUSES } from './rules'
+import { adminCanMove, avgStars, buildCustomerPinSms, cutOf, DEFAULT_PAYMENT_CONFIG, DURAME_ORDER_RADIUS_KM, effectiveRadiusKm, FailCounter, feeBreakdown, feeFor, getOrderChannel, gpsFresh, haversineKm, isInEthiopia, isPrepaidOrder, makePin, makeReferralCode, MAX_PIN_ATTEMPTS, MenuOption, MIN_STARTING_FEE, ORDER_LOYALTY_POINTS, parseMenuOptions, PaymentConfig, PaymentMethodCode, pickDriver, PIN_SMS_STATUSES, pinOk, PinSmsStatus, rankDrivers, REFEREE_BATCH_POINTS, REFERRAL_BATCH_SIZE, REFERRER_BATCH_POINTS, sanitizeImageDataUrl, splitOrder, surgeOf, OPEN_STATUSES } from './rules'
+import { DURAME_FOOD_CATALOG } from './durame-catalog'
 import { BotDeps, BotReply, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
 try { process.loadEnvFile() } catch { /* no .env file: use real environment variables */ }
@@ -46,7 +47,8 @@ app.use((req, res, next) => {
 const jsonSmall = express.json({ limit: '100kb' })
 const jsonOrder = express.json({ limit: '600kb' })
 app.use((req, res, next) => (
-  req.method === 'POST' && (req.path === '/orders' || req.path === '/errands')
+  (req.method === 'POST' && (req.path === '/orders' || req.path === '/errands')) ||
+  (req.method === 'PATCH' && /^\/admin\/(merchants|items)\/\d+\/image$/.test(req.path))
     ? jsonOrder(req, res, next)
     : jsonSmall(req, res, next)
 ))
@@ -1434,14 +1436,28 @@ app.post('/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyGenerator:
       if (!mi) { clearIdem(); return res.status(400).json({ error: 'BAD_ITEM', menuItemId: i.menuItemId }) }
       if (!mi.available || !mi.approved) { clearIdem(); return res.status(400).json({ error: 'ITEM_UNAVAILABLE', menuItemId: i.menuItemId }) }
       const allowedOpts = parseMenuOptions((mi as any).optionsJson)
-      const chosenOpts: { name: string; priceEtb: number }[] = []
+      const chosenOpts: MenuOption[] = []
+      const chosenChoiceGroups = new Set<string>()
       if (i.options?.length && allowedOpts.length) {
         const seen = new Set<string>()
         for (const optName of i.options) {
           const hit = allowedOpts.find((o) => o.name.toLowerCase() === optName.toLowerCase())
-          if (hit && !seen.has(hit.name)) {
-            seen.add(hit.name)
-            chosenOpts.push(hit)
+          if (!hit || seen.has(hit.name)) continue
+          if (hit.kind === 'choice') {
+            const grp = hit.group || 'Choice'
+            if (chosenChoiceGroups.has(grp)) continue
+            chosenChoiceGroups.add(grp)
+          }
+          seen.add(hit.name)
+          chosenOpts.push(hit)
+        }
+      }
+      for (const opt of allowedOpts) {
+        if (opt.kind === 'choice') {
+          const grp = opt.group || 'Choice'
+          if (!chosenChoiceGroups.has(grp)) {
+            chosenChoiceGroups.add(grp)
+            chosenOpts.unshift(opt)
           }
         }
       }
@@ -2515,7 +2531,7 @@ app.get('/driver/offers', driverOnly, wrap(async (req, res) => {
         paymentMethod: o.paymentMethod || 'CASH', paymentStatus: o.paymentStatus || 'UNPAID', prepaid, collectCash,
         pickupLat: o.pickupLat ?? null, pickupLon: o.pickupLon ?? null, pickupAddress: o.pickupAddress ?? null,
         errandTitle: o.errandTitle ?? null, errandDetails: o.errandDetails ?? null,
-        receiverName: o.receiverName ?? null, receiverPhone: o.receiverPhone ?? null,
+        receiverName: o.receiverName ?? null,
         deliveryNote: o.deliveryNote, custLat: o.custLat, custLon: o.custLon,
         prepMinutes: o.prepMinutes ?? null, prepReadyAt: o.prepReadyAt ?? null,
         items: o.items, merchant: o.merchant, user: o.user,
@@ -2811,7 +2827,12 @@ app.post('/merchant/items', merchantOnly, wrap(async (req, res) => {
   res.status(201).json({ ...it, options: cleanOpts })
 }))
 app.patch('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
-  const optSchema = z.object({ name: z.string().trim().min(1).max(50), priceEtb: z.number().int().min(0).max(500000) })
+  const optSchema = z.object({
+    name: z.string().trim().min(1).max(50),
+    priceEtb: z.number().int().min(0).max(500000),
+    kind: z.enum(['choice', 'addon']).optional(),
+    group: z.string().trim().max(40).optional(),
+  })
   const b = z.object({
     name: z.string().trim().min(1).max(80).optional(),
     priceEtb: z.number().int().min(1).max(1000000).optional(),
@@ -2826,7 +2847,12 @@ app.patch('/merchant/items/:id', merchantOnly, wrap(async (req, res) => {
   const data: any = {}
   if (available !== undefined) data.available = available
   if (options !== undefined) {
-    const cleanOpts = options.map((o) => ({ name: o.name.trim(), priceEtb: o.priceEtb }))
+    const cleanOpts = options.map((o) => ({
+      name: o.name.trim(),
+      priceEtb: o.priceEtb,
+      ...(o.kind ? { kind: o.kind } : {}),
+      ...(o.group ? { group: o.group } : {}),
+    }))
     data.optionsJson = cleanOpts.length ? JSON.stringify(cleanOpts) : null
   }
   let pending = false
@@ -2996,6 +3022,36 @@ app.post('/admin/merchants/:id/account', admin, wrap(async (req, res) => {
     await db.merchant.update({ where: { id }, data: { ownerId: u.id } })
   }
   res.json({ ok: true })
+}))
+
+app.patch('/admin/merchants/:id/image', admin, wrap(async (req, res) => {
+  const b = z.object({ imageUrl: z.string().max(450000).nullable() }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  await db.merchant.findUniqueOrThrow({ where: { id }, select: { id: true } })
+  let clean: string | null = null
+  if (b.data.imageUrl !== null && b.data.imageUrl.trim() !== '') {
+    clean = sanitizeImageDataUrl(b.data.imageUrl)
+    if (!clean) return res.status(400).json({ error: 'INVALID_IMAGE' })
+  }
+  const r = await db.merchant.update({ where: { id }, data: { imageUrl: clean } })
+  invalidateMerchantsCache()
+  res.json({ id: r.id, imageUrl: r.imageUrl })
+}))
+
+app.patch('/admin/items/:id/image', admin, wrap(async (req, res) => {
+  const b = z.object({ imageUrl: z.string().max(450000).nullable() }).safeParse(req.body)
+  if (!b.success) return res.status(400).json({ error: 'INVALID' })
+  const id = pid(req)
+  await db.menuItem.findUniqueOrThrow({ where: { id }, select: { id: true } })
+  let clean: string | null = null
+  if (b.data.imageUrl !== null && b.data.imageUrl.trim() !== '') {
+    clean = sanitizeImageDataUrl(b.data.imageUrl)
+    if (!clean) return res.status(400).json({ error: 'INVALID_IMAGE' })
+  }
+  const r = await db.menuItem.update({ where: { id }, data: { imageUrl: clean } })
+  invalidateMerchantsCache()
+  res.json({ id: r.id, imageUrl: r.imageUrl })
 }))
 
 /* ---------- phase 1: money, history, fees ---------- */
@@ -3352,7 +3408,7 @@ app.post('/admin/reports/daily-telegram', admin, wrap(async (req, res) => {
 app.get('/admin/menu-approvals', admin, wrap(async (_req, res) => {
   res.json(await db.menuItem.findMany({
     where: { OR: [{ approved: false }, { pendingName: { not: null } }, { pendingPrice: { not: null } }] },
-    include: { merchant: { select: { name: true, vertical: true } } }, orderBy: { id: 'asc' },
+    include: { merchant: { select: { name: true, vertical: true, imageUrl: true } } }, orderBy: { id: 'asc' },
   }))
 }))
 app.post('/admin/items/:id/decision', admin, wrap(async (req, res) => {
@@ -4474,6 +4530,45 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 })
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', { err: String(e) }))
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', { err: String(e) }))
+async function seedDurameCatalogSpots(cityId: number, z1Id: number, z2Id: number) {
+  const existing = await db.merchant.findMany({ where: { cityId }, include: { items: true } })
+  const byName = new Map(existing.map((m) => [m.name, m]))
+  for (const s of DURAME_FOOD_CATALOG) {
+    const zoneId = s.zoneName === 'Durame North' ? z2Id : z1Id
+    let mer = byName.get(s.name)
+    if (!mer) {
+      const created = await db.merchant.create({
+        data: { cityId, zoneId, name: s.name, vertical: s.vertical, lat: s.lat, lon: s.lon, address: s.address, commissionPct: 8, active: true, approved: true },
+      })
+      for (const it of s.items) {
+        await db.menuItem.create({
+          data: {
+            merchantId: created.id,
+            name: it.name,
+            priceEtb: it.priceEtb,
+            optionsJson: it.options?.length ? JSON.stringify(it.options) : null,
+            available: true,
+            approved: true,
+          },
+        })
+      }
+    } else if (!mer.items.length) {
+      for (const it of s.items) {
+        await db.menuItem.create({
+          data: {
+            merchantId: mer.id,
+            name: it.name,
+            priceEtb: it.priceEtb,
+            optionsJson: it.options?.length ? JSON.stringify(it.options) : null,
+            available: true,
+            approved: true,
+          },
+        })
+      }
+    }
+  }
+}
+
 async function ensureExtraCatalog() {
   try {
     const city = await db.city.findFirst({ where: { name: 'Durame' } })
@@ -4482,47 +4577,7 @@ async function ensureExtraCatalog() {
     if (!zones.length) return
     const z1 = zones[0].id
     const z2 = zones[1]?.id ?? z1
-    const existing = await db.merchant.findMany({ where: { cityId: city.id } })
-    if (!existing.length || existing.some((m) => m.name === 'Buna & Bake Cafe')) return
-    if (existing.length > 6) return
-    const extraShops = [
-      {
-        name: 'Buna & Bake Cafe', vertical: 'Food', zoneId: z1, lat: 7.2363, lon: 37.9024, address: 'Unity Square, Durame',
-        items: [{ name: 'Macchiato', priceEtb: 75 }, { name: 'Ethiopian Buna (Pot)', priceEtb: 120 }, { name: 'Chocolate Croissant', priceEtb: 145 }, { name: 'Fresh Mango Smoothie', priceEtb: 135 }],
-      },
-      {
-        name: 'Durame Pizza House', vertical: 'Food', zoneId: z1, lat: 7.2342, lon: 37.9035, address: 'College Road, Durame',
-        items: [{ name: 'Margherita Pizza', priceEtb: 390 }, { name: 'Beef Special Pizza', priceEtb: 480 }, { name: 'Chicken Shawarma Wrap', priceEtb: 310 }, { name: 'Spaghetti Bolognese', priceEtb: 320 }],
-      },
-      {
-        name: 'Kambata Fresh Mart', vertical: 'Grocery', zoneId: z2, lat: 7.2389, lon: 37.9012, address: 'Bus Station Road, Durame',
-        items: [{ name: 'Sweet Bananas (1kg)', priceEtb: 95 }, { name: 'Sunflower Cooking Oil (1L)', priceEtb: 320 }, { name: 'Farm Fresh Eggs (12 pcs)', priceEtb: 180 }, { name: 'Mineral Water (6 Pack)', priceEtb: 150 }],
-      },
-      {
-        name: 'Abay Super Market', vertical: 'Grocery', zoneId: z1, lat: 7.2351, lon: 37.9041, address: 'Commercial Street, Durame',
-        items: [{ name: 'Whole Wheat Bread', priceEtb: 75 }, { name: 'Fresh Milk (1L)', priceEtb: 110 }, { name: 'Organic Honey (500g)', priceEtb: 550 }],
-      },
-      {
-        name: 'Hambericho Hardware & Tools', vertical: 'Construction Material', zoneId: z1, lat: 7.2335, lon: 37.9005, address: 'Commercial Street, Durame',
-        items: [{ name: 'Heavy-Duty Padlock & Keys', priceEtb: 420 }, { name: 'PVC Pipe Glue (250ml)', priceEtb: 290 }, { name: 'Insulated Electrical Tape (3x)', priceEtb: 165 }, { name: 'Paint Brush & Roller Set', priceEtb: 380 }, { name: 'Work Gloves & Safety Glasses', priceEtb: 310 }],
-      },
-      {
-        name: 'Durame Electronics & Gifts', vertical: 'Local Retail', zoneId: z1, lat: 7.2368, lon: 37.9009, address: 'Main Square, Durame',
-        items: [{ name: 'USB-C Fast Charger', priceEtb: 450 }, { name: 'Wireless Earbuds', priceEtb: 1200 }, { name: 'Power Bank 10000mAh', priceEtb: 1450 }, { name: 'Gift Box & Card Set', priceEtb: 650 }],
-      },
-      {
-        name: 'Zema Fashion & Home', vertical: 'Local Retail', zoneId: z2, lat: 7.2377, lon: 37.9039, address: 'Stadium Road, Durame',
-        items: [{ name: 'Handwoven Cotton Scarf (Netela)', priceEtb: 750 }, { name: 'Stainless Thermos Flask', priceEtb: 680 }, { name: 'Scented Soy Candle Gift', priceEtb: 340 }],
-      },
-    ]
-    for (const s of extraShops) {
-      const m = await db.merchant.create({
-        data: { cityId: city.id, zoneId: s.zoneId, name: s.name, vertical: s.vertical, lat: s.lat, lon: s.lon, address: s.address, commissionPct: 8, active: true, approved: true },
-      })
-      for (const it of s.items) {
-        await db.menuItem.create({ data: { merchantId: m.id, name: it.name, priceEtb: it.priceEtb, available: true, approved: true } })
-      }
-    }
+    await seedDurameCatalogSpots(city.id, z1, z2)
   } catch (e) {
     log('warn', 'ensureExtraCatalog_failed', { err: String(e) })
   }
@@ -4559,8 +4614,8 @@ async function ensureDurameDatabase() {
         db.referral.count(),
         db.pointTx.count(),
         db.user.findFirst({ select: { id: true, referralCode: true, referredById: true, points: true } }),
-        db.merchant.findFirst({ select: { id: true, pausedUntil: true } }),
-        db.menuItem.findFirst({ select: { id: true, optionsJson: true } }),
+        db.merchant.findFirst({ select: { id: true, pausedUntil: true, imageUrl: true } }),
+        db.menuItem.findFirst({ select: { id: true, optionsJson: true, imageUrl: true } }),
         db.order.findFirst({ select: { id: true, orderType: true, pinSmsStatus: true, pinAttempts: true, prepMinutes: true, prepReadyAt: true, paymentMethod: true, paymentStatus: true, paymentRef: true, paymentProof: true, paymentVerifiedAt: true, paymentVerifiedById: true, pickupLat: true, pickupLon: true, pickupAddress: true, errandTitle: true, errandDetails: true, receiverName: true, receiverPhone: true, scheduledFor: true, pointsUsed: true, pointsDiscount: true, surgeFee: true } }),
         db.dispatchOffer.findFirst({ select: { id: true, wave: true } }),
       ])
@@ -4601,20 +4656,20 @@ async function ensureDurameDatabase() {
       create: { name: 'Durame', brand: 'DURAMEGO', live: true, lat: 7.236, lon: 37.902 },
     })
 
-    const ensureZone = async (name: string, baseFee: number) => {
+    const ensureZone = async (name: string, minFee: number) => {
       const existing = await db.zone.findFirst({ where: { cityId: city.id, name } })
       if (!existing) {
-        return db.zone.create({ data: { cityId: city.id, name, maxRadiusKm: DURAME_ORDER_RADIUS_KM, baseFee } })
+        return db.zone.create({ data: { cityId: city.id, name, maxRadiusKm: DURAME_ORDER_RADIUS_KM, baseFee: minFee } })
       }
       const nextRadius = Math.max(DURAME_ORDER_RADIUS_KM, existing.maxRadiusKm)
-      const nextFee = Math.max(MIN_STARTING_FEE, existing.baseFee)
+      const nextFee = Math.max(MIN_STARTING_FEE, minFee, existing.baseFee)
       if (nextRadius !== existing.maxRadiusKm || nextFee !== existing.baseFee) {
         return db.zone.update({ where: { id: existing.id }, data: { maxRadiusKm: nextRadius, baseFee: nextFee } })
       }
       return existing
     }
-    const z1 = await ensureZone('Durame Central', 25)
-    const z2 = await ensureZone('Durame North', 30)
+    const z1 = await ensureZone('Durame Central', 30)
+    const z2 = await ensureZone('Durame North', 35)
 
     const envAdminPw = cleanEnv(process.env.ADMIN_INIT_PASSWORD)
     const existingAdmin = await db.user.findUnique({ where: { phone: ADMIN_PHONE } })
@@ -4632,62 +4687,35 @@ async function ensureDurameDatabase() {
       await db.user.update({ where: { id: existingAdmin.id }, data: { role: 'ADMIN' } })
     }
 
-    const merCount = await db.merchant.count({ where: { cityId: city.id } })
-    if (merCount === 0) {
-      const starterShops = [
-        {
-          name: 'Kambata Kitchen', vertical: 'Food', zoneId: z1.id, lat: 7.2355, lon: 37.9015, address: 'Main Square, Durame',
-          items: [
-            { name: 'Special Kitfo', priceEtb: 450, approved: true },
-            { name: 'Doro Wot', priceEtb: 420, approved: true },
-            { name: 'Shiro Tegamino', priceEtb: 180, approved: true },
-            { name: 'Beyaynetu', priceEtb: 200, approved: true },
-          ],
-        },
-        {
-          name: 'Durame Burger & Grill', vertical: 'Food', zoneId: z1.id, lat: 7.237, lon: 37.903, address: 'Stadium Road, Durame',
-          items: [
-            { name: 'Classic Beef Burger', priceEtb: 320, approved: true },
-            { name: 'Cheese Burger', priceEtb: 360, approved: true },
-            { name: 'Fresh Mango Juice', priceEtb: 110, approved: true },
-            { name: 'Crispy Fries', priceEtb: 140, approved: true },
-          ],
-        },
-        {
-          name: 'Green Valley Grocer', vertical: 'Grocery', zoneId: z1.id, lat: 7.2348, lon: 37.9008, address: 'Market Street, Durame',
-          items: [
-            { name: 'Fresh Tomatoes (1kg)', priceEtb: 90, approved: true },
-            { name: 'Red Onions (1kg)', priceEtb: 110, approved: true },
-            { name: 'Teff Flour (5kg)', priceEtb: 650, approved: true },
-            { name: 'Fresh Avocado (1kg)', priceEtb: 120, approved: true },
-          ],
-        },
-        {
-          name: 'Durame Hardware & Building', vertical: 'Construction Material', zoneId: z2.id, lat: 7.2382, lon: 37.9045, address: 'Market Road, Durame',
-          items: [
-            { name: 'Claw Hammer (16oz)', priceEtb: 480, approved: true },
-            { name: 'Screwdriver Set (6 pcs)', priceEtb: 550, approved: true },
-            { name: 'Measuring Tape (5m)', priceEtb: 220, approved: true },
-            { name: 'Silicone Sealant Tube (280ml)', priceEtb: 360, approved: true },
-          ],
-        },
-      ]
-      for (const s of starterShops) {
-        const m = await db.merchant.create({
-          data: { cityId: city.id, zoneId: s.zoneId, name: s.name, vertical: s.vertical, lat: s.lat, lon: s.lon, address: s.address, commissionPct: 8, active: true, approved: true },
-        })
-        for (const it of s.items) {
-          await db.menuItem.create({ data: { merchantId: m.id, name: it.name, priceEtb: it.priceEtb, available: true, approved: it.approved } })
-        }
-      }
-      const drvCount = await db.driver.count({ where: { cityId: city.id } })
-      if (drvCount === 0) {
-        await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: new Date() } })
-        await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: new Date() } })
-      }
+    const drvCount = await db.driver.count({ where: { cityId: city.id } })
+    if (drvCount === 0) {
+      await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Abebe T.', vehicle: 'Motorbike', status: 'AVAILABLE', lat: 7.236, lon: 37.902, lastSeen: new Date() } })
+      await db.driver.create({ data: { cityId: city.id, zoneId: z1.id, name: 'Dawit M.', vehicle: 'Bicycle', status: 'AVAILABLE', lat: 7.235, lon: 37.901, lastSeen: new Date() } })
     }
 
-    await ensureExtraCatalog()
+    const catMigKey = 'durame_catalog_8_spots_v2'
+    const migDone = await db.appConfig.findUnique({ where: { key: catMigKey } })
+    if (!migDone) {
+      const targetNames = new Set(DURAME_FOOD_CATALOG.map((x) => x.name))
+      const allMers = await db.merchant.findMany({ where: { cityId: city.id, vertical: { not: 'Errand' } } })
+      for (const oldMer of allMers) {
+        if (targetNames.has(oldMer.name)) continue
+        const ordCnt = await db.order.count({ where: { merchantId: oldMer.id } })
+        if (ordCnt === 0) {
+          await db.menuItem.deleteMany({ where: { merchantId: oldMer.id } })
+          await db.merchant.delete({ where: { id: oldMer.id } })
+        } else {
+          await db.merchant.update({ where: { id: oldMer.id }, data: { active: false, approved: false } })
+        }
+      }
+      await seedDurameCatalogSpots(city.id, z1.id, z2.id)
+      await db.appConfig.upsert({ where: { key: catMigKey }, update: { value: '1' }, create: { key: catMigKey, value: '1' } })
+      invalidateMerchantsCache()
+      invalidateFeesCache()
+      invalidateCityZonesCache()
+    } else {
+      await ensureExtraCatalog()
+    }
     log('info', 'postgres_bootstrapped', { city: city.name })
   } catch (e) {
     log(isAiStudioPreview ? 'warn' : 'error', 'postgres_bootstrap_failed', { err: String(e) })

@@ -3,15 +3,50 @@ import assert from 'node:assert/strict'
 import { createMockPrisma } from './mock-db'
 import { clearBotSessions, handleBotInput, isValidWebhookUrl, verifySecretHeader } from './telegram-bot'
 
-function makeDeps() {
+async function makeDeps() {
   const db = createMockPrisma()
+  const shop1 = await db.merchant.create({
+    data: {
+      cityId: 1,
+      zoneId: 1,
+      name: 'Durame Hardware & Building',
+      vertical: 'Construction Material',
+      lat: 7.236,
+      lon: 37.902,
+      address: 'Commercial Road',
+      approved: true,
+    },
+  })
+  await db.merchant.create({
+    data: {
+      cityId: 1,
+      zoneId: 1,
+      name: 'Hambericho Hardware & Tools',
+      vertical: 'Construction Material',
+      lat: 7.237,
+      lon: 37.901,
+      address: 'Hospital Road',
+      approved: true,
+    },
+  })
+  const hammer = await db.menuItem.create({
+    data: {
+      merchantId: shop1.id,
+      name: 'Claw Hammer',
+      priceEtb: 480,
+      available: true,
+      approved: true,
+    },
+  })
   return {
     db,
+    hwShopId: shop1.id,
+    hammerId: hammer.id,
     created: [] as number[],
     cancelled: [] as number[],
     deps: {
       db,
-      getFees: async () => ({ feeBase: 25, feeBaseKm: 1, feePerKm: 10, platformCut: 5, autoAccept: 1, askDriverFirst: 1 }),
+      getFees: async () => ({ feeBase: 30, feeBaseKm: 1, feePerKm: 10, platformCut: 5, autoAccept: 1, askDriverFirst: 1 }),
       etaOf: (km: number) => {
         const a = Math.round(12 + km * 4)
         return { etaMin: a, etaMax: a + 10 }
@@ -24,7 +59,7 @@ function makeDeps() {
 
 test('Telegram Bot browses Construction Material with motorbike notice and blocks Observe Mode ordering', async () => {
   clearBotSessions()
-  const { deps } = makeDeps()
+  const { deps, hwShopId, hammerId } = await makeDeps()
 
   // Welcome menu includes Construction Material
   const start = await handleBotInput(deps, { chatId: 'test-1', text: '/start' })
@@ -41,17 +76,17 @@ test('Telegram Bot browses Construction Material with motorbike notice and block
   // Set location to Addis Ababa (Observe Mode) and verify add-to-cart is blocked
   const addis = await handleBotInput(deps, { chatId: 'test-1', location: { lat: 9.03, lon: 38.74 } })
   assert.match(addis.text, /Observe Mode/)
-  const blockedAdd = await handleBotInput(deps, { chatId: 'test-1', callbackData: 'add:4:11' })
+  const blockedAdd = await handleBotInput(deps, { chatId: 'test-1', callbackData: `add:${hwShopId}:${hammerId}` })
   assert.match(blockedAdd.text, /Observe Mode/)
 })
 
 test('Telegram Bot places, tracks, and cancels a Construction Material order inside Durame 10 km zone', async () => {
   clearBotSessions()
-  const { deps } = makeDeps()
+  const { deps, hwShopId, hammerId } = await makeDeps()
 
   // Linked customer inside Durame
   await handleBotInput(deps, { chatId: 'test-2', phone: '0911000002', location: { lat: 7.236, lon: 37.902 } })
-  const addRes = await handleBotInput(deps, { chatId: 'test-2', phone: '0911000002', callbackData: 'add:4:11' })
+  const addRes = await handleBotInput(deps, { chatId: 'test-2', phone: '0911000002', callbackData: `add:${hwShopId}:${hammerId}` })
   assert.match(addRes.text, /Claw Hammer/)
 
   const cartRes = await handleBotInput(deps, { chatId: 'test-2', phone: '0911000002', callbackData: 'cart' })
@@ -70,7 +105,7 @@ test('Telegram Bot places, tracks, and cancels a Construction Material order ins
 
 test('Telegram Bot auto-creates customer account for new shared phone and requests real GPS location', async () => {
   clearBotSessions()
-  const { db, deps } = makeDeps()
+  const { db, deps, hwShopId, hammerId } = await makeDeps()
   const newCustomers: Array<{ id: number; name: string; phone: string; source: string }> = []
   const depsWithHook = {
     ...deps,
@@ -83,7 +118,7 @@ test('Telegram Bot auto-creates customer account for new shared phone and reques
   assert.equal(askLoc.requestLocation, true)
 
   await handleBotInput(depsWithHook, { chatId: 'new-tg-user', phone: '0911998877', contactName: 'Dawit T.', location: { lat: 7.236, lon: 37.902 } })
-  await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: 'add:4:11' })
+  await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: `add:${hwShopId}:${hammerId}` })
   const orderRes = await handleBotInput(depsWithHook, { chatId: 'new-tg-user', callbackData: 'confirm_order' })
   assert.ok(orderRes.orderCreatedId && orderRes.orderCreatedId > 0)
 
@@ -124,7 +159,7 @@ test('Telegram webhook URL & secret header validation rejects unsafe URLs and wr
 
 test('Zero-app Telegram stranger confirms order once, shares contact, and immediately records order in app', async () => {
   clearBotSessions()
-  const { db, deps } = makeDeps()
+  const { db, deps, hwShopId, hammerId } = await makeDeps()
   let emittedCount = 0
   deps.emitOrderCreated = (o) => {
     emittedCount++
@@ -133,7 +168,7 @@ test('Zero-app Telegram stranger confirms order once, shares contact, and immedi
 
   // Stranger opens bot, browses, adds item, and shares Durame location (never logged into web app)
   await handleBotInput(deps, { chatId: 'stranger-99', text: '/start' })
-  await handleBotInput(deps, { chatId: 'stranger-99', callbackData: 'add:4:11' })
+  await handleBotInput(deps, { chatId: 'stranger-99', callbackData: `add:${hwShopId}:${hammerId}` })
   const locCart = await handleBotInput(deps, { chatId: 'stranger-99', location: { lat: 7.236, lon: 37.902 } })
   assert.match(locCart.text, /Total \(Cash on Delivery\)/)
   assert.ok((locCart.buttons || []).flat().some((b) => b.callbackData === 'confirm_order'))
@@ -164,7 +199,7 @@ test('Zero-app Telegram stranger confirms order once, shares contact, and immedi
 test('Telegram Bot restricts /admin to 0974550540 and lets admin inspect inbox and approve shops', async () => {
   clearBotSessions()
   let approvedNotified = 0
-  const { db, deps } = makeDeps()
+  const { db, deps } = await makeDeps()
   ;(deps as any).onMerchantApproved = () => { approvedNotified++ }
 
   await db.inquiry.create({
@@ -221,12 +256,12 @@ test('Telegram Bot restricts /admin to 0974550540 and lets admin inspect inbox a
 test('Telegram customer checkout does not generate or expose a PIN, and Admin Bot manages manual PIN & SMS', async () => {
   clearBotSessions()
   let pinChangedCount = 0
-  const { db, deps } = makeDeps()
+  const { db, deps, hwShopId, hammerId } = await makeDeps()
   ;(deps as any).onPinChanged = () => { pinChangedCount++ }
 
   // Customer places order via Telegram -> deliveryPin stays null and no PIN appears in customer reply
   await handleBotInput(deps, { chatId: 'tg-cust-1', phone: '0911778899', contactName: 'Hanna K.', location: { lat: 7.236, lon: 37.902 } })
-  await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: 'add:4:11' })
+  await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: `add:${hwShopId}:${hammerId}` })
   const custConfirm = await handleBotInput(deps, { chatId: 'tg-cust-1', callbackData: 'confirm_order' })
   assert.ok(custConfirm.orderCreatedId && custConfirm.orderCreatedId > 0)
   assert.doesNotMatch(custConfirm.text, /Delivery PIN:/i)

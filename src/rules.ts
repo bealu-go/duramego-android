@@ -23,7 +23,7 @@ export const DURAME_ORDER_RADIUS_KM = 10
 export const effectiveRadiusKm = (zoneMaxKm?: number | null) => Math.max(DURAME_ORDER_RADIUS_KM, zoneMaxKm ?? DURAME_ORDER_RADIUS_KM)
 export const isInEthiopia = (lat: number, lon: number) => lat >= 3.3 && lat <= 15.0 && lon >= 32.9 && lon <= 48.1
 
-export const MIN_STARTING_FEE = 25
+export const MIN_STARTING_FEE = 30
 export type Fees = { feeBase: number; feeBaseKm: number; feePerKm: number; surgeActive?: number; surgeFee?: number }
 export const surgeOf = (f?: Partial<Fees>) => (f?.surgeActive ? Math.max(0, Math.round(f.surgeFee || 0)) : 0)
 export const startingFeeOf = (feeBase: number, zoneBaseFee: number = 0) =>
@@ -237,7 +237,7 @@ export function makeReferralCode(name: string, id: number): string {
   return `GO-${letters}${id}`
 }
 
-export type MenuOption = { name: string; priceEtb: number }
+export type MenuOption = { name: string; priceEtb: number; kind?: 'choice' | 'addon'; group?: string }
 export function parseMenuOptions(raw?: string | null): MenuOption[] {
   if (!raw) return []
   try {
@@ -248,7 +248,11 @@ export function parseMenuOptions(raw?: string | null): MenuOption[] {
       const n = String(o?.name || '').trim().slice(0, 50)
       const p = Math.round(Number(o?.priceEtb ?? o?.price ?? 0))
       if (n && Number.isFinite(p) && p >= 0 && p <= 10000) {
-        out.push({ name: n, priceEtb: p })
+        const opt: MenuOption = { name: n, priceEtb: p }
+        if (o?.kind === 'choice' || o?.kind === 'addon') opt.kind = o.kind
+        const grp = typeof o?.group === 'string' ? o.group.trim().slice(0, 40) : ''
+        if (grp) opt.group = grp
+        out.push(opt)
       }
     }
     return out
